@@ -67,6 +67,8 @@ class SalesInvoiceResource extends Resource
                                         $set('invoiceItem', []);
                                         $set('subtotal', 0);
                                         $set('total', 0);
+                                        $set('other_fee', 0);
+                                        $set('dpp', 0);
                                     }),
                                     
                                 Select::make('selected_sale_order')
@@ -114,6 +116,8 @@ class SalesInvoiceResource extends Resource
                                         $set('invoiceItem', []);
                                         $set('subtotal', 0);
                                         $set('total', 0);
+                                        $set('other_fee', 0);
+                                        $set('dpp', 0);
                                     }),
                             ]),
 
@@ -170,7 +174,9 @@ class SalesInvoiceResource extends Resource
                                         
                                         // Get all DOs from this SO
                                         $deliveryOrders = $saleOrder->deliverySalesOrder()
-                                            ->with('deliveryOrder')
+                                            ->with(['deliveryOrder' => function($query) {
+                                                $query->with('deliveryOrderItem.saleOrderItem');
+                                            }])
                                             ->get()
                                             ->pluck('deliveryOrder')
                                             ->filter(function ($do) {
@@ -186,14 +192,22 @@ class SalesInvoiceResource extends Resource
                                             ->unique()
                                             ->toArray();
                                         
-                                        return $deliveryOrders->mapWithKeys(function ($do) use ($invoicedDOIds) {
+                                        $options = [];
+                                        foreach ($deliveryOrders as $do) {
                                             $isInvoiced = in_array($do->id, $invoicedDOIds);
-                                            $label = "{$do->do_number} - Rp. " . number_format($do->total ?? 0, 0, ',', '.');
+                                            $total = $do->total ?? 0;
+                                            $label = "{$do->do_number} - Rp. " . number_format($total, 0, ',', '.');
+                                            
                                             if ($isInvoiced) {
                                                 $label .= " (Sudah di-invoice)";
+                                                // Don't add to options if already invoiced
+                                                continue;
                                             }
-                                            return [$do->id => $label];
-                                        })->toArray();
+                                            
+                                            $options[$do->id] = $label;
+                                        }
+                                        
+                                        return $options;
                                     })
                                     ->columns(1)
                                     ->reactive()
@@ -202,6 +216,8 @@ class SalesInvoiceResource extends Resource
                                             $set('invoiceItem', []);
                                             $set('subtotal', 0);
                                             $set('total', 0);
+                                            $set('other_fee', 0);
+                                            $set('dpp', 0);
                                             return;
                                         }
                                         
@@ -211,7 +227,9 @@ class SalesInvoiceResource extends Resource
                                         if (!$saleOrderId || !$customerId) return;
                                         
                                         $saleOrder = SaleOrder::with('customer')->find($saleOrderId);
-                                        $deliveryOrders = DeliveryOrder::whereIn('id', $state)->get();
+                                        $deliveryOrders = DeliveryOrder::with('deliveryOrderItem.saleOrderItem')
+                                            ->whereIn('id', $state)
+                                            ->get();
                                         
                                         // Set customer info
                                         $set('customer_name', $saleOrder->customer->name);
@@ -225,12 +243,8 @@ class SalesInvoiceResource extends Resource
                                         
                                         foreach ($deliveryOrders as $do) {
                                             foreach ($do->deliveryOrderItem as $item) {
-                                                $saleOrderItem = $saleOrder->saleOrderItem()
-                                                    ->where('product_id', $item->product_id)
-                                                    ->first();
-                                                
-                                                if ($saleOrderItem) {
-                                                    $price = $saleOrderItem->unit_price - $saleOrderItem->discount + $saleOrderItem->tax;
+                                                if ($item->saleOrderItem) {
+                                                    $price = $item->saleOrderItem->unit_price - $item->saleOrderItem->discount + $item->saleOrderItem->tax;
                                                     $total = $price * $item->quantity;
                                                     
                                                     $items[] = [
@@ -249,10 +263,11 @@ class SalesInvoiceResource extends Resource
                                         $set('subtotal', $subtotal);
                                         $set('dpp', $subtotal);
                                         $set('delivery_orders', $state);
+                                        $set('other_fee', 0);
                                         
                                         // Calculate tax and total
                                         $tax = $get('tax') ?? 0;
-                                        $otherFee = $get('other_fee') ?? 0;
+                                        $otherFee = 0; // Initialize as 0
                                         $ppnRate = $get('ppn_rate') ?? 0;
                                         $finalTotal = $subtotal + $otherFee + ($subtotal * $tax / 100) + ($subtotal * $ppnRate / 100);
                                         $set('total', $finalTotal);
@@ -275,6 +290,7 @@ class SalesInvoiceResource extends Resource
                                     ->default(0)
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
+                                        $state = $state ?? 0; // Ensure it's not null
                                         $subtotal = $get('subtotal') ?? 0;
                                         $tax = $get('tax') ?? 0;
                                         $ppnRate = $get('ppn_rate') ?? 0;
@@ -297,12 +313,14 @@ class SalesInvoiceResource extends Resource
                                     ->label('DPP')
                                     ->prefix('Rp.')
                                     ->numeric()
+                                    ->default(0)
                                     ->readonly(),
                                     
                                 TextInput::make('other_fee')
                                     ->label('Other Fee')
                                     ->prefix('Rp.')
                                     ->numeric()
+                                    ->default(0)
                                     ->readonly(),
                                     
                                 TextInput::make('tax')
@@ -312,6 +330,7 @@ class SalesInvoiceResource extends Resource
                                     ->default(0)
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
+                                        $state = $state ?? 0; // Ensure it's not null
                                         $subtotal = $get('subtotal') ?? 0;
                                         $otherFee = $get('other_fee') ?? 0;
                                         $ppnRate = $get('ppn_rate') ?? 0;
@@ -326,6 +345,7 @@ class SalesInvoiceResource extends Resource
                                     ->default(11)
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
+                                        $state = $state ?? 11; // Ensure it's not null, default to 11
                                         $subtotal = $get('subtotal') ?? 0;
                                         $otherFee = $get('other_fee') ?? 0;
                                         $tax = $get('tax') ?? 0;
@@ -350,16 +370,24 @@ class SalesInvoiceResource extends Resource
                         Hidden::make('from_model_id'),
                         Hidden::make('customer_name'),
                         Hidden::make('customer_phone'),
-                        Hidden::make('subtotal'),
+                        Hidden::make('subtotal')->default(0),
                         Hidden::make('status')->default('draft'),
                         Hidden::make('delivery_orders'),
+                        Hidden::make('other_fee')->default(0),
+                        Hidden::make('dpp')->default(0),
+                        Hidden::make('tax')->default(0),
+                        Hidden::make('ppn_rate')->default(11),
+                        Hidden::make('total')->default(0),
                         
                         Repeater::make('invoiceItem')
                             ->label('Item Invoice')
                             ->schema([
                                 Select::make('product_id')
                                     ->label('Product')
-                                    ->relationship('product', 'name')
+                                    ->options(function () {
+                                        return \App\Models\Product::all()->pluck('name', 'id');
+                                    })
+                                    ->searchable()
                                     ->required(),
                                 TextInput::make('quantity')
                                     ->label('Quantity')

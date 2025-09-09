@@ -12,20 +12,20 @@ class CustomerReceiptItemObserver
 {
     public function created(CustomerReceiptItem $customerReceiptItem): void
     {
-        $accountReceivable = AccountReceivable::where('invoice_id', $customerReceiptItem->customerReceipt->invoice_id)->first();
+        // Use invoice_id from customer_receipt_item if available, otherwise use from customer_receipt
+        $invoiceId = $customerReceiptItem->invoice_id ?? $customerReceiptItem->customerReceipt->invoice_id;
+        $accountReceivable = AccountReceivable::where('invoice_id', $invoiceId)->first();
         $customerReceipt = $customerReceiptItem->customerReceipt;
-        // Update account payable
+        
+        // Update account receivable
         if ($accountReceivable) {
             $accountReceivable->paid = $accountReceivable->paid + $customerReceiptItem->amount;
             $accountReceivable->remaining = $accountReceivable->remaining - $customerReceiptItem->amount;
             $accountReceivable->save();
         }
-        // Update vendor payment
-        if ($accountReceivable->remaining == 0) {
-            $customerReceipt->update([
-                'status' => 'Paid'
-            ]);
-
+        
+        // Update status based on remaining amount
+        if ($accountReceivable && $accountReceivable->remaining == 0) {
             $accountReceivable->invoice->update([
                 'status' => 'paid'
             ]);
@@ -34,16 +34,17 @@ class CustomerReceiptItemObserver
                 'status' => 'Lunas'
             ]);
 
-            $accountReceivable->ageingSchedule->delete();
-        } elseif ($accountReceivable->paid > 0 && $accountReceivable->total > $accountReceivable->remaining) {
-            $customerReceipt->update([
-                'status' => 'Partial'
-            ]);
-
+            if ($accountReceivable->ageingSchedule) {
+                $accountReceivable->ageingSchedule->delete();
+            }
+        } elseif ($accountReceivable && $accountReceivable->paid > 0 && $accountReceivable->total > $accountReceivable->remaining) {
             $accountReceivable->invoice->update([
                 'status' => 'partially_paid'
             ]);
         }
+        
+        // Update customer receipt status based on all selected invoices
+        $this->updateCustomerReceiptStatus($customerReceipt);
 
         $deposit = Deposit::where('from_model_type', 'App\Models\Customer')
             ->where('from_model_id', $customerReceipt->customer_id)->where('status', 'active')->first();
@@ -56,7 +57,7 @@ class CustomerReceiptItemObserver
                 'deposit_id' => $deposit->id,
                 'amount' => $customerReceiptItem->amount,
                 'type' => 'use',
-                'created_by' => Auth::user()->id
+                'created_by' => Auth::user() ? Auth::user()->id : 1 // Fallback to user ID 1 if no auth context
             ]);
         }
 
@@ -68,6 +69,33 @@ class CustomerReceiptItemObserver
                 'credit' => $customerReceiptItem->amount,
                 'journal_type' => 'Sales',
             ]);
+        }
+    }
+    
+    private function updateCustomerReceiptStatus($customerReceipt)
+    {
+        // Check status of all invoices in selected_invoices
+        if (!empty($customerReceipt->selected_invoices)) {
+            $allPaid = true;
+            $anyPartial = false;
+            
+            foreach ($customerReceipt->selected_invoices as $invoiceId) {
+                $accountReceivable = AccountReceivable::where('invoice_id', $invoiceId)->first();
+                if ($accountReceivable) {
+                    if ($accountReceivable->remaining > 0) {
+                        $allPaid = false;
+                        if ($accountReceivable->paid > 0) {
+                            $anyPartial = true;
+                        }
+                    }
+                }
+            }
+            
+            if ($allPaid) {
+                $customerReceipt->update(['status' => 'Paid']);
+            } elseif ($anyPartial) {
+                $customerReceipt->update(['status' => 'Partial']);
+            }
         }
     }
 }

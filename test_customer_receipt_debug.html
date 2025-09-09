@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Customer Receipt Debug Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .invoice-table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        .invoice-table th, .invoice-table td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        .invoice-table th { background-color: #f2f2f2; }
+        .receipt-input { width: 100px; }
+        .debug-section { background: #f5f5f5; padding: 15px; margin: 10px 0; border-left: 4px solid #007cba; }
+        .test-button { background: #007cba; color: white; padding: 10px 20px; border: none; cursor: pointer; margin: 5px; }
+        .test-button:hover { background: #005a87; }
+    </style>
+</head>
+<body>
+    <h1>Customer Receipt Debug Test</h1>
+    
+    <div class="debug-section">
+        <h3>Debug Information</h3>
+        <div id="debug-log"></div>
+    </div>
+    
+    <div>
+        <button class="test-button" onclick="testSelectInvoice()">Test Select Invoice</button>
+        <button class="test-button" onclick="testUpdateTotal()">Test Update Total</button>
+        <button class="test-button" onclick="showFieldInfo()">Show Field Info</button>
+        <button class="test-button" onclick="clearLog()">Clear Log</button>
+    </div>
+    
+    <!-- Mock invoice table structure -->
+    <table class="invoice-table">
+        <thead>
+            <tr>
+                <th><input type="checkbox" id="select-all"></th>
+                <th>Invoice</th>
+                <th>Customer</th>
+                <th>Total</th>
+                <th>Receipt Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><input type="checkbox" class="invoice-checkbox" value="21" data-remaining="1555719"></td>
+                <td>INV-20250908-0000</td>
+                <td>Martaka Wasita</td>
+                <td>Rp. 1.555.719</td>
+                <td><input type="number" class="receipt-input" data-invoice-id="21" value=""></td>
+            </tr>
+            <tr>
+                <td><input type="checkbox" class="invoice-checkbox" value="22" data-remaining="1024311"></td>
+                <td>INV-20250908-0001</td>
+                <td>Martaka Wasita</td>
+                <td>Rp. 1.024.311</td>
+                <td><input type="number" class="receipt-input" data-invoice-id="22" value=""></td>
+            </tr>
+        </tbody>
+    </table>
+    
+    <!-- Mock hidden fields -->
+    <input type="hidden" name="selected_invoices" value="">
+    <input type="hidden" name="invoice_receipts" value="">
+    
+    <!-- Mock total payment field -->
+    <div>
+        <label>Total Payment:</label>
+        <input type="number" name="total_payment" value="0" style="width: 200px; padding: 5px;">
+    </div>
+    
+    <script>
+        // Override console.log to capture in our debug area
+        const originalConsoleLog = console.log;
+        const debugDiv = document.getElementById('debug-log');
+        
+        console.log = function(...args) {
+            originalConsoleLog.apply(console, args);
+            const message = args.map(arg => 
+                typeof arg === 'object' ? JSON.stringify(arg) : String(arg)
+            ).join(' ');
+            
+            const logEntry = document.createElement('div');
+            logEntry.style.margin = '2px 0';
+            logEntry.style.fontSize = '12px';
+            logEntry.style.fontFamily = 'monospace';
+            logEntry.textContent = new Date().toISOString().substr(11, 8) + ' - ' + message;
+            debugDiv.appendChild(logEntry);
+            debugDiv.scrollTop = debugDiv.scrollHeight;
+        };
+        
+        function clearLog() {
+            debugDiv.innerHTML = '';
+        }
+        
+        function testSelectInvoice() {
+            console.log('=== MANUAL TEST: Select Invoice ===');
+            const checkbox = document.querySelector('.invoice-checkbox');
+            if (checkbox) {
+                checkbox.checked = true;
+                checkbox.dispatchEvent(new Event('change'));
+                console.log('Checkbox selected and change event dispatched');
+            } else {
+                console.log('ERROR: No checkbox found');
+            }
+        }
+        
+        function testUpdateTotal() {
+            console.log('=== MANUAL TEST: Update Total ===');
+            if (typeof window.updateSelectedInvoices === 'function') {
+                window.updateSelectedInvoices();
+                console.log('updateSelectedInvoices() called manually');
+            } else {
+                console.log('ERROR: updateSelectedInvoices function not found');
+            }
+        }
+        
+        function showFieldInfo() {
+            console.log('=== FIELD INFORMATION ===');
+            
+            // Check for total payment field
+            const totalField = document.querySelector('[name="total_payment"]');
+            if (totalField) {
+                console.log('Total payment field found:', {
+                    value: totalField.value,
+                    type: totalField.type,
+                    name: totalField.name,
+                    disabled: totalField.disabled,
+                    readOnly: totalField.readOnly
+                });
+            } else {
+                console.log('ERROR: Total payment field not found');
+            }
+            
+            // Check checkboxes
+            const checkboxes = document.querySelectorAll('.invoice-checkbox');
+            console.log('Found', checkboxes.length, 'invoice checkboxes');
+            
+            // Check receipt inputs
+            const receiptInputs = document.querySelectorAll('.receipt-input');
+            console.log('Found', receiptInputs.length, 'receipt inputs');
+            
+            // Check hidden fields
+            const selectedField = document.querySelector('[name="selected_invoices"]');
+            const receiptsField = document.querySelector('[name="invoice_receipts"]');
+            console.log('Hidden fields:', {
+                selected_invoices: selectedField ? selectedField.value : 'NOT FOUND',
+                invoice_receipts: receiptsField ? receiptsField.value : 'NOT FOUND'
+            });
+        }
+        
+        console.log('=== DEBUG TEST PAGE LOADED ===');
+        console.log('Click buttons above to test functionality');
+    </script>
+    
+    <!-- Load our Customer Receipt JavaScript -->
+    <script>
+        // Paste the Customer Receipt JavaScript here or load it
+        console.log('=== LOADING CUSTOMER RECEIPT JAVASCRIPT ===');
+    </script>
+</body>
+</html>

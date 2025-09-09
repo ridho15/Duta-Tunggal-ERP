@@ -64,6 +64,23 @@ class DeliveryOrder extends Model
         return $this->hasMany(DeliveryOrderApprovalLog::class, 'delivery_order_id');
     }
 
+    /**
+     * Calculate total value of delivery order based on sale order items pricing
+     */
+    public function getTotalAttribute()
+    {
+        $total = 0;
+        
+        foreach ($this->deliveryOrderItem as $item) {
+            if ($item->saleOrderItem) {
+                $price = $item->saleOrderItem->unit_price - $item->saleOrderItem->discount + $item->saleOrderItem->tax;
+                $total += $price * $item->quantity;
+            }
+        }
+        
+        return $total;
+    }
+
     protected static function booted()
     {
         static::deleting(function ($deliveryOrder) {

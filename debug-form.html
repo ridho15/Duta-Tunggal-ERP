@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Customer Receipt Form Debug</title>
+</head>
+<body>
+    <h1>Debug Form Fields</h1>
+    
+    <script>
+    // Function to debug form fields on the customer receipt create page
+    function debugFormFields() {
+        console.log('=== DEBUGGING FORM FIELDS ===');
+        
+        // Check all hidden fields
+        const hiddenFields = [
+            'selected_invoices',
+            'invoice_receipts',
+            'invoice_id',
+            'status',
+            'payment_adjustment',
+            'diskon'
+        ];
+        
+        hiddenFields.forEach(fieldName => {
+            const field = document.querySelector(`[name="${fieldName}"]`);
+            if (field) {
+                console.log(`Field ${fieldName}:`, {
+                    value: field.value,
+                    type: field.type,
+                    name: field.name,
+                    id: field.id,
+                    className: field.className
+                });
+            } else {
+                console.log(`Field ${fieldName}: NOT FOUND`);
+            }
+        });
+        
+        // Check other important fields
+        const otherFields = ['customer_id', 'total_payment', 'ntpn', 'payment_method'];
+        otherFields.forEach(fieldName => {
+            const field = document.querySelector(`[name="${fieldName}"]`);
+            if (field) {
+                console.log(`Field ${fieldName}:`, field.value);
+            }
+        });
+        
+        // Check form data when submitted
+        const form = document.querySelector('form');
+        if (form) {
+            console.log('Form found, checking FormData:');
+            const formData = new FormData(form);
+            for (let [key, value] of formData.entries()) {
+                console.log(`Form data ${key}:`, value);
+            }
+        }
+        
+        console.log('=== DEBUG COMPLETE ===');
+    }
+    
+    // Expose function to window for manual testing
+    window.debugFormFields = debugFormFields;
+    
+    console.log('Debug script loaded. Call debugFormFields() on customer receipt form page.');
+    </script>
+</body>
+</html>

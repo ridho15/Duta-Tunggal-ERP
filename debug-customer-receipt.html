@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Customer Receipt Debug Console</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #1a1a1a; color: #00ff00; }
+        .debug-section { margin: 20px 0; padding: 15px; border: 1px solid #333; background: #222; }
+        .debug-title { color: #ffff00; font-weight: bold; font-size: 16px; margin-bottom: 10px; }
+        .debug-command { background: #333; padding: 10px; margin: 5px 0; border-left: 3px solid #00ff00; }
+        .debug-output { background: #111; padding: 10px; margin: 5px 0; color: #ccc; white-space: pre-wrap; }
+        .error { color: #ff4444; }
+        .success { color: #44ff44; }
+        .warning { color: #ffaa44; }
+        button { background: #333; color: #00ff00; border: 1px solid #555; padding: 8px 15px; margin: 5px; cursor: pointer; }
+        button:hover { background: #444; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Customer Receipt Debug Console</h1>
+    
+    <div class="debug-section">
+        <div class="debug-title">📋 MASALAH: Receipt Field Menjadi 0 Setelah Checkbox</div>
+        <div class="debug-output">
+ANALISIS MASALAH:
+1. Ada 2 function updateSelectedInvoices() berbeda yang bisa konflik
+2. Payment mode handling mungkin override receipt values
+3. Event listener mungkin tumpang tindih
+4. Field update mechanism tidak sinkron
+
+LANGKAH DEBUG:
+1. Buka Customer Receipt form
+2. Buka Developer Tools (F12) → Console  
+3. Jalankan commands di bawah ini step by step
+4. Laporkan output yang muncul
+        </div>
+    </div>
+
+    <div class="debug-section">
+        <div class="debug-title">🧪 STEP 1: Check Function Conflicts</div>
+        <div class="debug-command">
+// Cek apakah ada konflik function
+console.log('=== FUNCTION CONFLICT CHECK ===');
+console.log('updateSelectedInvoices function sources:');
+
+// Check semua function updateSelectedInvoices
+let updateFunctions = [];
+if (window.updateSelectedInvoices) {
+    updateFunctions.push('window.updateSelectedInvoices exists');
+    console.log('Function source:', window.updateSelectedInvoices.toString().substring(0, 200) + '...');
+}
+
+// Check dalam scope global
+const scripts = document.querySelectorAll('script');
+let scriptCount = 0;
+scripts.forEach(script => {
+    if (script.innerHTML.includes('updateSelectedInvoices')) {
+        scriptCount++;
+        console.log(`Script ${scriptCount} contains updateSelectedInvoices`);
+    }
+});
+
+console.log('Total scripts with updateSelectedInvoices:', scriptCount);
+        </div>
+        <button onclick="eval(this.previousElementSibling.textContent)">Run Function Check</button>
+    </div>
+
+    <div class="debug-section">
+        <div class="debug-title">🔵 STEP 2: Monitor Checkbox Events</div>
+        <div class="debug-command">
+// Monitor checkbox events real-time
+console.log('=== CHECKBOX EVENT MONITOR ===');
+
+const checkboxes = document.querySelectorAll('.invoice-checkbox');
+console.log('Found checkboxes:', checkboxes.length);
+
+checkboxes.forEach((checkbox, index) => {
+    console.log(`Checkbox ${index}: Invoice ${checkbox.value}, Events attached: ${checkbox.hasAttribute('data-events-attached')}`);
+    
+    // Add debug event listeners
+    ['change', 'click', 'input'].forEach(eventType => {
+        checkbox.addEventListener(eventType, function(e) {
+            console.log(`🔵 ${eventType.toUpperCase()} EVENT:`, {
+                invoice: this.value,
+                checked: this.checked,
+                remaining: this.dataset.remaining,
+                timestamp: new Date().toLocaleTimeString()
+            });
+            
+            // Check receipt input value after event
+            setTimeout(() => {
+                const row = this.closest('tr');
+                const receiptInput = row.querySelector('.receipt-input');
+                console.log(`📝 Receipt input after ${eventType}:`, receiptInput.value);
+            }, 100);
+        });
+    });
+});
+
+console.log('✅ Event monitors attached');
+        </div>
+        <button onclick="eval(this.previousElementSibling.textContent)">Setup Event Monitor</button>
+    </div>
+
+    <div class="debug-section">
+        <div class="debug-title">💰 STEP 3: Monitor Receipt Input Changes</div>
+        <div class="debug-command">
+// Monitor receipt input changes
+console.log('=== RECEIPT INPUT MONITOR ===');
+
+const receiptInputs = document.querySelectorAll('.receipt-input');
+console.log('Found receipt inputs:', receiptInputs.length);
+
+receiptInputs.forEach((input, index) => {
+    console.log(`Receipt input ${index}: Current value = "${input.value}"`);
+    
+    // Store original value
+    input.dataset.originalValue = input.value;
+    
+    ['input', 'change', 'blur', 'focus'].forEach(eventType => {
+        input.addEventListener(eventType, function(e) {
+            console.log(`💰 RECEIPT ${eventType.toUpperCase()}:`, {
+                invoice: this.dataset.invoiceId,
+                oldValue: this.dataset.originalValue,
+                newValue: this.value,
+                timestamp: new Date().toLocaleTimeString()
+            });
+            this.dataset.originalValue = this.value;
+        });
+    });
+});
+
+console.log('✅ Receipt input monitors attached');
+        </div>
+        <button onclick="eval(this.previousElementSibling.textContent)">Setup Receipt Monitor</button>
+    </div>
+
+    <div class="debug-section">
+        <div class="debug-title">🎯 STEP 4: Test Checkbox Manually</div>
+        <div class="debug-command">
+// Manual checkbox test dengan detailed logging
+console.log('=== MANUAL CHECKBOX TEST ===');
+
+const firstCheckbox = document.querySelector('.invoice-checkbox');
+if (firstCheckbox) {
+    const row = firstCheckbox.closest('tr');
+    const receiptInput = row.querySelector('.receipt-input');
+    const remaining = parseFloat(firstCheckbox.dataset.remaining || 0);
+    
+    console.log('BEFORE TEST:');
+    console.log('- Checkbox checked:', firstCheckbox.checked);
+    console.log('- Receipt value:', receiptInput.value);
+    console.log('- Remaining amount:', remaining);
+    
+    // Toggle checkbox
+    firstCheckbox.checked = !firstCheckbox.checked;
+    console.log('Checkbox toggled to:', firstCheckbox.checked);
+    
+    // Manually trigger change event
+    firstCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+    console.log('Change event dispatched');
+    
+    // Check result after short delay
+    setTimeout(() => {
+        console.log('AFTER TEST (500ms later):');
+        console.log('- Checkbox checked:', firstCheckbox.checked);
+        console.log('- Receipt value:', receiptInput.value);
+        
+        // Check total payment field
+        const totalField = document.querySelector('[name="total_payment"]');
+        if (totalField) {
+            console.log('- Total payment field value:', totalField.value);
+        } else {
+            console.log('- Total payment field: NOT FOUND');
+        }
+    }, 500);
+} else {
+    console.log('❌ No checkbox found');
+}
+        </div>
+        <button onclick="eval(this.previousElementSibling.textContent)">Run Manual Test</button>
+    </div>
+
+    <div class="debug-section">
+        <div class="debug-title">🎛️ STEP 5: Check Payment Mode Impact</div>
+        <div class="debug-command">
+// Check payment mode behavior
+console.log('=== PAYMENT MODE TEST ===');
+
+const paymentModeRadios = document.querySelectorAll('.payment-mode-radio');
+const currentMode = document.querySelector('.payment-mode-radio:checked')?.value;
+
+console.log('Payment modes found:', paymentModeRadios.length);
+console.log('Current mode:', currentMode);
+
+// Test switching modes
+paymentModeRadios.forEach(radio => {
+    console.log(`Mode: ${radio.value}, Checked: ${radio.checked}`);
+    
+    radio.addEventListener('change', function() {
+        console.log(`🎛️ PAYMENT MODE CHANGED TO: ${this.value}`);
+        
+        // Check receipt inputs after mode change
+        setTimeout(() => {
+            const receiptInputs = document.querySelectorAll('.receipt-input');
+            receiptInputs.forEach((input, index) => {
+                console.log(`Receipt ${index} after mode change: "${input.value}"`);
+            });
+        }, 200);
+    });
+});
+
+console.log('✅ Payment mode monitors attached');
+        </div>
+        <button onclick="eval(this.previousElementSibling.textContent)">Setup Payment Mode Monitor</button>
+    </div>
+
+    <div class="debug-section">
+        <div class="debug-title">📊 STEP 6: Full Status Check</div>
+        <div class="debug-command">
+// Complete status check
+console.log('=== FULL STATUS CHECK ===');
+
+// Check all functions
+console.log('FUNCTIONS:');
+console.log('- window.updateSelectedInvoices:', typeof window.updateSelectedInvoices);
+console.log('- window.calculateTotalPayment:', typeof window.calculateTotalPayment);
+console.log('- window.testCustomerReceipt:', typeof window.testCustomerReceipt);
+
+// Check DOM elements
+console.log('DOM ELEMENTS:');
+console.log('- Invoice checkboxes:', document.querySelectorAll('.invoice-checkbox').length);
+console.log('- Receipt inputs:', document.querySelectorAll('.receipt-input').length);
+console.log('- Payment mode radios:', document.querySelectorAll('.payment-mode-radio').length);
+console.log('- Total payment field:', !!document.querySelector('[name="total_payment"]'));
+
+// Check current values
+console.log('CURRENT VALUES:');
+const checkedBoxes = document.querySelectorAll('.invoice-checkbox:checked');
+console.log('- Checked invoices:', checkedBoxes.length);
+
+let totalCalculated = 0;
+checkedBoxes.forEach(checkbox => {
+    const row = checkbox.closest('tr');
+    const receiptInput = row.querySelector('.receipt-input');
+    const receiptValue = parseFloat(receiptInput.value || 0);
+    totalCalculated += receiptValue;
+    console.log(`  Invoice ${checkbox.value}: Receipt = ${receiptValue}`);
+});
+
+console.log('- Calculated total:', totalCalculated);
+
+const totalField = document.querySelector('[name="total_payment"]');
+if (totalField) {
+    console.log('- Total payment field actual value:', totalField.value);
+} else {
+    console.log('- Total payment field: NOT FOUND');
+}
+
+// Check for conflicts
+console.log('POTENTIAL CONFLICTS:');
+const allScripts = document.querySelectorAll('script');
+let conflictCount = 0;
+allScripts.forEach(script => {
+    if (script.innerHTML.includes('updateSelectedInvoices')) {
+        conflictCount++;
+    }
+});
+console.log('- Scripts with updateSelectedInvoices:', conflictCount);
+
+console.log('=== STATUS CHECK COMPLETE ===');
+        </div>
+        <button onclick="eval(this.previousElementSibling.textContent)">Run Full Status Check</button>
+    </div>
+
+    <div class="debug-section">
+        <div class="debug-title">📋 Instructions</div>
+        <div class="debug-output">
+LANGKAH TESTING:
+
+1. Buka Customer Receipt form di tab lain
+2. Buka Developer Tools (F12) → Console
+3. Kembali ke tab ini
+4. Jalankan semua steps di atas secara berurutan
+5. Setelah setup monitor, kembali ke form Customer Receipt  
+6. Coba centang/uncentang checkbox
+7. Perhatikan log yang muncul di console
+8. Catat semua output dan laporkan
+
+YANG PERLU DICARI:
+- Apakah ada konflik function?
+- Apakah event listener bekerja?
+- Apakah receipt input berubah setelah checkbox?
+- Apakah payment mode mempengaruhi?
+- Apakah total payment field terupdate?
+
+JIKA MENEMUKAN MASALAH:
+- Screenshot console output
+- Catat step mana yang gagal
+- Laporkan nilai-nilai yang tidak sesuai ekspektasi
+        </div>
+    </div>
+
+    <div class="debug-section">
+        <div class="debug-title">🚀 Quick Fix Test</div>
+        <div class="debug-command">
+// Quick fix attempt - run this after identifying the issue
+console.log('=== ATTEMPTING QUICK FIX ===');
+
+// Remove duplicate function definitions
+if (window.updateSelectedInvoicesBackup === undefined && window.updateSelectedInvoices) {
+    window.updateSelectedInvoicesBackup = window.updateSelectedInvoices;
+}
+
+// Create unified function
+window.updateSelectedInvoices = function() {
+    console.log('🔧 UNIFIED updateSelectedInvoices called');
+    
+    const selectedIds = [];
+    const invoiceReceipts = {};
+    let totalPaymentAmount = 0;
+    const checkboxes = document.querySelectorAll('.invoice-checkbox:checked');
+    
+    console.log('Processing', checkboxes.length, 'checked invoices');
+    
+    checkboxes.forEach(checkbox => {
+        const invoiceId = parseInt(checkbox.value);
+        selectedIds.push(invoiceId);
+        
+        const row = checkbox.closest('tr');
+        const receiptInput = row.querySelector('.receipt-input');
+        const receiptValue = receiptInput.value || '0';
+        const receiptAmount = parseFloat(receiptValue.replace(/[^\d.-]/g, '')) || 0;
+        
+        invoiceReceipts[invoiceId] = receiptAmount;
+        totalPaymentAmount += receiptAmount;
+        
+        console.log(`Invoice ${invoiceId}: receipt="${receiptValue}" → amount=${receiptAmount}`);
+    });
+    
+    console.log('Total calculated:', totalPaymentAmount);
+    
+    // Update fields
+    const selectedField = document.querySelector('[name="selected_invoices"]');
+    if (selectedField) {
+        selectedField.value = JSON.stringify(selectedIds);
+        console.log('✅ Updated selected_invoices field');
+    }
+    
+    const receiptsField = document.querySelector('[name="invoice_receipts"]');
+    if (receiptsField) {
+        receiptsField.value = JSON.stringify(invoiceReceipts);
+        console.log('✅ Updated invoice_receipts field');
+    }
+    
+    const totalField = document.querySelector('[name="total_payment"]');
+    if (totalField) {
+        totalField.value = totalPaymentAmount;
+        totalField.dispatchEvent(new Event('input', { bubbles: true }));
+        console.log('✅ Updated total_payment field to:', totalPaymentAmount);
+    } else {
+        console.log('❌ Total payment field not found');
+    }
+};
+
+console.log('✅ Unified function installed');
+console.log('Now try clicking checkboxes in the form');
+        </div>
+        <button onclick="eval(this.previousElementSibling.textContent)">Apply Quick Fix</button>
+    </div>
+
+</body>
+</html>

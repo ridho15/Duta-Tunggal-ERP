@@ -57,6 +57,43 @@ class Invoice extends Model
         return $this->hasOne(AccountReceivable::class, 'invoice_id')->withDefault();
     }
 
+    // Accessor to get customer data from related model
+    public function getCustomerAttribute()
+    {
+        if ($this->fromModel) {
+            if (method_exists($this->fromModel, 'customer')) {
+                return $this->fromModel->customer()->first();
+            } elseif (method_exists($this->fromModel, 'supplier')) {
+                return $this->fromModel->supplier()->first();
+            }
+        }
+        return null;
+    }
+
+    public function getCustomerNameDisplayAttribute()
+    {
+        // First check if customer_name is filled manually
+        if (!empty($this->customer_name)) {
+            return $this->customer_name;
+        }
+        
+        // Otherwise get from relationship
+        $customer = $this->customer;
+        return $customer ? $customer->name : '';
+    }
+
+    public function getCustomerPhoneDisplayAttribute()
+    {
+        // First check if customer_phone is filled manually
+        if (!empty($this->customer_phone)) {
+            return $this->customer_phone;
+        }
+        
+        // Otherwise get from relationship
+        $customer = $this->customer;
+        return $customer ? $customer->phone : '';
+    }
+
     protected static function booted()
     {
         static::deleting(function ($invoice) {

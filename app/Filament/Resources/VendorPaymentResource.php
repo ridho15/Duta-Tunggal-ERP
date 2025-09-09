@@ -22,7 +22,12 @@ use Filament\Forms\Components\Section;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\ViewField;
+use Filament\Forms\Components\View;
 use Filament\Forms\Form;
+use Filament\Infolists\Infolist;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\Section as InfoSection;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Resources\Resource;
 use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Actions\BulkActionGroup;
@@ -85,7 +90,7 @@ class VendorPaymentResource extends Resource
                             ->schema([
                                 ViewField::make('vendor_invoice_selection_table')
                                     ->label('')
-                                    ->view('components.vendor-payment-invoice-table')
+                                    ->view('components.vendor-payment-invoice-table-clean')
                                     ->viewData(function ($get) {
                                         $supplierId = $get('supplier_id');
                                         if (!$supplierId) {
@@ -132,9 +137,6 @@ class VendorPaymentResource extends Resource
                                         ];
                                     })
                                     ->visible(fn ($get) => !empty($get('supplier_id'))),
-
-                                Hidden::make('selected_invoices')
-                                    ->reactive(),
                             ]),
 
                         // Payment Details Section
@@ -151,17 +153,27 @@ class VendorPaymentResource extends Resource
                                     ->required()
                                     ->prefix('Rp.')
                                     ->numeric()
-                                    ->reactive(),
+                                    ->reactive()
+                                    ->readOnly() // Make it read-only since it's calculated automatically
+                                    ->extraAttributes([
+                                        'class' => 'auto-calculated-field',
+                                        'data-field' => 'total_payment'
+                                    ])
+                                    ->helperText('Total ini dihitung otomatis berdasarkan invoice yang dipilih'),
 
                                 Select::make('coa_id')
                                     ->label('COA')
                                     ->preload()
                                     ->searchable(['code', 'name'])
+                                    ->reactive()
                                     ->options(function () {
                                         return ChartOfAccount::all()->mapWithKeys(function ($coa) {
                                             return [$coa->id => "({$coa->code}) {$coa->name}"];
                                         });
                                     })
+                                    ->extraAttributes([
+                                        'id' => 'main-coa-field'
+                                    ])
                                     ->validationMessages([
                                         'required' => 'COA belum dipilih'
                                     ])
@@ -195,10 +207,19 @@ class VendorPaymentResource extends Resource
                         Hidden::make('status')->default('Draft'),
                         Hidden::make('payment_adjustment')->default(0),
                         Hidden::make('diskon')->default(0),
+                        
+                        // Wire model fields for JavaScript communication (dehydrated for saving)
+                        Hidden::make('selected_invoices')
+                            ->reactive()
+                            ->dehydrated(true),
+                        Hidden::make('invoice_receipts')
+                            ->reactive()
+                            ->dehydrated(true),
 
-                        // Keep repeater for compatibility but make it collapsible
-                        Section::make('Detail Payment Items')
+                        // Keep repeater for compatibility but make it hidden since we use table selection
+                        Section::make('Detail Payment Items (Legacy)')
                             ->collapsed()
+                            ->visible(false) // Hide this section as we use the table selection instead
                             ->schema([
                                 Repeater::make('vendorPaymentDetail')
                                     ->label('Payment Detail')
@@ -307,6 +328,9 @@ class VendorPaymentResource extends Resource
                                             ]),
                                     ])
                             ]),
+                            
+                        // JavaScript Component for vendor payment calculation
+                        View::make('components.vendor-payment-javascript-init'),
                     ])
             ]);
     }
@@ -335,8 +359,15 @@ class VendorPaymentResource extends Resource
                             return $record->invoice ? $record->invoice->invoice_number : '-';
                         }
                         
-                        $invoices = Invoice::whereIn('id', $state)->pluck('invoice_number')->toArray();
-                        return implode(', ', $invoices);
+                        // Handle both JSON string and array formats
+                        $invoiceIds = is_array($state) ? $state : json_decode($state, true);
+                        
+                        if (!is_array($invoiceIds) || empty($invoiceIds)) {
+                            return $record->invoice ? $record->invoice->invoice_number : '-';
+                        }
+                        
+                        $invoices = Invoice::whereIn('id', $invoiceIds)->pluck('invoice_number')->toArray();
+                        return count($invoices) > 0 ? implode(', ', $invoices) : '-';
                     })
                     ->searchable(query: function (Builder $query, $search) {
                         $query->where(function ($query) use ($search) {
@@ -364,15 +395,86 @@ class VendorPaymentResource extends Resource
                     ->money('IDR')
                     ->sortable(),
 
-                TextColumn::make('payment_adjustment')
-                    ->label('Adjustment')
-                    ->money('IDR')
-                    ->sortable()
-                    ->toggleable(),
+                TextColumn::make('payment_count')
+                    ->label('Invoice Count')
+                    ->getStateUsing(function ($record) {
+                        return $record->vendorPaymentDetail()->count() . ' invoice';
+                    })
+                    ->badge()
+                    ->color('info'),
+
+                TextColumn::make('payment_method')
+                    ->label('Method')
+                    ->formatStateUsing(function ($state) {
+                        return $state ?? 'Cash';
+                    })
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'Cash' => 'success',
+                        'Bank Transfer' => 'info',
+                        'Credit' => 'warning',
+                        'Deposit' => 'primary',
+                        default => 'gray',
+                    }),
+
+                TextColumn::make('ap_status')
+                    ->label('AP Status')
+                    ->getStateUsing(function ($record) {
+                        $invoiceIds = $record->selected_invoices ?? [$record->invoice_id];
+                        if (empty($invoiceIds)) return 'No Invoices';
+                        
+                        $totalRemaining = 0;
+                        $allPaid = true;
+                        $hasData = false;
+                        
+                        foreach ($invoiceIds as $invoiceId) {
+                            if ($invoiceId) {
+                                $ap = \App\Models\AccountPayable::where('invoice_id', $invoiceId)->first();
+                                if ($ap) {
+                                    $hasData = true;
+                                    $totalRemaining += $ap->remaining;
+                                    if ($ap->remaining > 0) {
+                                        $allPaid = false;
+                                    }
+                                }
+                            }
+                        }
+                        
+                        if (!$hasData) {
+                            return 'No AP Data';
+                        }
+                        
+                        if ($allPaid) {
+                            return 'Fully Paid';
+                        } else {
+                            return 'Rp ' . number_format($totalRemaining, 0, ',', '.') . ' remaining';
+                        }
+                    })
+                    ->badge()
+                    ->color(function ($state) {
+                        if (str_contains($state, 'Fully Paid')) {
+                            return 'success';
+                        } elseif (str_contains($state, 'remaining')) {
+                            return 'warning';
+                        }
+                        return 'gray';
+                    }),
 
                 TextColumn::make('ntpn')
+                    ->label('NTPN')
                     ->searchable()
-                    ->toggleable(),
+                    ->toggleable()
+                    ->copyable()
+                    ->placeholder('Not set'),
+
+                TextColumn::make('coa.name')
+                    ->label('COA')
+                    ->formatStateUsing(function ($state, $record) {
+                        $coa = $record->coa;
+                        return $coa ? "({$coa->code}) {$coa->name}" : '-';
+                    })
+                    ->toggleable()
+                    ->searchable(),
 
                 TextColumn::make('status')
                     ->label('Status')
@@ -411,6 +513,258 @@ class VendorPaymentResource extends Resource
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist
+            ->schema([
+                InfoSection::make('Informasi Vendor Payment')
+                    ->schema([
+                        TextEntry::make('supplier.name')
+                            ->label('Supplier')
+                            ->formatStateUsing(function ($state, $record) {
+                                $supplier = $record->supplier;
+                                return $supplier ? "({$supplier->code}) {$supplier->name}" : '-';
+                            })
+                            ->weight('bold')
+                            ->icon('heroicon-o-building-office'),
+                        TextEntry::make('payment_date')
+                            ->label('Tanggal Pembayaran')
+                            ->date()
+                            ->icon('heroicon-o-calendar'),
+                        TextEntry::make('total_payment')
+                            ->label('Total Pembayaran')
+                            ->money('IDR')
+                            ->weight('bold')
+                            ->color('success')
+                            ->icon('heroicon-o-banknotes'),
+                        TextEntry::make('payment_adjustment')
+                            ->label('Penyesuaian')
+                            ->money('IDR')
+                            ->placeholder('Tidak ada penyesuaian')
+                            ->visible(fn ($record) => $record->payment_adjustment != 0),
+                        TextEntry::make('diskon')
+                            ->label('Diskon')
+                            ->money('IDR')
+                            ->placeholder('Tidak ada diskon')
+                            ->visible(fn ($record) => $record->diskon != 0),
+                        TextEntry::make('net_payment')
+                            ->label('Pembayaran Bersih')
+                            ->formatStateUsing(function ($state, $record) {
+                                $net = $record->total_payment - ($record->payment_adjustment ?? 0) - ($record->diskon ?? 0);
+                                return 'Rp ' . number_format($net, 0, ',', '.');
+                            })
+                            ->weight('bold')
+                            ->color('primary'),
+                        TextEntry::make('payment_method')
+                            ->label('Metode Pembayaran')
+                            ->formatStateUsing(function ($state) {
+                                return $state ?? 'Cash';
+                            })
+                            ->badge()
+                            ->color(fn (string $state): string => match ($state) {
+                                'Cash' => 'success',
+                                'Bank Transfer' => 'info',
+                                'Credit' => 'warning', 
+                                'Deposit' => 'primary',
+                                default => 'gray',
+                            }),
+                        TextEntry::make('ntpn')
+                            ->label('NTPN')
+                            ->placeholder('Tidak diisi')
+                            ->copyable()
+                            ->icon('heroicon-o-document-text'),
+                        TextEntry::make('coa.name')
+                            ->label('Chart of Account')
+                            ->formatStateUsing(function ($state, $record) {
+                                $coa = $record->coa;
+                                return $coa ? "({$coa->code}) {$coa->name}" : 'Tidak diset';
+                            })
+                            ->icon('heroicon-o-chart-bar'),
+                        TextEntry::make('status')
+                            ->label('Status')
+                            ->badge()
+                            ->color(fn (string $state): string => match ($state) {
+                                'Draft' => 'gray',
+                                'Partial' => 'warning', 
+                                'Paid' => 'success',
+                                default => 'gray',
+                            }),
+                        TextEntry::make('invoice_count')
+                            ->label('Jumlah Invoice')
+                            ->formatStateUsing(function ($state, $record) {
+                                $count = $record->vendorPaymentDetail->count();
+                                return $count . ' invoice';
+                            })
+                            ->badge()
+                            ->color('info'),
+                        TextEntry::make('created_at')
+                            ->label('Dibuat Pada')
+                            ->dateTime()
+                            ->since()
+                            ->icon('heroicon-o-clock'),
+                        TextEntry::make('notes')
+                            ->label('Catatan')
+                            ->columnSpanFull()
+                            ->placeholder('Tidak ada catatan')
+                            ->markdown(),
+                    ])
+                    ->columns(3),
+
+                InfoSection::make('Invoice yang Dibayar')
+                    ->schema([
+                        TextEntry::make('selected_invoices_detail')
+                            ->label('')
+                            ->formatStateUsing(function ($state, $record) {
+                                // Handle both JSON string and array formats for selected_invoices
+                                $selectedInvoices = $record->selected_invoices;
+                                if (is_string($selectedInvoices)) {
+                                    $selectedInvoices = json_decode($selectedInvoices, true);
+                                }
+                                
+                                $invoiceIds = $selectedInvoices ?? [$record->invoice_id];
+                                if (empty($invoiceIds) || !is_array($invoiceIds)) {
+                                    return 'Tidak ada invoice tercatat';
+                                }
+                                
+                                $html = '<div class="space-y-4">';
+                                
+                                foreach ($invoiceIds as $invoiceId) {
+                                    $invoice = \App\Models\Invoice::find($invoiceId);
+                                    if ($invoice) {
+                                        $ap = \App\Models\AccountPayable::where('invoice_id', $invoiceId)->first();
+                                        $paymentDetail = $record->vendorPaymentDetail->where('invoice_id', $invoiceId)->first();
+                                        
+                                        if ($ap) {
+                                            $percentage = $ap->total > 0 ? ($ap->paid / $ap->total) * 100 : 0;
+                                            $statusColor = $ap->status === 'Lunas' ? 'bg-green-100 text-green-800 border-green-200' : 'bg-yellow-100 text-yellow-800 border-yellow-200';
+                                            $progressWidth = min(100, $percentage);
+                                            $progressColor = $percentage >= 100 ? 'bg-green-500' : ($percentage >= 50 ? 'bg-yellow-500' : 'bg-red-500');
+                                            
+                                            $html .= '<div class="border rounded-lg p-4 ' . $statusColor . '">';
+                                            $html .= '<div class="flex justify-between items-center mb-3">';
+                                            $html .= '<h4 class="font-bold text-lg">' . $invoice->invoice_number . '</h4>';
+                                            $html .= '<span class="px-3 py-1 text-sm font-semibold rounded-full">' . $ap->status . '</span>';
+                                            $html .= '</div>';
+                                            
+                                            $html .= '<div class="grid grid-cols-2 gap-4 text-sm mb-4">';
+                                            $html .= '<div>';
+                                            $html .= '<span class="text-gray-600 block">Total Invoice:</span>';
+                                            $html .= '<span class="font-bold text-lg">Rp ' . number_format($ap->total, 0, ',', '.') . '</span>';
+                                            $html .= '</div>';
+                                            $html .= '<div>';
+                                            $html .= '<span class="text-gray-600 block">Dibayar di Payment Ini:</span>';
+                                            $html .= '<span class="font-bold text-lg text-blue-600">Rp ' . number_format($paymentDetail ? $paymentDetail->amount : 0, 0, ',', '.') . '</span>';
+                                            $html .= '</div>';
+                                            $html .= '<div>';
+                                            $html .= '<span class="text-gray-600 block">Total Sudah Dibayar:</span>';
+                                            $html .= '<span class="font-bold text-lg text-green-600">Rp ' . number_format($ap->paid, 0, ',', '.') . '</span>';
+                                            $html .= '</div>';
+                                            $html .= '<div>';
+                                            $html .= '<span class="text-gray-600 block">Sisa Pembayaran:</span>';
+                                            $html .= '<span class="font-bold text-lg text-red-600">Rp ' . number_format($ap->remaining, 0, ',', '.') . '</span>';
+                                            $html .= '</div>';
+                                            $html .= '</div>';
+                                            
+                                            $html .= '<div class="mb-2">';
+                                            $html .= '<div class="flex justify-between text-sm mb-1">';
+                                            $html .= '<span>Progress Pembayaran</span>';
+                                            $html .= '<span class="font-semibold">' . number_format($percentage, 1) . '%</span>';
+                                            $html .= '</div>';
+                                            $html .= '<div class="w-full bg-gray-200 rounded-full h-3">';
+                                            $html .= '<div class="' . $progressColor . ' h-3 rounded-full transition-all duration-300" style="width: ' . $progressWidth . '%"></div>';
+                                            $html .= '</div>';
+                                            $html .= '</div>';
+                                            $html .= '</div>';
+                                        }
+                                    }
+                                }
+                                
+                                $html .= '</div>';
+                                return new \Illuminate\Support\HtmlString($html);
+                            })
+                            ->columnSpanFull()
+                            ->html(),
+                    ])
+                    ->visible(fn ($record) => !empty($record->selected_invoices) || $record->invoice_id),
+
+                InfoSection::make('Detail Pembayaran per Invoice')
+                    ->schema([
+                        RepeatableEntry::make('vendorPaymentDetail')
+                            ->label('')
+                            ->schema([
+                                TextEntry::make('invoice.invoice_number')
+                                    ->label('No. Invoice')
+                                    ->weight('bold')
+                                    ->color('primary'),
+                                TextEntry::make('amount')
+                                    ->label('Jumlah Pembayaran')
+                                    ->money('IDR')
+                                    ->weight('bold')
+                                    ->color('success'),
+                                TextEntry::make('invoice_remaining')
+                                    ->label('Sisa Setelah Bayar')
+                                    ->formatStateUsing(function ($state, $record) {
+                                        $ap = \App\Models\AccountPayable::where('invoice_id', $record->invoice_id)->first();
+                                        return $ap ? 'Rp ' . number_format($ap->remaining, 0, ',', '.') : '-';
+                                    })
+                                    ->badge()
+                                    ->color(function ($state, $record) {
+                                        $ap = \App\Models\AccountPayable::where('invoice_id', $record->invoice_id)->first();
+                                        return $ap && $ap->remaining <= 0 ? 'success' : 'warning';
+                                    }),
+                                TextEntry::make('payment_percentage')
+                                    ->label('Progress Pembayaran')
+                                    ->formatStateUsing(function ($state, $record) {
+                                        $ap = \App\Models\AccountPayable::where('invoice_id', $record->invoice_id)->first();
+                                        if ($ap && $ap->total > 0) {
+                                            $percentage = ($ap->paid / $ap->total) * 100;
+                                            return number_format($percentage, 1) . '%';
+                                        }
+                                        return '0%';
+                                    })
+                                    ->badge()
+                                    ->color(function ($state, $record) {
+                                        $ap = \App\Models\AccountPayable::where('invoice_id', $record->invoice_id)->first();
+                                        if ($ap && $ap->total > 0) {
+                                            $percentage = ($ap->paid / $ap->total) * 100;
+                                            if ($percentage >= 100) return 'success';
+                                            if ($percentage >= 50) return 'warning';
+                                            return 'danger';
+                                        }
+                                        return 'gray';
+                                    }),
+                                TextEntry::make('notes')
+                                    ->label('Catatan')
+                                    ->placeholder('Tidak ada catatan')
+                                    ->limit(50),
+                                TextEntry::make('method')
+                                    ->label('Metode')
+                                    ->badge()
+                                    ->color(fn (string $state): string => match ($state) {
+                                        'Cash' => 'success',
+                                        'Bank Transfer' => 'info', 
+                                        'Credit' => 'warning',
+                                        'Deposit' => 'primary',
+                                        default => 'gray',
+                                    }),
+                                TextEntry::make('payment_date')
+                                    ->label('Tanggal')
+                                    ->date(),
+                                TextEntry::make('coa.name')
+                                    ->label('COA')
+                                    ->formatStateUsing(function ($state, $record) {
+                                        $coa = $record->coa;
+                                        return $coa ? "({$coa->code}) {$coa->name}" : '-';
+                                    })
+                                    ->limit(30),
+                            ])
+                            ->columns(4)
+                            ->columnSpanFull(),
+                    ])
+                    ->visible(fn ($record) => $record->vendorPaymentDetail->count() > 0),
+            ]);
     }
 
     public static function getRelations(): array

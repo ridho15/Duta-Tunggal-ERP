@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>JavaScript Selector Test</title>
+</head>
+<body>
+    <h1>JavaScript Selector Test</h1>
+    
+    <input name="selected_invoices" value="[]" type="hidden">
+    <input name="invoice_receipts" value="{}" type="hidden">
+    <input name="total_payment" value="0" type="number">
+    
+    <div id="results"></div>
+    
+    <script>
+        console.log('=== Testing Selectors ===');
+        
+        // Test safe selectors
+        const safeSelectors = [
+            '[name="selected_invoices"]',
+            'input[name="selected_invoices"]',
+            '[name="invoice_receipts"]',
+            'input[name="invoice_receipts"]',
+            '[name="total_payment"]',
+            'input[name="total_payment"]'
+        ];
+        
+        let results = [];
+        
+        safeSelectors.forEach(selector => {
+            try {
+                const element = document.querySelector(selector);
+                results.push(`✅ ${selector}: ${element ? 'FOUND' : 'NOT FOUND'}`);
+                console.log(`✅ ${selector}: ${element ? 'FOUND' : 'NOT FOUND'}`);
+            } catch (e) {
+                results.push(`❌ ${selector}: ERROR - ${e.message}`);
+                console.error(`❌ ${selector}: ERROR - ${e.message}`);
+            }
+        });
+        
+        // Test attribute search method
+        console.log('=== Testing Attribute Search ===');
+        const allInputs = document.querySelectorAll('input');
+        allInputs.forEach(input => {
+            console.log(`Input: name="${input.name}" type="${input.type}"`);
+            if (input.getAttribute('wire:model')) {
+                console.log(`  wire:model="${input.getAttribute('wire:model')}"`);
+            }
+            if (input.getAttribute('wire:model.defer')) {
+                console.log(`  wire:model.defer="${input.getAttribute('wire:model.defer')}"`);
+            }
+        });
+        
+        // Display results
+        document.getElementById('results').innerHTML = 
+            '<h2>Test Results:</h2><pre>' + results.join('\n') + '</pre>';
+        
+        console.log('=== Test Complete ===');
+    </script>
+</body>
+</html>

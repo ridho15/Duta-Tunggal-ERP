@@ -15,6 +15,7 @@ class VendorPayment extends Model
         'invoice_id',
         'supplier_id',
         'selected_invoices',
+        'invoice_receipts',
         'payment_date',
         'ntpn',
         'total_payment',
@@ -28,6 +29,7 @@ class VendorPayment extends Model
 
     protected $casts = [
         'selected_invoices' => 'array',
+        'invoice_receipts' => 'array',
     ];
 
     public function invoice()
@@ -48,5 +50,23 @@ class VendorPayment extends Model
     public function coa()
     {
         return $this->belongsTo(ChartOfAccount::class, 'coa_id')->withDefault();
+    }
+    
+    /**
+     * Recalculate total_payment from VendorPaymentDetail
+     */
+    public function recalculateTotalPayment()
+    {
+        $total = $this->vendorPaymentDetail()->sum('amount');
+        $this->update(['total_payment' => $total]);
+        return $total;
+    }
+    
+    /**
+     * Get calculated total from VendorPaymentDetail
+     */
+    public function getCalculatedTotalAttribute()
+    {
+        return $this->vendorPaymentDetail()->sum('amount');
     }
 }

@@ -352,6 +352,9 @@ class InvoiceResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(function (Builder $query) {
+                return $query->with(['fromModel']);
+            })
             ->columns([
                 TextColumn::make('invoice_number')
                     ->label('Invoice Number')
@@ -381,6 +384,16 @@ class InvoiceResource extends Resource
                         }
 
                         return null;
+                    }),
+                TextColumn::make('customer_name_display')
+                    ->label("Customer")
+                    ->getStateUsing(function ($record) {
+                        return $record->customer_name_display;
+                    })
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->whereHas('fromModel.customer', function (Builder $query) use ($search) {
+                            $query->where('name', 'like', "%{$search}%");
+                        });
                     }),
                 TextColumn::make('subtotal')
                     ->numeric()
