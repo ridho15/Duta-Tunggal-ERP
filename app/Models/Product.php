@@ -28,14 +28,15 @@ class Product extends Model
         'kode_merk',
         'description',
         'uom_id', // Satuan
-        'is_asset',
         'is_manufacture',
+        'is_raw_material',
+        'inventory_coa_id',
         'is_active',
     ];
 
     protected $casts = [
-        'is_asset' => 'boolean',
-        'is_manufacture' => 'boolean', 
+        'is_manufacture' => 'boolean',
+        'is_raw_material' => 'boolean',
         'is_active' => 'boolean',
         'cost_price' => 'decimal:2',
         'sell_price' => 'decimal:2',
@@ -76,6 +77,11 @@ class Product extends Model
     public function uom()
     {
         return $this->belongsTo(UnitOfMeasure::class, 'uom_id')->withDefault();
+    }
+
+    public function inventoryCoa()
+    {
+        return $this->belongsTo(ChartOfAccount::class, 'inventory_coa_id')->withDefault();
     }
 
     public function stockMovement()

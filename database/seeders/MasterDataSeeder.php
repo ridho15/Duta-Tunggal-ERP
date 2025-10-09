@@ -86,9 +86,9 @@ class MasterDataSeeder extends Seeder
             
             // Create racks for each warehouse
             $racks = [
-                ['name' => 'Rak A1', 'description' => 'Rak bagian depan'],
-                ['name' => 'Rak A2', 'description' => 'Rak bagian tengah'],
-                ['name' => 'Rak A3', 'description' => 'Rak bagian belakang'],
+                ['name' => 'Rak A1', 'code' => 'RAK-A1', 'description' => 'Rak bagian depan'],
+                ['name' => 'Rak A2', 'code' => 'RAK-A2', 'description' => 'Rak bagian tengah'],
+                ['name' => 'Rak A3', 'code' => 'RAK-A3', 'description' => 'Rak bagian belakang'],
             ];
 
             foreach ($racks as $rackData) {

@@ -7,6 +7,7 @@ use App\Models\Deposit;
 use App\Models\DepositLog;
 use App\Models\Invoice;
 use App\Models\ManufacturingOrder;
+use App\Models\MaterialIssue;
 use App\Models\StockMovement;
 use App\Models\VendorPaymentDetail;
 use App\Observers\CustomerReceiptItemObserver;
@@ -15,6 +16,7 @@ use App\Observers\DepositObserver;
 use App\Observers\GlobalActivityObserver;
 use App\Observers\InvoiceObserver;
 use App\Observers\ManufacturingOrder as ObserversManufacturingOrder;
+use App\Observers\MaterialIssueObserver;
 use App\Observers\StockMovementObserver;
 use App\Observers\VendorPaymentDetailObserver;
 use App\Services\CabangService;
@@ -121,6 +123,7 @@ class AppServiceProvider extends ServiceProvider
     {
         StockMovement::observe(StockMovementObserver::class);
         ManufacturingOrder::observe(ObserversManufacturingOrder::class);
+        MaterialIssue::observe(MaterialIssueObserver::class);
         Invoice::observe(InvoiceObserver::class);
         VendorPaymentDetail::observe(VendorPaymentDetailObserver::class);
         CustomerReceiptItem::observe(CustomerReceiptItemObserver::class);

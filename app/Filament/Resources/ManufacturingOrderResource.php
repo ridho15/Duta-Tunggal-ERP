@@ -233,7 +233,9 @@ class ManufacturingOrderResource extends Resource
                                             $set('satuan_konversi', $listConversions);
                                         }
                                     })
-                                    ->relationship('material', 'sku')
+                                    ->relationship('material', 'sku', function (Builder $query) {
+                                        $query->where('is_raw_material', true);
+                                    })
                                     ->getOptionLabelFromRecordUsing(function (Product $product) {
                                         return "({$product->sku}) {$product->name}";
                                     })->helperText(function ($get) {

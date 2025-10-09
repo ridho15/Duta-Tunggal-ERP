@@ -197,12 +197,51 @@ class ProductResource extends Resource
                                     ->required(),
                             ]),
 
-                        Toggle::make('is_asset')
-                            ->label('Is Asset')
+                        Toggle::make('is_manufacture')
+                            ->label('Diproduksi (Barang Jadi)')
+                            ->helperText('Centang jika produk ini adalah hasil produksi (barang jadi siap jual)')
+                            ->reactive()
+                            ->afterStateUpdated(function ($set, $get, $state) {
+                                // Jika dicentang sebagai barang jadi, pastikan bukan bahan baku
+                                if ($state) {
+                                    $set('is_raw_material', false);
+                                    $finishedGoodsCoa = \App\Models\ChartOfAccount::where('code', '1140.03')->first();
+                                    if ($finishedGoodsCoa) {
+                                        $set('inventory_coa_id', $finishedGoodsCoa->id);
+                                    }
+                                } elseif (!$get('is_raw_material')) {
+                                    // Jika tidak diproduksi dan bukan bahan baku, reset COA
+                                    $set('inventory_coa_id', null);
+                                }
+                            }),
+                        Toggle::make('is_raw_material')
+                            ->label('Bahan Baku')
+                            ->helperText('Centang jika produk ini adalah bahan baku untuk produksi')
+                            ->reactive()
+                            ->afterStateUpdated(function ($set, $get, $state) {
+                                // Jika dicentang sebagai bahan baku, pastikan bukan barang jadi
+                                if ($state) {
+                                    $set('is_manufacture', false);
+                                    $rawMaterialCoa = \App\Models\ChartOfAccount::where('code', '1140.01')->first();
+                                    if ($rawMaterialCoa) {
+                                        $set('inventory_coa_id', $rawMaterialCoa->id);
+                                    }
+                                } elseif (!$get('is_manufacture')) {
+                                    // Jika bukan bahan baku dan tidak diproduksi, reset COA
+                                    $set('inventory_coa_id', null);
+                                }
+                            }),
+                        Select::make('inventory_coa_id')
+                            ->label('Akun Persediaan (COA)')
+                            ->helperText('Akun untuk mencatat persediaan produk ini. Otomatis terisi berdasarkan tipe produk: 1140.01 untuk Bahan Baku, 1140.03 untuk Barang Jadi')
+                            ->options(
+                                \App\Models\ChartOfAccount::whereIn('code', [
+                                    '1140.01', '1140.02', '1140.03'
+                                ])->get()->mapWithKeys(fn ($coa) => [$coa->id => $coa->code . ' - ' . $coa->name])
+                            )
+                            ->searchable()
+                            ->nullable()
                             ->reactive(),
-                        Checkbox::make('is_manufacture')
-                            ->label('Manufacture ?')
-                            ->nullable(),
                         Toggle::make('is_active')
                             ->label('Status Aktif')
                             ->default(true)
@@ -277,8 +316,30 @@ class ProductResource extends Resource
                 TextColumn::make('productCategory.name')
                     ->label('Kategori'),
                 IconColumn::make('is_manufacture')
-                    ->label('Manufacture ?')
-                    ->boolean(),
+                    ->label('Diproduksi')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-check-circle')
+                    ->falseIcon('heroicon-o-x-circle')
+                    ->trueColor('success')
+                    ->falseColor('gray')
+                    ->toggleable(isToggledHiddenByDefault: false),
+                IconColumn::make('is_raw_material')
+                    ->label('Bahan Baku')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-check-circle')
+                    ->falseIcon('heroicon-o-x-circle')
+                    ->trueColor('info')
+                    ->falseColor('gray')
+                    ->toggleable(isToggledHiddenByDefault: false),
+                TextColumn::make('inventoryCoa.name')
+                    ->label('Akun Persediaan')
+                    ->formatStateUsing(function ($state, $record) {
+                        if ($record->inventoryCoa) {
+                            return $record->inventoryCoa->code . ' - ' . $record->inventoryCoa->name;
+                        }
+                        return '-';
+                    })
+                    ->toggleable(isToggledHiddenByDefault: false),
                 IconColumn::make('is_active')
                     ->label('Status')
                     ->boolean()
@@ -378,6 +439,20 @@ class ProductResource extends Resource
                         }
 
                         return $query->where('is_active', $data['value']);
+                    }),
+
+                SelectFilter::make('is_raw_material')
+                    ->label('Filter Tipe Produk')
+                    ->options([
+                        '1' => 'Bahan Baku',
+                        '0' => 'Produksi',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        if (empty($data['value'])) {
+                            return $query;
+                        }
+
+                        return $query->where('is_raw_material', $data['value']);
                     }),
             ])
             ->actions([

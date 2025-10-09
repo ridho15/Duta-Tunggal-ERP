@@ -57,4 +57,43 @@ class ManufacturingService
 
         return 'MO-' . $date . '-' . str_pad($number, 4, '0', STR_PAD_LEFT);
     }
+
+    public function generateIssueNumber(string $type = 'issue'): string
+    {
+        $prefix = $type === 'issue' ? 'MI' : 'MR'; // Material Issue / Material Return
+        $date = now()->format('Ymd');
+        
+        $lastIssue = \App\Models\MaterialIssue::where('issue_number', 'like', "{$prefix}-{$date}-%")
+            ->orderBy('issue_number', 'desc')
+            ->first();
+
+        if ($lastIssue) {
+            $lastNumber = (int) substr($lastIssue->issue_number, -4);
+            $newNumber = $lastNumber + 1;
+        } else {
+            $newNumber = 1;
+        }
+
+        return sprintf('%s-%s-%04d', $prefix, $date, $newNumber);
+    }
+
+    /**
+     * Update material fulfillment data for a production plan
+     */
+    public function updateMaterialFulfillment(\App\Models\ProductionPlan $plan): void
+    {
+        \App\Models\MaterialFulfillment::updateFulfillmentData($plan);
+    }
+
+    /**
+     * Update material fulfillment data for all production plans
+     */
+    public function updateAllMaterialFulfillments(): void
+    {
+        $plans = \App\Models\ProductionPlan::with('billOfMaterial.items')->get();
+
+        foreach ($plans as $plan) {
+            $this->updateMaterialFulfillment($plan);
+        }
+    }
 }

@@ -20,6 +20,15 @@ class BillOfMaterial extends Model
         'note',
         'is_active',
         'uom_id',
+        'labor_cost',
+        'overhead_cost',
+        'total_cost',
+    ];
+
+    protected $casts = [
+        'labor_cost' => 'decimal:2',
+        'overhead_cost' => 'decimal:2',
+        'total_cost' => 'decimal:2',
     ];
 
     public function cabang()
@@ -40,5 +49,26 @@ class BillOfMaterial extends Model
     public function items()
     {
         return $this->hasMany(BillOfMaterialItem::class, 'bill_of_material_id');
+    }
+
+    /**
+     * Calculate total cost of BOM (Material + Labor + Overhead)
+     */
+    public function calculateTotalCost(): float
+    {
+        $materialCost = $this->items()->sum(function ($item) {
+            return $item->quantity * ($item->product->cost_price ?? 0);
+        });
+
+        return $materialCost + $this->labor_cost + $this->overhead_cost;
+    }
+
+    /**
+     * Update the total_cost field
+     */
+    public function updateTotalCost(): void
+    {
+        $this->total_cost = $this->calculateTotalCost();
+        $this->save();
     }
 }

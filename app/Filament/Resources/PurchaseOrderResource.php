@@ -193,7 +193,9 @@ class PurchaseOrderResource extends Resource
                             ->validationMessages([
                                 'required' => 'Gudang belum dipilih',
                             ])
-                            ->relationship('warehouse', 'nama')
+                            ->relationship('warehouse', 'nama', function(Builder $query) {
+                                return $query->orderBy('name')->where('status', 1);
+                            })
                             ->getOptionLabelFromRecordUsing(function (Warehouse $warehouse) {
                                 return "({$warehouse->kode}) {$warehouse->name}";
                             }),
@@ -240,7 +242,7 @@ class PurchaseOrderResource extends Resource
                                     ->afterStateUpdated(function (Set $set, Get $get, $state) {
                                         $product = Product::find($state);
                                         $set('unit_price', $product->cost_price);
-                                        $set('subtotal', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax')));
+                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax')));
                                     })
                                     ->required(),
                                 Select::make('currency_id')
@@ -294,7 +296,7 @@ class PurchaseOrderResource extends Resource
                                         'required' => 'Discount tidak boleh kosong. Minimal 0'
                                     ])
                                     ->afterStateUpdated(function (Set $set, Get $get) {
-                                        $set('subtotal', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax')));
+                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax')));
                                     })
                                     ->suffix('%')
                                     ->default(0),
@@ -308,7 +310,7 @@ class PurchaseOrderResource extends Resource
                                         'required' => 'Tax tidak boleh kosong, Minimal 0'
                                     ])
                                     ->afterStateUpdated(function (Set $set, Get $get) {
-                                        $set('subtotal', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax')));
+                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax')));
                                     })
                                     ->suffix('%')
                                     ->default(0),
