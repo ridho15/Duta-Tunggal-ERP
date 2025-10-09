@@ -282,6 +282,37 @@ class FinishedGoodsCompletionResource extends Resource
                             message: "Penyelesaian barang jadi berhasil diproses"
                         );
                     }),
+                Tables\Actions\Action::make('generate_journal_completion')
+                    ->label('Generate Journal Completion')
+                    ->icon('heroicon-o-document-text')
+                    ->color('primary')
+                    ->visible(function (FinishedGoodsCompletion $record) {
+                        // Show only when completed and no journal exists yet
+                        return $record->status === 'completed' && !\App\Models\JournalEntry::where('source_type', FinishedGoodsCompletion::class)->where('source_id', $record->id)->exists();
+                    })
+                    ->requiresConfirmation()
+                    ->action(function (FinishedGoodsCompletion $record) {
+                        try {
+                            $service = app(\App\Services\ManufacturingJournalService::class);
+                            // Use the dedicated FGC journal if available, else fallback to production completion
+                            if (method_exists($service, 'createFinishedGoodsCompletionJournal')) {
+                                $service->createFinishedGoodsCompletionJournal($record);
+                            } else {
+                                // Fallback: require a Production model linkage if needed
+                                throw new \Exception('FG Completion journal method not available.');
+                            }
+                            \Filament\Notifications\Notification::make()
+                                ->title('Jurnal Berhasil Dibuat')
+                                ->success()
+                                ->send();
+                        } catch (\Throwable $e) {
+                            \Filament\Notifications\Notification::make()
+                                ->title('Gagal Membuat Jurnal')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

@@ -15,7 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(\App\Http\Middleware\IncreaseMemoryLimit::class);
     })
     ->withProviders([
-        EventServiceProvider::class
+        EventServiceProvider::class,
+        \App\Providers\AuthServiceProvider::class,
     ])
     ->withExceptions(function (Exceptions $exceptions) {
         //

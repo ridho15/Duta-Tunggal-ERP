@@ -22,6 +22,7 @@ class MaterialIssueObserver
         $originalStatus = $materialIssue->getOriginal('status');
         if ($originalStatus !== 'completed' && $materialIssue->status === 'completed') {
             $this->generateJournal($materialIssue);
+            $this->createStockMovements($materialIssue);
             $this->updateMoQtyUsed($materialIssue);
         }
     }
@@ -33,6 +34,13 @@ class MaterialIssueObserver
     {
         // Initialize total cost on create
         $materialIssue->updateTotalCost();
+
+        // If created directly as completed, mirror update behavior
+        if ($materialIssue->status === 'completed') {
+            $this->generateJournal($materialIssue);
+            $this->createStockMovements($materialIssue);
+            $this->updateMoQtyUsed($materialIssue);
+        }
     }
 
     protected function generateJournal(MaterialIssue $materialIssue): void
@@ -91,6 +99,30 @@ class MaterialIssueObserver
                 $mom->qty_used = $issuedQty;
                 $mom->save();
             }
+        }
+    }
+
+    /**
+     * Create stock movements based on completed material issues/returns
+     */
+    protected function createStockMovements(MaterialIssue $materialIssue): void
+    {
+        try {
+            $materialIssue->loadMissing('items');
+            foreach ($materialIssue->items as $item) {
+                \App\Models\StockMovement::create([
+                    'product_id' => $item->product_id,
+                    'warehouse_id' => $item->warehouse_id ?? $materialIssue->warehouse_id,
+                    'rak_id' => $item->rak_id,
+                    'quantity' => $item->quantity,
+                    'type' => $materialIssue->type === 'issue' ? 'manufacture_out' : 'manufacture_in',
+                    'date' => $materialIssue->issue_date,
+                    'from_model_type' => MaterialIssue::class,
+                    'from_model_id' => $materialIssue->id,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            // Swallow to keep flow; optionally log
         }
     }
 }
