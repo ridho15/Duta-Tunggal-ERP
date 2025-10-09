@@ -341,32 +341,26 @@ class FinishedGoodsCompletionResource extends Resource
     protected static function updateInventoryStock(FinishedGoodsCompletion $record): void
     {
         if ($record->warehouse_id) {
-            $inventoryStock = \App\Models\InventoryStock::firstOrCreate(
-                [
-                    'product_id' => $record->product_id,
-                    'warehouse_id' => $record->warehouse_id,
-                    'rak_id' => $record->rak_id,
-                ],
-                [
-                    'quantity' => 0,
-                    'qty_available' => 0,
-                ]
-            );
+            $inventoryStock = \App\Models\InventoryStock::firstOrCreate([
+                'product_id' => $record->product_id,
+                'warehouse_id' => $record->warehouse_id,
+                'rak_id' => $record->rak_id,
+            ], [
+                'qty_available' => 0,
+                'qty_reserved' => 0,
+            ]);
 
-            $inventoryStock->increment('quantity', $record->quantity);
-            $inventoryStock->increment('qty_available', $record->quantity);
-
-            // Create stock movement
+            // Rely on StockMovement + Observer to adjust qty_available consistently
             \App\Models\StockMovement::create([
                 'product_id' => $record->product_id,
                 'warehouse_id' => $record->warehouse_id,
                 'rak_id' => $record->rak_id,
-                'type' => 'in',
+                'type' => 'manufacture_in',
                 'quantity' => $record->quantity,
-                'reference_type' => 'finished_goods_completion',
-                'reference_id' => $record->id,
+                'from_model_type' => FinishedGoodsCompletion::class,
+                'from_model_id' => $record->id,
+                'date' => now(),
                 'notes' => "Penyelesaian barang jadi: {$record->completion_number}",
-                'created_by' => \Illuminate\Support\Facades\Auth::id(),
             ]);
         }
     }

@@ -22,15 +22,22 @@ class ManufacturingService
     public function checkStockMaterial($manufacturingOrder)
     {
         foreach ($manufacturingOrder->manufacturingOrderMaterial as $manufacturingOrderMaterial) {
-            $inventoryStock = InventoryStock::where(function ($query) use ($manufacturingOrderMaterial) {
-                $query->where('warehouse_id', $manufacturingOrderMaterial->warehouse_id)
-                    ->orWhere('rak_id', $manufacturingOrderMaterial->rak_id);
-            })->where('product_id', $manufacturingOrderMaterial->material_id)->first();
+            $query = InventoryStock::where('product_id', $manufacturingOrderMaterial->material_id);
+            if ($manufacturingOrderMaterial->warehouse_id) {
+                $query->where('warehouse_id', $manufacturingOrderMaterial->warehouse_id);
+            }
+            if ($manufacturingOrderMaterial->rak_id) {
+                $query->where('rak_id', $manufacturingOrderMaterial->rak_id);
+            }
+            $inventoryStock = $query->first();
+
             if (!$inventoryStock) {
                 return false;
             }
 
-            if ($inventoryStock->qty_available < $manufacturingOrderMaterial->qty_required) {
+            // Use qty_required as the required amount; if qty_used is set and higher, validate against that
+            $required = max((float) ($manufacturingOrderMaterial->qty_required ?? 0), (float) ($manufacturingOrderMaterial->qty_used ?? 0));
+            if ($inventoryStock->qty_available < $required) {
                 return false;
             }
         }

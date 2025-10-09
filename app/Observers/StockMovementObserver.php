@@ -25,10 +25,10 @@ class StockMovementObserver
             ]);
         }
 
-        if ($stockMovement->type == 'transfer_in' || $stockMovement->type == 'manufacture_in') {
+        if (in_array($stockMovement->type, ['transfer_in', 'manufacture_in'])) {
             $inventoryStock->qty_available = $inventoryStock->qty_available + $stockMovement->quantity;
             $inventoryStock->save();
-        } elseif ($stockMovement->type = 'transfer_out' || $stockMovement->type == 'manufacture_out') {
+        } elseif (in_array($stockMovement->type, ['transfer_out', 'manufacture_out'])) {
             $inventoryStock->qty_available = $inventoryStock->qty_available - $stockMovement->quantity;
             $inventoryStock->save();
         }

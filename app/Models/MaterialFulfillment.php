@@ -14,6 +14,7 @@ class MaterialFulfillment extends Model
     protected $fillable = [
         'production_plan_id',
         'material_id',
+        'uom_id',
         'required_quantity',
         'current_stock',
         'issued_quantity',
@@ -104,18 +105,30 @@ class MaterialFulfillment extends Model
             // Get current stock from inventory
             $currentStock = InventoryStock::where('product_id', $item->product_id)
                 ->where('warehouse_id', $plan->warehouse_id ?? 1) // Default warehouse if not set
-                ->sum('quantity');
+                ->sum('qty_available');
 
-            // Get issued quantity from material issues
-            $issuedQuantity = MaterialIssueItem::whereHas('materialIssue', function ($query) use ($plan) {
-                $query->where('production_plan_id', $plan->id);
-            })
-            ->where('product_id', $item->product_id)
-            ->sum('quantity');
+            // Get net issued quantity from material issues (completed issues minus returns)
+            $issuedQuantity = (
+                MaterialIssueItem::whereHas('materialIssue', function ($query) use ($plan) {
+                    $query->where('production_plan_id', $plan->id)
+                        ->where('type', 'issue')
+                        ->where('status', 'completed');
+                })
+                ->where('product_id', $item->product_id)
+                ->sum('quantity')
+            ) - (
+                MaterialIssueItem::whereHas('materialIssue', function ($query) use ($plan) {
+                    $query->where('production_plan_id', $plan->id)
+                        ->where('type', 'return')
+                        ->where('status', 'completed');
+                })
+                ->where('product_id', $item->product_id)
+                ->sum('quantity')
+            );
 
             $remainingToIssue = max(0, $requiredQuantity - $issuedQuantity);
             $availabilityPercentage = $currentStock >= $requiredQuantity ? 100 : ($currentStock > 0 ? ($currentStock / $requiredQuantity) * 100 : 0);
-            $usagePercentage = $issuedQuantity >= $requiredQuantity ? 100 : ($issuedQuantity > 0 ? ($issuedQuantity / $requiredQuantity) * 100 : 0);
+            $usagePercentage = $issuedQuantity >= $requiredQuantity ? 100 : ($issuedQuantity > 0 ? ($issuedQuantity / max(1e-9, $requiredQuantity)) * 100 : 0);
 
             self::updateOrCreate(
                 [
