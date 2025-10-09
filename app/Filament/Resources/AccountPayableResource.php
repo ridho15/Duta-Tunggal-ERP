@@ -129,6 +129,7 @@ class AccountPayableResource extends Resource
                 TextColumn::make('total')
                     ->label('Total Amount')
                     ->sortable()
+                    ->searchable()
                     ->money('idr')
                     ->summarize([
                         Tables\Columns\Summarizers\Sum::make()
@@ -189,6 +190,12 @@ class AccountPayableResource extends Resource
                     })
                     ->badge()
                     ->sortable(),
+                    
+                TextColumn::make('createdBy.name')
+                    ->label('Created By')
+                    ->searchable()
+                    ->sortable()
+                    ->default('System'),
                     
                 TextColumn::make('created_at')
                     ->label('Created At')
@@ -383,6 +390,35 @@ class AccountPayableResource extends Resource
                                     break;
                             }
                         })->where('status', 'Belum Lunas');
+                    }),
+                    
+                Tables\Filters\Filter::make('invoice_date_range')
+                    ->form([
+                        Forms\Components\Grid::make(2)
+                            ->schema([
+                                Forms\Components\DatePicker::make('invoice_from')
+                                    ->label('Invoice Date From'),
+                                Forms\Components\DatePicker::make('invoice_until')
+                                    ->label('Invoice Date Until'),
+                            ])
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query->whereHas('invoice', function (Builder $query) use ($data) {
+                            $query->when($data['invoice_from'], fn (Builder $query, $date): Builder => 
+                                    $query->whereDate('invoice_date', '>=', $date))
+                                ->when($data['invoice_until'], fn (Builder $query, $date): Builder => 
+                                    $query->whereDate('invoice_date', '<=', $date));
+                        });
+                    })
+                    ->indicateUsing(function (array $data): array {
+                        $indicators = [];
+                        if ($data['invoice_from'] ?? null) {
+                            $indicators['invoice_from'] = 'Invoice from: ' . \Carbon\Carbon::parse($data['invoice_from'])->toFormattedDateString();
+                        }
+                        if ($data['invoice_until'] ?? null) {
+                            $indicators['invoice_until'] = 'Invoice until: ' . \Carbon\Carbon::parse($data['invoice_until'])->toFormattedDateString();
+                        }
+                        return $indicators;
                     }),
             ])
             ->actions([
