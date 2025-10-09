@@ -13,10 +13,10 @@ class ChartOfAccountSeeder extends Seeder
      */
     public function run(): void
     {
-        // Clear existing data
-        ChartOfAccount::withTrashed()->forceDelete();
+        // Note: Using updateOrCreate to handle existing data safely
+        // No need to delete existing records as updateOrCreate will handle duplicates
 
-                $accounts = [
+        $accounts = [
             '1000' => 'AKTIVA',
             '1100' => 'AKTIVA LANCAR',
             '1110' => 'KAS DAN SETARA KAS',
