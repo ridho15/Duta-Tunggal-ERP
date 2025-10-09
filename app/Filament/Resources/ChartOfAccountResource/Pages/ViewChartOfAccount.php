@@ -3,16 +3,12 @@
 namespace App\Filament\Resources\ChartOfAccountResource\Pages;
 
 use App\Filament\Resources\ChartOfAccountResource;
-use App\Models\JournalEntry;
 use Filament\Actions;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Section;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Infolists\Infolist;
 use Filament\Infolists\Components\Section as InfolistSection;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
-use Illuminate\Support\Facades\DB;
 
 class ViewChartOfAccount extends ViewRecord
 {
