@@ -19,6 +19,7 @@ class JournalEntry extends Model
         'debit',
         'credit',
         'journal_type', // misal: 'sales', 'purchase', 'manual'
+        'cabang_id',
         'source_type',
         'source_id'
     ];
@@ -31,5 +32,10 @@ class JournalEntry extends Model
     public function source()
     {
         return $this->morphTo(__FUNCTION__, 'source_type', 'source_id')->withDefault();
+    }
+
+    public function cabang()
+    {
+        return $this->belongsTo(\App\Models\Cabang::class, 'cabang_id')->withDefault();
     }
 }

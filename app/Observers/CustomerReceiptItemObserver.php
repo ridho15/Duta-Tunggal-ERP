@@ -62,12 +62,14 @@ class CustomerReceiptItemObserver
         }
 
         if ($customerReceiptItem->coa_id) {
+            $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($customerReceiptItem);
             $customerReceiptItem->journalEntry()->create([
                 'coa_id' => $customerReceiptItem->coa_id,
                 'date' => Carbon::now(),
                 'description' => 'Customer receipt item',
                 'credit' => $customerReceiptItem->amount,
                 'journal_type' => 'Sales',
+                'cabang_id' => $branchId,
             ]);
         }
     }

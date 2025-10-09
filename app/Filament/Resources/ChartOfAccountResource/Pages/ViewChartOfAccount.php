@@ -26,8 +26,10 @@ class ViewChartOfAccount extends ViewRecord
         parent::mount($record);
         
         // Set default dates to current month
-        $this->start_date = now()->startOfMonth()->format('Y-m-d');
-        $this->end_date = now()->endOfMonth()->format('Y-m-d');
+        $reqStart = request()->query('start');
+        $reqEnd = request()->query('end');
+        $this->start_date = $reqStart ? \Illuminate\Support\Carbon::parse($reqStart)->format('Y-m-d') : now()->startOfMonth()->format('Y-m-d');
+        $this->end_date = $reqEnd ? \Illuminate\Support\Carbon::parse($reqEnd)->format('Y-m-d') : now()->endOfMonth()->format('Y-m-d');
     }
 
     public function updatedStartDate()

@@ -119,6 +119,7 @@ class AssetDepreciationService
         $reference = 'DEP-' . $date->format('Ym') . '-' . $asset->id;
         $description = 'Penyusutan ' . $asset->name . ' untuk bulan ' . $date->format('F Y');
         
+        $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($asset);
         // Debit: Beban Penyusutan
         $debitEntry = JournalEntry::create([
             'coa_id' => $asset->depreciation_expense_coa_id,
@@ -128,6 +129,7 @@ class AssetDepreciationService
             'debit' => $depreciation->amount,
             'credit' => 0,
             'journal_type' => 'depreciation',
+            'cabang_id' => $branchId,
             'source_type' => AssetDepreciation::class,
             'source_id' => $depreciation->id,
         ]);
@@ -141,6 +143,7 @@ class AssetDepreciationService
             'debit' => 0,
             'credit' => $depreciation->amount,
             'journal_type' => 'depreciation',
+            'cabang_id' => $branchId,
             'source_type' => AssetDepreciation::class,
             'source_id' => $depreciation->id,
         ]);

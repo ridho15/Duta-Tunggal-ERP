@@ -29,6 +29,7 @@ class ManufacturingJournalService
         $totalCost = $materialIssue->total_cost;
 
         DB::transaction(function () use ($materialIssue, $bdpCoa, $bahanBakuCoa, $totalCost) {
+            $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($materialIssue);
             // Delete existing journal entries for this material issue
             JournalEntry::where('source_type', MaterialIssue::class)
                 ->where('source_id', $materialIssue->id)
@@ -43,6 +44,7 @@ class ManufacturingJournalService
                 'debit' => $totalCost,
                 'credit' => 0,
                 'journal_type' => 'manufacturing_issue',
+                'cabang_id' => $branchId,
                 'source_type' => MaterialIssue::class,
                 'source_id' => $materialIssue->id,
             ]);
@@ -56,6 +58,7 @@ class ManufacturingJournalService
                 'debit' => 0,
                 'credit' => $totalCost,
                 'journal_type' => 'manufacturing_issue',
+                'cabang_id' => $branchId,
                 'source_type' => MaterialIssue::class,
                 'source_id' => $materialIssue->id,
             ]);
@@ -80,6 +83,7 @@ class ManufacturingJournalService
         $totalCost = $materialIssue->total_cost;
 
         DB::transaction(function () use ($materialIssue, $bdpCoa, $bahanBakuCoa, $totalCost) {
+            $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($materialIssue);
             // Delete existing journal entries for this material issue
             JournalEntry::where('source_type', MaterialIssue::class)
                 ->where('source_id', $materialIssue->id)
@@ -94,6 +98,7 @@ class ManufacturingJournalService
                 'debit' => $totalCost,
                 'credit' => 0,
                 'journal_type' => 'manufacturing_return',
+                'cabang_id' => $branchId,
                 'source_type' => MaterialIssue::class,
                 'source_id' => $materialIssue->id,
             ]);
@@ -107,6 +112,7 @@ class ManufacturingJournalService
                 'debit' => 0,
                 'credit' => $totalCost,
                 'journal_type' => 'manufacturing_return',
+                'cabang_id' => $branchId,
                 'source_type' => MaterialIssue::class,
                 'source_id' => $materialIssue->id,
             ]);
@@ -142,6 +148,7 @@ class ManufacturingJournalService
         $barangJadiCoa = ChartOfAccount::where('code', '1140.03')->firstOrFail();
 
         DB::transaction(function () use ($production, $bdpCoa, $barangJadiCoa, $totalCost, $manufacturingOrder) {
+            $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($production);
             // Delete existing journal entries for this production
             JournalEntry::where('source_type', Production::class)
                 ->where('source_id', $production->id)
@@ -156,6 +163,7 @@ class ManufacturingJournalService
                 'debit' => $totalCost,
                 'credit' => 0,
                 'journal_type' => 'manufacturing_completion',
+                'cabang_id' => $branchId,
                 'source_type' => Production::class,
                 'source_id' => $production->id,
             ]);
@@ -169,6 +177,7 @@ class ManufacturingJournalService
                 'debit' => 0,
                 'credit' => $totalCost,
                 'journal_type' => 'manufacturing_completion',
+                'cabang_id' => $branchId,
                 'source_type' => Production::class,
                 'source_id' => $production->id,
             ]);
@@ -216,6 +225,7 @@ class ManufacturingJournalService
                 'debit' => $totalCost,
                 'credit' => 0,
                 'journal_type' => 'manufacturing_allocation',
+                'cabang_id' => null,
                 'source_type' => null,
                 'source_id' => null,
             ]);
@@ -229,6 +239,7 @@ class ManufacturingJournalService
                 'debit' => 0,
                 'credit' => $totalCost,
                 'journal_type' => 'manufacturing_allocation',
+                'cabang_id' => null,
                 'source_type' => null,
                 'source_id' => null,
             ]);
