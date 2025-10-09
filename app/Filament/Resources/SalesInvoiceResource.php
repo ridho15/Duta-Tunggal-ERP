@@ -67,7 +67,7 @@ class SalesInvoiceResource extends Resource
                                         $set('invoiceItem', []);
                                         $set('subtotal', 0);
                                         $set('total', 0);
-                                        $set('other_fee', 0);
+                                        $set('other_fees', []);
                                         $set('dpp', 0);
                                     }),
                                     
@@ -116,7 +116,7 @@ class SalesInvoiceResource extends Resource
                                         $set('invoiceItem', []);
                                         $set('subtotal', 0);
                                         $set('total', 0);
-                                        $set('other_fee', 0);
+                                        $set('other_fees', []);
                                         $set('dpp', 0);
                                     }),
                             ]),
@@ -216,7 +216,7 @@ class SalesInvoiceResource extends Resource
                                             $set('invoiceItem', []);
                                             $set('subtotal', 0);
                                             $set('total', 0);
-                                            $set('other_fee', 0);
+                                            $set('other_fees', []);
                                             $set('dpp', 0);
                                             return;
                                         }
@@ -263,7 +263,7 @@ class SalesInvoiceResource extends Resource
                                         $set('subtotal', $subtotal);
                                         $set('dpp', $subtotal);
                                         $set('delivery_orders', $state);
-                                        $set('other_fee', 0);
+                                        $set('other_fees', []);
                                         
                                         // Calculate tax and total
                                         $tax = $get('tax') ?? 0;
@@ -276,48 +276,43 @@ class SalesInvoiceResource extends Resource
 
                         // Biaya Lain Section
                         Section::make('Biaya Lain - lain')
-                            ->columns(2)
                             ->schema([
-                                TextInput::make('other_cost_name')
-                                    ->label('Biaya Lain - lain')
-                                    ->default('Biaya Lain - lain')
-                                    ->reactive(),
-                                    
-                                TextInput::make('other_cost_total')
-                                    ->label('Total Biaya')
-                                    ->prefix('Rp.')
-                                    ->numeric()
-                                    ->default(0)
-                                    ->reactive()
+                                Repeater::make('other_fees')
+                                    ->label('')
+                                    ->schema([
+                                        TextInput::make('name')
+                                            ->label('Nama Biaya')
+                                            ->required()
+                                            ->default('Biaya Lain'),
+                                        TextInput::make('amount')
+                                            ->label('Jumlah')
+                                            ->prefix('Rp.')
+                                            ->numeric()
+                                            ->required()
+                                            ->default(0)
+                                            ->reactive(),
+                                    ])
+                                    ->columns(2)
+                                    ->defaultItems(0)
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $state = $state ?? 0; // Ensure it's not null
+                                        $totalOtherFee = collect($state ?? [])->sum('amount');
+                                        $set('other_fee', $totalOtherFee);
+                                        
                                         $subtotal = $get('subtotal') ?? 0;
                                         $tax = $get('tax') ?? 0;
                                         $ppnRate = $get('ppn_rate') ?? 0;
-                                        $finalTotal = $subtotal + $state + ($subtotal * $tax / 100) + ($subtotal * $ppnRate / 100);
+                                        $finalTotal = $subtotal + $totalOtherFee + ($subtotal * $tax / 100) + ($subtotal * $ppnRate / 100);
                                         $set('total', $finalTotal);
-                                        $set('other_fee', $state);
-                                    }),
-                                    
-                                Forms\Components\Toggle::make('add_other_cost')
-                                    ->label('Tambah Biaya')
-                                    ->reactive()
-                                    ->columnSpanFull(),
+                                    })
+                                    ->collapsible(),
                             ]),
 
                         // Tax and Total Section
                         Section::make()
-                            ->columns(4)
+                            ->columns(3)
                             ->schema([
                                 TextInput::make('dpp')
                                     ->label('DPP')
-                                    ->prefix('Rp.')
-                                    ->numeric()
-                                    ->default(0)
-                                    ->readonly(),
-                                    
-                                TextInput::make('other_fee')
-                                    ->label('Other Fee')
                                     ->prefix('Rp.')
                                     ->numeric()
                                     ->default(0)
@@ -332,10 +327,12 @@ class SalesInvoiceResource extends Resource
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $state = $state ?? 0; // Ensure it's not null
                                         $subtotal = $get('subtotal') ?? 0;
-                                        $otherFee = $get('other_fee') ?? 0;
+                                        $otherFees = $get('other_fees') ?? [];
+                                        $otherFeeTotal = collect($otherFees)->sum('amount');
                                         $ppnRate = $get('ppn_rate') ?? 0;
-                                        $finalTotal = $subtotal + $otherFee + ($subtotal * $state / 100) + ($subtotal * $ppnRate / 100);
+                                        $finalTotal = $subtotal + $otherFeeTotal + ($subtotal * $state / 100) + ($subtotal * $ppnRate / 100);
                                         $set('total', $finalTotal);
+                                        $set('other_fee', $otherFeeTotal);
                                     }),
                                     
                                 TextInput::make('ppn_rate')
@@ -347,10 +344,12 @@ class SalesInvoiceResource extends Resource
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $state = $state ?? 11; // Ensure it's not null, default to 11
                                         $subtotal = $get('subtotal') ?? 0;
-                                        $otherFee = $get('other_fee') ?? 0;
+                                        $otherFees = $get('other_fees') ?? [];
+                                        $otherFeeTotal = collect($otherFees)->sum('amount');
                                         $tax = $get('tax') ?? 0;
-                                        $finalTotal = $subtotal + $otherFee + ($subtotal * $tax / 100) + ($subtotal * $state / 100);
+                                        $finalTotal = $subtotal + $otherFeeTotal + ($subtotal * $tax / 100) + ($subtotal * $state / 100);
                                         $set('total', $finalTotal);
+                                        $set('other_fee', $otherFeeTotal);
                                     }),
                             ]),
 
@@ -373,7 +372,6 @@ class SalesInvoiceResource extends Resource
                         Hidden::make('subtotal')->default(0),
                         Hidden::make('status')->default('draft'),
                         Hidden::make('delivery_orders'),
-                        Hidden::make('other_fee')->default(0),
                         Hidden::make('dpp')->default(0),
                         Hidden::make('tax')->default(0),
                         Hidden::make('ppn_rate')->default(11),

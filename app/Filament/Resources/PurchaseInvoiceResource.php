@@ -255,46 +255,43 @@ class PurchaseInvoiceResource extends Resource
 
                         // Biaya Lain Section
                         Section::make('Biaya Lain - lain')
-                            ->columns(2)
                             ->schema([
-                                TextInput::make('other_cost_name')
-                                    ->label('Biaya Lain - lain')
-                                    ->default('Biaya Lain - lain')
-                                    ->reactive(),
-                                    
-                                TextInput::make('other_cost_total')
-                                    ->label('Total Biaya')
-                                    ->prefix('Rp.')
-                                    ->numeric()
-                                    ->default(0)
-                                    ->reactive()
+                                Repeater::make('other_fees')
+                                    ->label('')
+                                    ->schema([
+                                        TextInput::make('name')
+                                            ->label('Nama Biaya')
+                                            ->required()
+                                            ->default('Biaya Lain'),
+                                        TextInput::make('amount')
+                                            ->label('Jumlah')
+                                            ->prefix('Rp.')
+                                            ->numeric()
+                                            ->required()
+                                            ->default(0)
+                                            ->reactive(),
+                                    ])
+                                    ->columns(2)
+                                    ->defaultItems(0)
                                     ->afterStateUpdated(function ($set, $get, $state) {
+                                        $totalOtherFee = collect($state ?? [])->sum('amount');
+                                        $set('other_fee', $totalOtherFee);
+                                        
                                         $subtotal = $get('subtotal') ?? 0;
                                         $tax = $get('tax') ?? 0;
                                         $ppnRate = $get('ppn_rate') ?? 0;
-                                        $finalTotal = $subtotal + $state + ($subtotal * $tax / 100) + ($subtotal * $ppnRate / 100);
+                                        $finalTotal = $subtotal + $totalOtherFee + ($subtotal * $tax / 100) + ($subtotal * $ppnRate / 100);
                                         $set('total', $finalTotal);
-                                        $set('other_fee', $state);
-                                    }),
-                                    
-                                Forms\Components\Toggle::make('add_other_cost')
-                                    ->label('Tambah Biaya')
-                                    ->reactive()
-                                    ->columnSpanFull(),
+                                    })
+                                    ->collapsible(),
                             ]),
 
                         // Tax and Total Section
                         Section::make()
-                            ->columns(4)
+                            ->columns(3)
                             ->schema([
                                 TextInput::make('dpp')
                                     ->label('DPP')
-                                    ->prefix('Rp.')
-                                    ->numeric()
-                                    ->readonly(),
-                                    
-                                TextInput::make('other_fee')
-                                    ->label('Other Fee')
                                     ->prefix('Rp.')
                                     ->numeric()
                                     ->readonly(),
@@ -307,10 +304,12 @@ class PurchaseInvoiceResource extends Resource
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $subtotal = $get('subtotal') ?? 0;
-                                        $otherFee = $get('other_fee') ?? 0;
+                                        $otherFees = $get('other_fees') ?? [];
+                                        $otherFeeTotal = collect($otherFees)->sum('amount');
                                         $ppnRate = $get('ppn_rate') ?? 0;
-                                        $finalTotal = $subtotal + $otherFee + ($subtotal * $state / 100) + ($subtotal * $ppnRate / 100);
+                                        $finalTotal = $subtotal + $otherFeeTotal + ($subtotal * $state / 100) + ($subtotal * $ppnRate / 100);
                                         $set('total', $finalTotal);
+                                        $set('other_fee', $otherFeeTotal);
                                     }),
                                     
                                 TextInput::make('ppn_rate')
@@ -321,10 +320,12 @@ class PurchaseInvoiceResource extends Resource
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $subtotal = $get('subtotal') ?? 0;
-                                        $otherFee = $get('other_fee') ?? 0;
+                                        $otherFees = $get('other_fees') ?? [];
+                                        $otherFeeTotal = collect($otherFees)->sum('amount');
                                         $tax = $get('tax') ?? 0;
-                                        $finalTotal = $subtotal + $otherFee + ($subtotal * $tax / 100) + ($subtotal * $state / 100);
+                                        $finalTotal = $subtotal + $otherFeeTotal + ($subtotal * $tax / 100) + ($subtotal * $state / 100);
                                         $set('total', $finalTotal);
+                                        $set('other_fee', $otherFeeTotal);
                                     }),
                             ]),
 

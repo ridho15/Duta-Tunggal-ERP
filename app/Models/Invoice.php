@@ -35,6 +35,7 @@ class Invoice extends Model
     protected $casts = [
         'delivery_orders' => 'array',
         'purchase_receipts' => 'array',
+        'other_fee' => 'array',
     ];
 
     public function invoiceItem()
