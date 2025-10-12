@@ -20,6 +20,8 @@ class JournalEntry extends Model
         'credit',
         'journal_type', // misal: 'sales', 'purchase', 'manual'
         'cabang_id',
+        'department_id',
+        'project_id',
         'source_type',
         'source_id'
     ];

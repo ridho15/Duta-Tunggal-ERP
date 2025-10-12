@@ -53,4 +53,50 @@ class JournalBranchResolver
 
         return null;
     }
+
+    /**
+     * Resolve department_id for a given source model if possible.
+     */
+    public function resolveDepartment(?object $source): ?int
+    {
+        if (!$source) return null;
+
+        // Direct property department_id
+        if (isset($source->department_id) && $source->department_id) {
+            return (int) $source->department_id;
+        }
+
+        // Fallback: if created_by user has department_id
+        if (isset($source->created_by) && $source->created_by && class_exists('App\\Models\\User')) {
+            $user = \App\Models\User::find($source->created_by);
+            if ($user && $user->department_id) {
+                return (int) $user->department_id;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolve project_id for a given source model if possible.
+     */
+    public function resolveProject(?object $source): ?int
+    {
+        if (!$source) return null;
+
+        // Direct property project_id
+        if (isset($source->project_id) && $source->project_id) {
+            return (int) $source->project_id;
+        }
+
+        // Fallback: if created_by user has project_id
+        if (isset($source->created_by) && $source->created_by && class_exists('App\\Models\\User')) {
+            $user = \App\Models\User::find($source->created_by);
+            if ($user && $user->project_id) {
+                return (int) $user->project_id;
+            }
+        }
+
+        return null;
+    }
 }

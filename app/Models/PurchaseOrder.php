@@ -102,6 +102,11 @@ class PurchaseOrder extends Model
         return $this->hasMany(PurchaseOrderBiaya::class, 'purchase_order_id');
     }
 
+    public function assets()
+    {
+        return $this->hasMany(Asset::class, 'purchase_order_id');
+    }
+
     protected static function booted()
     {
         static::deleting(function ($purchaseOrder) {

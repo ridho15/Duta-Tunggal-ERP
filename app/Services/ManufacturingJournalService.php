@@ -30,6 +30,8 @@ class ManufacturingJournalService
 
         DB::transaction(function () use ($materialIssue, $bdpCoa, $bahanBakuCoa, $totalCost) {
             $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($materialIssue);
+            $departmentId = app(\App\Services\JournalBranchResolver::class)->resolveDepartment($materialIssue);
+            $projectId = app(\App\Services\JournalBranchResolver::class)->resolveProject($materialIssue);
             // Delete existing journal entries for this material issue
             JournalEntry::where('source_type', MaterialIssue::class)
                 ->where('source_id', $materialIssue->id)
@@ -45,6 +47,8 @@ class ManufacturingJournalService
                 'credit' => 0,
                 'journal_type' => 'manufacturing_issue',
                 'cabang_id' => $branchId,
+                'department_id' => $departmentId,
+                'project_id' => $projectId,
                 'source_type' => MaterialIssue::class,
                 'source_id' => $materialIssue->id,
             ]);
@@ -59,6 +63,8 @@ class ManufacturingJournalService
                 'credit' => $totalCost,
                 'journal_type' => 'manufacturing_issue',
                 'cabang_id' => $branchId,
+                'department_id' => $departmentId,
+                'project_id' => $projectId,
                 'source_type' => MaterialIssue::class,
                 'source_id' => $materialIssue->id,
             ]);
@@ -84,6 +90,8 @@ class ManufacturingJournalService
 
         DB::transaction(function () use ($materialIssue, $bdpCoa, $bahanBakuCoa, $totalCost) {
             $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($materialIssue);
+            $departmentId = app(\App\Services\JournalBranchResolver::class)->resolveDepartment($materialIssue);
+            $projectId = app(\App\Services\JournalBranchResolver::class)->resolveProject($materialIssue);
             // Delete existing journal entries for this material issue
             JournalEntry::where('source_type', MaterialIssue::class)
                 ->where('source_id', $materialIssue->id)
@@ -99,6 +107,8 @@ class ManufacturingJournalService
                 'credit' => 0,
                 'journal_type' => 'manufacturing_return',
                 'cabang_id' => $branchId,
+                'department_id' => $departmentId,
+                'project_id' => $projectId,
                 'source_type' => MaterialIssue::class,
                 'source_id' => $materialIssue->id,
             ]);
@@ -113,6 +123,8 @@ class ManufacturingJournalService
                 'credit' => $totalCost,
                 'journal_type' => 'manufacturing_return',
                 'cabang_id' => $branchId,
+                'department_id' => $departmentId,
+                'project_id' => $projectId,
                 'source_type' => MaterialIssue::class,
                 'source_id' => $materialIssue->id,
             ]);
@@ -149,6 +161,8 @@ class ManufacturingJournalService
 
         DB::transaction(function () use ($production, $bdpCoa, $barangJadiCoa, $totalCost, $manufacturingOrder) {
             $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($production);
+            $departmentId = app(\App\Services\JournalBranchResolver::class)->resolveDepartment($production);
+            $projectId = app(\App\Services\JournalBranchResolver::class)->resolveProject($production);
             // Delete existing journal entries for this production
             JournalEntry::where('source_type', Production::class)
                 ->where('source_id', $production->id)
@@ -164,6 +178,8 @@ class ManufacturingJournalService
                 'credit' => 0,
                 'journal_type' => 'manufacturing_completion',
                 'cabang_id' => $branchId,
+                'department_id' => $departmentId,
+                'project_id' => $projectId,
                 'source_type' => Production::class,
                 'source_id' => $production->id,
             ]);
@@ -178,6 +194,8 @@ class ManufacturingJournalService
                 'credit' => $totalCost,
                 'journal_type' => 'manufacturing_completion',
                 'cabang_id' => $branchId,
+                'department_id' => $departmentId,
+                'project_id' => $projectId,
                 'source_type' => Production::class,
                 'source_id' => $production->id,
             ]);
@@ -303,6 +321,9 @@ class ManufacturingJournalService
         }
 
         DB::transaction(function () use ($completion, $bdpCoa, $barangJadiCoa, $totalCost) {
+            $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($completion);
+            $departmentId = app(\App\Services\JournalBranchResolver::class)->resolveDepartment($completion);
+            $projectId = app(\App\Services\JournalBranchResolver::class)->resolveProject($completion);
             // Delete existing journal entries for this completion
             JournalEntry::where('source_type', \App\Models\FinishedGoodsCompletion::class)
                 ->where('source_id', $completion->id)
@@ -317,6 +338,9 @@ class ManufacturingJournalService
                 'debit' => $totalCost,
                 'credit' => 0,
                 'journal_type' => 'finished_goods_completion',
+                'cabang_id' => $branchId,
+                'department_id' => $departmentId,
+                'project_id' => $projectId,
                 'source_type' => \App\Models\FinishedGoodsCompletion::class,
                 'source_id' => $completion->id,
             ]);
@@ -330,6 +354,9 @@ class ManufacturingJournalService
                 'debit' => 0,
                 'credit' => $totalCost,
                 'journal_type' => 'finished_goods_completion',
+                'cabang_id' => $branchId,
+                'department_id' => $departmentId,
+                'project_id' => $projectId,
                 'source_type' => \App\Models\FinishedGoodsCompletion::class,
                 'source_id' => $completion->id,
             ]);

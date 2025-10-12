@@ -132,6 +132,7 @@
         <div class="mt-6 flex gap-2">
             <x-filament::button wire:click="$refresh">Refresh</x-filament::button>
             <x-filament::button color="gray" wire:click="exportXlsx">Export Excel</x-filament::button>
+            <x-filament::button color="gray" wire:click="exportCsv">Export CSV</x-filament::button>
             <x-filament::button color="gray" wire:click="printPdf">Print PDF</x-filament::button>
         </div>
     </div>

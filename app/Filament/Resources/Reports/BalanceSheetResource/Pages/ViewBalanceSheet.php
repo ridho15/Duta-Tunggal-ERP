@@ -23,6 +23,8 @@ class ViewBalanceSheet extends Page
 
     public ?string $asOfDate = null; // position date
     public ?array $branches = [];
+    public ?array $departments = [];
+    public ?array $projects = [];
     public ?bool $compare = false;
     public ?string $compareAsOfDate = null;
 
@@ -35,6 +37,12 @@ class ViewBalanceSheet extends Page
                     DatePicker::make('asOfDate')->label('Per Tanggal')->default(now())->reactive(),
                     Select::make('branches')->label('Cabang')
                         ->options(fn() => Cabang::query()->pluck('nama','id'))
+                        ->multiple()->searchable(),
+                    Select::make('departments')->label('Departemen')
+                        ->options([]) // TODO: Add department options when model exists
+                        ->multiple()->searchable(),
+                    Select::make('projects')->label('Proyek')
+                        ->options([]) // TODO: Add project options when model exists
                         ->multiple()->searchable(),
                     Toggle::make('compare')->label('Bandingkan Periode')->reactive(),
                     DatePicker::make('compareAsOfDate')->label('Per Tanggal (Banding)')->visible(fn(Get $get) => $get('compare') === true),
@@ -74,6 +82,12 @@ class ViewBalanceSheet extends Page
         $query = JournalEntry::whereIn('coa_id', $ids)->where('date', '<=', $asOf);
         if (!empty($this->branches)) {
             $query->whereIn('cabang_id', $this->branches);
+        }
+        if (!empty($this->departments)) {
+            $query->whereIn('department_id', $this->departments);
+        }
+        if (!empty($this->projects)) {
+            $query->whereIn('project_id', $this->projects);
         }
         $debit = (float) (clone $query)->sum('debit');
         $credit = (float) (clone $query)->sum('credit');
@@ -128,6 +142,14 @@ class ViewBalanceSheet extends Page
             $revQ->whereIn('cabang_id', $this->branches);
             $expQ->whereIn('cabang_id', $this->branches);
         }
+        if (!empty($this->departments)) {
+            $revQ->whereIn('department_id', $this->departments);
+            $expQ->whereIn('department_id', $this->departments);
+        }
+        if (!empty($this->projects)) {
+            $revQ->whereIn('project_id', $this->projects);
+            $expQ->whereIn('project_id', $this->projects);
+        }
         $rev = (float) (clone $revQ)->sum('credit') - (float) (clone $revQ)->sum('debit');
         $exp = (float) (clone $expQ)->sum('debit') - (float) (clone $expQ)->sum('credit');
         return $rev - $exp;
@@ -140,7 +162,7 @@ class ViewBalanceSheet extends Page
         return 0.0;
     }
 
-    public function exportXlsx()
+    public function exportCsv()
     {
         $asOf = $this->asOfDate ? Carbon::parse($this->asOfDate)->endOfDay() : now()->endOfDay();
         $data = $this->getReportData();
@@ -148,7 +170,7 @@ class ViewBalanceSheet extends Page
             'data' => $data,
             'asOf' => $asOf,
         ]);
-        return Excel::download(new \App\Exports\GenericViewExport($view), 'balance-sheet-'.now()->format('Ymd').'.xlsx');
+        return Excel::download(new \App\Exports\GenericViewExport($view), 'balance-sheet-'.now()->format('Ymd').'.csv', \Maatwebsite\Excel\Excel::CSV);
     }
 
     public function printPdf()

@@ -69,6 +69,8 @@ class VendorPaymentDetailObserver
 
         if ($vendorPaymentDetail->coa_id) {
                 $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($vendorPaymentDetail);
+                $departmentId = app(\App\Services\JournalBranchResolver::class)->resolveDepartment($vendorPaymentDetail);
+                $projectId = app(\App\Services\JournalBranchResolver::class)->resolveProject($vendorPaymentDetail);
                 $vendorPaymentDetail->journalEntry()->create([
                 'coa_id' => $vendorPaymentDetail->coa_id,
                 'date' => Carbon::now(),
@@ -76,6 +78,8 @@ class VendorPaymentDetailObserver
                 'credit' => $vendorPaymentDetail->amount,
                 'journal_type' => 'Purchase',
                     'cabang_id' => $branchId,
+                    'department_id' => $departmentId,
+                    'project_id' => $projectId,
             ]);
         }
     }

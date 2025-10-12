@@ -28,6 +28,9 @@ class Asset extends Model
         'book_value',
         'status',
         'notes',
+        'product_id',
+        'purchase_order_id',
+        'purchase_order_item_id',
     ];
 
     protected $casts = [
@@ -60,6 +63,21 @@ class Asset extends Model
     public function depreciationEntries()
     {
         return $this->hasMany(AssetDepreciation::class);
+    }
+
+    public function product()
+    {
+        return $this->belongsTo(Product::class, 'product_id')->withDefault();
+    }
+
+    public function purchaseOrder()
+    {
+        return $this->belongsTo(PurchaseOrder::class, 'purchase_order_id')->withDefault();
+    }
+
+    public function purchaseOrderItem()
+    {
+        return $this->belongsTo(PurchaseOrderItem::class, 'purchase_order_item_id')->withDefault();
     }
 
     // Calculated Properties

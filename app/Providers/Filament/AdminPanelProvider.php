@@ -2,23 +2,24 @@
 
 namespace App\Providers\Filament;
 
-use App\Filament\pages\MyDashboard;
-use App\Filament\pages\ArApManagementPage;
-use App\Filament\pages\DepositSummaryPage;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Panel;
-use Filament\PanelProvider;
-use Filament\Support\Colors\Color;
 use Filament\Widgets\AccountWidget;
+use App\Filament\Pages\MyDashboard;
+use App\Filament\Pages\ArApManagementPage;
+use App\Filament\Pages\DepositSummaryPage;
+use App\Filament\Pages\GlobalSearch;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Filament\Panel;
+use Filament\PanelProvider;
+use Filament\Support\Colors\Color;
 use Saade\FilamentFullCalendar\FilamentFullCalendarPlugin;
 
 class AdminPanelProvider extends PanelProvider
@@ -40,6 +41,7 @@ class AdminPanelProvider extends PanelProvider
                 MyDashboard::class,
                 ArApManagementPage::class,
                 DepositSummaryPage::class,
+                GlobalSearch::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([

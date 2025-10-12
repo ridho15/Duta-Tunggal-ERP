@@ -179,6 +179,14 @@ class AssetResource extends Resource
                             ->columnSpanFull(),
                     ])
                     ->columns(2),
+                
+                Forms\Components\Select::make('product_id')
+                    ->label('Product Master')
+                    ->relationship('product', 'name')
+                    ->searchable()
+                    ->preload()
+                    ->disabledOn('edit')
+                    ->visibleOn('view'),
             ]);
     }
     
@@ -261,6 +269,10 @@ class AssetResource extends Resource
                         'fully_depreciated' => 'Disusutkan Penuh',
                         default => $state,
                     }),
+                
+                Tables\Columns\TextColumn::make('product.name')
+                    ->label('Product Master')
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')

@@ -454,6 +454,15 @@ class ProductResource extends Resource
 
                         return $query->where('is_raw_material', $data['value']);
                     }),
+
+                SelectFilter::make('supplier_id')
+                    ->label('Filter Supplier')
+                    ->relationship('supplier', 'name')
+                    ->getOptionLabelFromRecordUsing(function (Supplier $supplier) {
+                        return "({$supplier->code}) {$supplier->name}";
+                    })
+                    ->searchable()
+                    ->preload(),
             ])
             ->actions([
                 ActionGroup::make([

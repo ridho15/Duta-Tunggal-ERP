@@ -6,6 +6,8 @@ use App\Filament\Resources\PurchaseOrderResource\Pages;
 use App\Filament\Resources\PurchaseOrderResource\Pages\ViewPurchaseOrder;
 use App\Filament\Resources\PurchaseOrderResource\RelationManagers\PurchaseOrderItemRelationManager;
 use App\Http\Controllers\HelperController;
+use App\Models\Asset;
+use App\Models\ChartOfAccount;
 use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\OrderRequest;
@@ -49,6 +51,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Filament\Tables\Enums\ActionsPosition;
+use Illuminate\Support\Facades\DB;
 
 class PurchaseOrderResource extends Resource
 {
@@ -232,16 +235,25 @@ class PurchaseOrderResource extends Resource
                             ->schema([
                                 Select::make('product_id')
                                     ->label('Product')
-                                    ->searchable()
-                                    ->preload()
-                                    ->getOptionLabelFromRecordUsing(function ($record) {
-                                        return "{$record->sku} - {$record->name}";
+                                    ->options(function (Get $get) {
+                                        $supplierId = $get('../../supplier_id');
+                                        if ($supplierId) {
+                                            return Product::where('supplier_id', $supplierId)->get()->mapWithKeys(function ($product) {
+                                                return [$product->id => "{$product->sku} - {$product->name}"];
+                                            });
+                                        }
+                                        return [];
                                     })
-                                    ->relationship('product', 'name')
+                                    ->searchable()
                                     ->reactive()
                                     ->afterStateUpdated(function (Set $set, Get $get, $state) {
                                         $product = Product::find($state);
-                                        $set('unit_price', $product->cost_price);
+                                        if ($product) {
+                                            $set('unit_price', $product->cost_price);
+                                            $set('discount', 0); // Default discount 0, bisa disesuaikan
+                                            $set('tax', $product->pajak ?? 0);
+                                            $set('tipe_pajak', $product->tipe_pajak ?? 'Non Pajak');
+                                        }
                                         $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax')));
                                     })
                                     ->required(),
@@ -330,6 +342,7 @@ class PurchaseOrderResource extends Resource
                                 Radio::make('tipe_pajak')
                                     ->label('Tipe Pajak')
                                     ->inline()
+                                    ->reactive()
                                     ->required()
                                     ->options([
                                         'Non Pajak' => 'Non Pajak',
@@ -615,16 +628,67 @@ class PurchaseOrderResource extends Resource
                                         ->string()
                                 ];
                             }
+                            // request_approval case
+                            if ($record->status == 'request_approval' && $record->is_asset) {
+                                return [
+                                    Fieldset::make('Asset Parameters')->schema([
+                                        DatePicker::make('usage_date')->label('Tanggal Pakai')->required()->default($record->order_date),
+                                        TextInput::make('useful_life_years')->label('Umur Manfaat (Tahun)')->numeric()->required()->default(5),
+                                        TextInput::make('salvage_value')->label('Nilai Sisa')->numeric()->default(0),
+                                        Select::make('asset_coa_id')->label('COA Aset')->options(function () {
+                                            return ChartOfAccount::where('type', 'Asset')->orderBy('code')->get()->mapWithKeys(fn($coa) => [$coa->id => "({$coa->code}) {$coa->name}"]);
+                                        })->searchable()->required(),
+                                        Select::make('accumulated_depreciation_coa_id')->label('COA Akumulasi Penyusutan')->options(function () {
+                                            return ChartOfAccount::where('type', 'Contra Asset')->orderBy('code')->get()->mapWithKeys(fn($coa) => [$coa->id => "({$coa->code}) {$coa->name}"]);
+                                        })->searchable()->required(),
+                                        Select::make('depreciation_expense_coa_id')->label('COA Beban Penyusutan')->options(function () {
+                                            return ChartOfAccount::where('type', 'Expense')->orderBy('code')->get()->mapWithKeys(fn($coa) => [$coa->id => "({$coa->code}) {$coa->name}"]);
+                                        })->searchable()->required(),
+                                    ])->columns(1),
+                                ];
+                            }
 
                             return null;
                         })
                         ->action(function (array $data, $record) {
                             if ($record->status == 'request_approval') {
-                                $record->update([
-                                    'status' => 'approved',
-                                    'date_approved' => Carbon::now(),
-                                    'approved_by' => Auth::user()->id,
-                                ]);
+                                DB::transaction(function () use ($record, $data) {
+                                    $status = $record->is_asset ? 'completed' : 'approved';
+                                    $record->update([
+                                        'status' => $status,
+                                        'date_approved' => Carbon::now(),
+                                        'approved_by' => Auth::user()->id,
+                                    ]);
+
+                                    if ($record->is_asset) {
+                                        $record->update([
+                                            'completed_at' => Carbon::now(),
+                                            'completed_by' => Auth::user()->id,
+                                        ]);
+                                        foreach ($record->purchaseOrderItem as $item) {
+                                            $total = \App\Http\Controllers\HelperController::hitungSubtotal((int)$item->quantity, (int)$item->unit_price, (int)$item->discount, (int)$item->tax);
+
+                                            $asset = Asset::create([
+                                                'name' => $item->product->name,
+                                                'product_id' => $item->product_id,
+                                                'purchase_order_id' => $record->id,
+                                                'purchase_order_item_id' => $item->id,
+                                                'purchase_date' => $record->order_date,
+                                                'usage_date' => $data['usage_date'] ?? $record->order_date,
+                                                'purchase_cost' => $total,
+                                                'salvage_value' => $data['salvage_value'] ?? 0,
+                                                'useful_life_years' => (int)($data['useful_life_years'] ?? 5),
+                                                'asset_coa_id' => $data['asset_coa_id'],
+                                                'accumulated_depreciation_coa_id' => $data['accumulated_depreciation_coa_id'],
+                                                'depreciation_expense_coa_id' => $data['depreciation_expense_coa_id'],
+                                                'status' => 'active',
+                                                'notes' => 'Generated from PO ' . $record->po_number,
+                                            ]);
+
+                                            $asset->calculateDepreciation();
+                                        }
+                                    }
+                                });
                             } elseif ($record->status == 'request_close') {
                                 $record->update([
                                     'close_reason' => $data['close_reason'],
