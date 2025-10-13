@@ -23,7 +23,11 @@ class JournalEntry extends Model
         'department_id',
         'project_id',
         'source_type',
-        'source_id'
+        'source_id',
+        // Bank reconciliation fields
+        'bank_recon_id', // reference to reconciliation batch
+        'bank_recon_status', // null|matched|cleared
+        'bank_recon_date',
     ];
 
     public function coa()

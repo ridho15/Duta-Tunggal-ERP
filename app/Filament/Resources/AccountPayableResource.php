@@ -94,6 +94,9 @@ class AccountPayableResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(function (Builder $query) {
+                return $query->with(['invoice.fromModel']);
+            })
             ->columns([
                 TextColumn::make('invoice.invoice_number')
                     ->label('Invoice Number')
@@ -107,7 +110,12 @@ class AccountPayableResource extends Resource
                         return "({$state->code}) {$state->name}";
                     })
                     ->label('Supplier')
-                    ->searchable(['code', 'name'])
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->whereHas('supplier', function (Builder $query) use ($search) {
+                            $query->where('code', 'like', "%{$search}%")
+                                  ->orWhere('name', 'like', "%{$search}%");
+                        });
+                    })
                     ->sortable(),
                     
                 TextColumn::make('invoice.invoice_date')
@@ -196,6 +204,19 @@ class AccountPayableResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->default('System'),
+                    
+                TextColumn::make('invoice.fromModel.createdBy.name')
+                    ->label('PO Created By')
+                    ->getStateUsing(function ($record) {
+                        return $record->invoice->fromModel?->createdBy?->name ?? 'System';
+                    })
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        return $query->orderByRaw("
+                            (SELECT name FROM users WHERE users.id = (
+                                SELECT created_by FROM purchase_orders WHERE purchase_orders.id = invoices.from_model_id
+                            )) {$direction}
+                        ");
+                    }),
                     
                 TextColumn::make('created_at')
                     ->label('Created At')
@@ -314,9 +335,9 @@ class AccountPayableResource extends Resource
                         Forms\Components\Grid::make(2)
                             ->schema([
                                 Forms\Components\DatePicker::make('created_from')
-                                    ->label('Created From'),
+                                    ->label('Start Date'),
                                 Forms\Components\DatePicker::make('created_until')
-                                    ->label('Created Until'),
+                                    ->label('End Date'),
                             ])
                     ])
                     ->query(function (Builder $query, array $data): Builder {

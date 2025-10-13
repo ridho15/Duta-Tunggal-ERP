@@ -38,6 +38,21 @@ class Invoice extends Model
         'other_fee' => 'array',
     ];
 
+    public function getOtherFeeTotalAttribute(): int
+    {
+        $fees = $this->other_fee;
+        if (!$fees) return 0;
+        $sum = 0;
+        foreach ((array) $fees as $fee) {
+            if (is_array($fee)) {
+                $sum += (int) ($fee['amount'] ?? 0);
+            } else {
+                $sum += (int) $fee;
+            }
+        }
+        return $sum;
+    }
+
     public function invoiceItem()
     {
         return $this->hasMany(InvoiceItem::class, 'invoice_id');
