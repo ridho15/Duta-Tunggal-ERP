@@ -145,7 +145,7 @@ class ProductResource extends Resource
                                 'Inklusif' => 'Inklusif',
                                 'Eksklusif' => 'Eksklusif',
                             ])
-                            ->default('Non Pajak'),
+                            ->default('Inklusif'),
                         TextInput::make('pajak')
                             ->label('Pajak (%)')
                             ->numeric()

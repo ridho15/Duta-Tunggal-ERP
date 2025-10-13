@@ -339,7 +339,14 @@ class SalesInvoiceResource extends Resource
                                     ->label('PPN Rate (%)')
                                     ->numeric()
                                     ->suffix('%')
-                                    ->default(11)
+                                    ->default(function () {
+                                        $taxSetting = \App\Models\TaxSetting::where('status', true)
+                                            ->where('effective_date', '<=', now())
+                                            ->where('type', 'PPN')
+                                            ->orderByDesc('effective_date')
+                                            ->first();
+                                        return $taxSetting?->rate ?? 11;
+                                    })
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $state = $state ?? 11; // Ensure it's not null, default to 11
@@ -374,7 +381,14 @@ class SalesInvoiceResource extends Resource
                         Hidden::make('delivery_orders'),
                         Hidden::make('dpp')->default(0),
                         Hidden::make('tax')->default(0),
-                        Hidden::make('ppn_rate')->default(11),
+                        Hidden::make('ppn_rate')->default(function () {
+                            $taxSetting = \App\Models\TaxSetting::where('status', true)
+                                ->where('effective_date', '<=', now())
+                                ->where('type', 'PPN')
+                                ->orderByDesc('effective_date')
+                                ->first();
+                            return $taxSetting?->rate ?? 11;
+                        }),
                         Hidden::make('total')->default(0),
                         
                         Repeater::make('invoiceItem')

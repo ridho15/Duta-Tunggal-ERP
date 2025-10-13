@@ -140,7 +140,7 @@ class PurchaseOrderItemRelationManager extends RelationManager
                                 'Inklusif' => 'Inklusif',
                                 'Eklusif' => 'Eklusif'
                             ])
-                            ->default('default')
+                            ->default('Inklusif')
                     ])
             ]);
     }

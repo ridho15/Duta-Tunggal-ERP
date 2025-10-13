@@ -316,7 +316,14 @@ class PurchaseInvoiceResource extends Resource
                                     ->label('PPN Rate (%)')
                                     ->numeric()
                                     ->suffix('%')
-                                    ->default(0)
+                                    ->default(function () {
+                                        $taxSetting = \App\Models\TaxSetting::where('status', true)
+                                            ->where('effective_date', '<=', now())
+                                            ->where('type', 'PPN')
+                                            ->orderByDesc('effective_date')
+                                            ->first();
+                                        return $taxSetting?->rate ?? 0;
+                                    })
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $subtotal = $get('subtotal') ?? 0;

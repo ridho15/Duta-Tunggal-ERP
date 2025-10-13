@@ -252,7 +252,7 @@ class PurchaseOrderResource extends Resource
                                             $set('unit_price', $product->cost_price);
                                             $set('discount', 0); // Default discount 0, bisa disesuaikan
                                             $set('tax', $product->pajak ?? 0);
-                                            $set('tipe_pajak', $product->tipe_pajak ?? 'Non Pajak');
+                                            $set('tipe_pajak', $product->tipe_pajak ?? 'Inklusif');
                                         }
                                         $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax'), $get('tipe_pajak') ?? null));
                                     })
