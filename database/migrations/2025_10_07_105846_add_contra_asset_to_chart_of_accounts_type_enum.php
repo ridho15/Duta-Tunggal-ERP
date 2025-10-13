@@ -10,7 +10,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement("ALTER TABLE chart_of_accounts MODIFY COLUMN type ENUM('Asset', 'Liability', 'Equity', 'Revenue', 'Expense', 'Contra Asset')");
+        // DB::statement("ALTER TABLE chart_of_accounts MODIFY COLUMN type ENUM('Asset', 'Liability', 'Equity', 'Revenue', 'Expense', 'Contra Asset')");
     }
 
     /**

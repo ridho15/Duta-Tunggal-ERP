@@ -13,19 +13,19 @@ return new class extends Migration
     public function up(): void
     {
         // First, clean up duplicate codes and empty codes
-        DB::statement("
-            UPDATE customers 
-            SET code = CONCAT('CUST-', LPAD(id, 5, '0'))
-            WHERE code = '' OR code IS NULL OR code IN (
-                SELECT code FROM (
-                    SELECT code 
-                    FROM customers 
-                    WHERE code != '' AND code IS NOT NULL
-                    GROUP BY code 
-                    HAVING COUNT(*) > 1
-                ) AS duplicates
-            )
-        ");
+        // DB::statement("
+        //     UPDATE customers 
+        //     SET code = CONCAT('CUST-', LPAD(id, 5, '0'))
+        //     WHERE code = '' OR code IS NULL OR code IN (
+        //         SELECT code FROM (
+        //             SELECT code 
+        //             FROM customers 
+        //             WHERE code != '' AND code IS NOT NULL
+        //             GROUP BY code 
+        //             HAVING COUNT(*) > 1
+        //         ) AS duplicates
+        //     )
+        // ");
         
         Schema::table('customers', function (Blueprint $table) {
             // Make code NOT NULL and add unique constraint

@@ -14,6 +14,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Filament\Forms;
 use Filament\Tables\Actions\Action;
 use Illuminate\Support\Facades\Artisan;
+use Filament\Notifications\Notification;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Carbon\Carbon;
 
 class ArApManagementPage extends Page implements HasTable
 {
@@ -254,8 +258,8 @@ class ArApManagementPage extends Page implements HasTable
                 ->sortable()
                 ->color(function ($state) {
                     if (!$state) return 'gray';
-                    $dueDate = \Carbon\Carbon::parse($state);
-                    $now = \Carbon\Carbon::now();
+                    $dueDate = Carbon::parse($state);
+                    $now = Carbon::now();
                     
                     if ($dueDate->isPast()) {
                         return 'danger'; // Red for overdue
@@ -266,8 +270,8 @@ class ArApManagementPage extends Page implements HasTable
                 })
                 ->icon(function ($state) {
                     if (!$state) return null;
-                    $dueDate = \Carbon\Carbon::parse($state);
-                    $now = \Carbon\Carbon::now();
+                    $dueDate = Carbon::parse($state);
+                    $now = Carbon::now();
                     
                     if ($dueDate->isPast()) {
                         return 'heroicon-m-exclamation-triangle';
@@ -276,6 +280,19 @@ class ArApManagementPage extends Page implements HasTable
                     }
                     return 'heroicon-m-calendar-days';
                 }),
+
+            // Days Overdue (computed)
+            TextColumn::make('days_overdue')
+                ->label('Days Overdue')
+                ->state(function ($record) {
+                    $due = $record->invoice?->due_date ? Carbon::parse($record->invoice->due_date) : null;
+                    if (!$due) return 0;
+                    $days = $due->isPast() ? $due->diffInDays(Carbon::now()) : 0;
+                    return $days;
+                })
+                ->sortable()
+                ->alignRight()
+                ->color(fn ($state) => $state > 60 ? 'danger' : ($state > 30 ? 'warning' : 'gray')),
                 
             TextColumn::make('total')
                 ->label('Total')
@@ -310,12 +327,47 @@ class ArApManagementPage extends Page implements HasTable
     protected function getTableFilters(): array
     {
         return [
-            Tables\Filters\SelectFilter::make('status')
+            SelectFilter::make('status')
                 ->options([
                     'Belum Lunas' => 'Outstanding',
                     'Lunas' => 'Paid',
                 ])
                 ->multiple(),
+
+            // Overdue toggle (only unpaid and past due)
+            Filter::make('overdue')
+                ->label('Overdue')
+                ->query(function (Builder $query) {
+                    return $query
+                        ->where('status', 'Belum Lunas')
+                        ->whereHas('invoice', function (Builder $q) {
+                            $q->where('due_date', '<', Carbon::now());
+                        });
+                }),
+
+            // Overdue days bucket
+            SelectFilter::make('overdue_days')
+                ->label('Overdue Period')
+                ->options([
+                    '1-30' => '1–30 days',
+                    '31-60' => '31–60 days',
+                    '60+' => '60+ days',
+                ])
+                ->query(function (Builder $query, array $data) {
+                    if (!($data['value'] ?? null)) {
+                        return $query;
+                    }
+                    return $query->where('status', 'Belum Lunas')->whereHas('invoice', function (Builder $q) use ($data) {
+                        $now = Carbon::now()->toDateString();
+                        if ($data['value'] === '1-30') {
+                            $q->whereRaw('DATEDIFF(?, due_date) BETWEEN 1 AND 30', [$now]);
+                        } elseif ($data['value'] === '31-60') {
+                            $q->whereRaw('DATEDIFF(?, due_date) BETWEEN 31 AND 60', [$now]);
+                        } elseif ($data['value'] === '60+') {
+                            $q->whereRaw('DATEDIFF(?, due_date) > 60', [$now]);
+                        }
+                    });
+                }),
         ];
     }
 
@@ -323,5 +375,25 @@ class ArApManagementPage extends Page implements HasTable
     {
         $type = $this->activeTab === 'ar' ? 'Account Receivable' : 'Account Payable';
         return "{$type} Management";
+    }
+
+    // Livewire action to trigger sync from the UI
+    public function syncAll(): void
+    {
+        try {
+            Artisan::call('ar-ap:sync', ['--force' => true]);
+            Notification::make()
+                ->title('Sync selesai')
+                ->success()
+                ->body('AR & AP telah disinkronisasi dari invoice.')
+                ->send();
+            // Table will re-render automatically
+        } catch (\Throwable $e) {
+            Notification::make()
+                ->title('Sync gagal')
+                ->danger()
+                ->body($e->getMessage())
+                ->send();
+        }
     }
 }

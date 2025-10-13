@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\ChartOfAccount;
+use App\Models\JournalEntry;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -25,5 +27,21 @@ class BankReconciliation extends Model
     public function coa()
     {
         return $this->belongsTo(ChartOfAccount::class, 'coa_id');
+    }
+
+    public function journalEntries()
+    {
+        return $this->hasMany(JournalEntry::class, 'bank_recon_id');
+    }
+
+    public function unreconciledEntries()
+    {
+        // Use the defined relationship name on ChartOfAccount (journalEntry)
+        return $this->coa->journalEntry()
+            ->whereBetween('date', [$this->period_start, $this->period_end])
+            ->whereNull('bank_recon_id')
+            ->where(function ($query) {
+                $query->where('debit', '>', 0)->orWhere('credit', '>', 0);
+            });
     }
 }

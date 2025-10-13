@@ -34,6 +34,8 @@ class DatabaseSeeder extends Seeder
             RakSeeder::class,
             DeliveryOrderSeeder::class,
             SuratJalanSeeder::class,
+            CashBankDemoSeeder::class,
+            BankReconciliationDemoSeeder::class,
         ]);
     }
 }

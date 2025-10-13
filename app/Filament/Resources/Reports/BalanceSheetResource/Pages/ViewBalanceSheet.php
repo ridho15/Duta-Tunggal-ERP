@@ -23,8 +23,9 @@ class ViewBalanceSheet extends Page
 
     public ?string $asOfDate = null; // position date
     public ?array $branches = [];
-    public ?array $departments = [];
-    public ?array $projects = [];
+    // Department & Project filters disabled for now
+    // public ?array $departments = [];
+    // public ?array $projects = [];
     public ?bool $compare = false;
     public ?string $compareAsOfDate = null;
 
@@ -38,12 +39,7 @@ class ViewBalanceSheet extends Page
                     Select::make('branches')->label('Cabang')
                         ->options(fn() => Cabang::query()->pluck('nama','id'))
                         ->multiple()->searchable(),
-                    Select::make('departments')->label('Departemen')
-                        ->options([]) // TODO: Add department options when model exists
-                        ->multiple()->searchable(),
-                    Select::make('projects')->label('Proyek')
-                        ->options([]) // TODO: Add project options when model exists
-                        ->multiple()->searchable(),
+                    // Department & Project filters removed until master data is ready
                     Toggle::make('compare')->label('Bandingkan Periode')->reactive(),
                     DatePicker::make('compareAsOfDate')->label('Per Tanggal (Banding)')->visible(fn(Get $get) => $get('compare') === true),
                 ]),
@@ -54,21 +50,25 @@ class ViewBalanceSheet extends Page
     {
         $asOf = $this->asOfDate ? Carbon::parse($this->asOfDate)->endOfDay() : now()->endOfDay();
 
-    // Group COA types for Balance Sheet
-    $assets = ChartOfAccount::whereIn('type', ['Asset', 'Contra Asset'])->get();
+        // Group COA types for Balance Sheet
+        $assets = ChartOfAccount::whereIn('type', ['Asset', 'Contra Asset'])->get();
         $liabilities = ChartOfAccount::where('type', 'Liability')->get();
-        $equity = ChartOfAccount::where('type', 'Equity')->get();
+        $equities = ChartOfAccount::where('type', 'Equity')->get();
 
-    $assetTotal = $this->sumBalance($assets, $asOf);
-        $liabTotal = $this->sumBalance($liabilities, $asOf);
-    $equityTotal = $this->sumBalance($equity, $asOf) + $this->getRetainedEarnings($asOf) + $this->getCurrentEarnings($asOf);
+        // Sum per account to respect each account's type and opening balance
+        $assetTotal = $assets->sum(fn ($coa) => $this->calculateBalanceForCoa($coa, $asOf));
+        $liabTotal = $liabilities->sum(fn ($coa) => $this->calculateBalanceForCoa($coa, $asOf));
+        $equityAccountsTotal = $equities->sum(fn ($coa) => $this->calculateBalanceForCoa($coa, $asOf));
+        $retained = $this->getRetainedEarnings($asOf);
+        $current = $this->getCurrentEarnings($asOf);
+        $equityTotal = $equityAccountsTotal + $retained + $current;
 
         return [
             'assets' => $this->detailByParent($assets, $asOf, positiveFor: 'Asset'),
             'liabilities' => $this->detailByParent($liabilities, $asOf, positiveFor: 'Liability'),
-            'equity' => $this->detailByParent($equity, $asOf, positiveFor: 'Equity'),
-            'retained_earnings' => $this->getRetainedEarnings($asOf),
-            'current_earnings' => $this->getCurrentEarnings($asOf),
+            'equity' => $this->detailByParent($equities, $asOf, positiveFor: 'Equity'),
+            'retained_earnings' => $retained,
+            'current_earnings' => $current,
             'asset_total' => $assetTotal,
             'liab_total' => $liabTotal,
             'equity_total' => $equityTotal,
@@ -78,30 +78,25 @@ class ViewBalanceSheet extends Page
 
     protected function sumBalance($accounts, Carbon $asOf): float
     {
-        $ids = $accounts->pluck('id');
-        $query = JournalEntry::whereIn('coa_id', $ids)->where('date', '<=', $asOf);
+        // Sum per account with its own opening balance & normal balance
+        return $accounts->sum(fn ($coa) => $this->calculateBalanceForCoa($coa, $asOf));
+    }
+
+    protected function calculateBalanceForCoa(ChartOfAccount $coa, Carbon $asOf): float
+    {
+        $query = JournalEntry::where('coa_id', $coa->id)->where('date', '<=', $asOf);
         if (!empty($this->branches)) {
             $query->whereIn('cabang_id', $this->branches);
         }
-        if (!empty($this->departments)) {
-            $query->whereIn('department_id', $this->departments);
-        }
-        if (!empty($this->projects)) {
-            $query->whereIn('project_id', $this->projects);
-        }
         $debit = (float) (clone $query)->sum('debit');
         $credit = (float) (clone $query)->sum('credit');
+        $opening = (float) ($coa->opening_balance ?? 0);
 
-        // Assets & Expenses increase with debit; Liability/Equity/Revenue increase with credit
-        $type = optional($accounts->first())->type;
-        if (in_array($type, ['Asset'])) {
-            return $debit - $credit; // normal debit
-        }
-        if ($type === 'Contra Asset') {
-            return $credit - $debit; // normal credit
-        }
-        // Liability, Equity
-        return $credit - $debit; // normal credit
+        return match ($coa->type) {
+            'Asset', 'Expense' => $opening + $debit - $credit,
+            'Contra Asset', 'Liability', 'Equity', 'Revenue' => $opening - $debit + $credit,
+            default => $opening + $debit - $credit,
+        };
     }
 
     protected function detailByParent($accounts, Carbon $asOf, string $positiveFor): array
@@ -142,14 +137,6 @@ class ViewBalanceSheet extends Page
             $revQ->whereIn('cabang_id', $this->branches);
             $expQ->whereIn('cabang_id', $this->branches);
         }
-        if (!empty($this->departments)) {
-            $revQ->whereIn('department_id', $this->departments);
-            $expQ->whereIn('department_id', $this->departments);
-        }
-        if (!empty($this->projects)) {
-            $revQ->whereIn('project_id', $this->projects);
-            $expQ->whereIn('project_id', $this->projects);
-        }
         $rev = (float) (clone $revQ)->sum('credit') - (float) (clone $revQ)->sum('debit');
         $exp = (float) (clone $expQ)->sum('debit') - (float) (clone $expQ)->sum('credit');
         return $rev - $exp;
@@ -166,11 +153,14 @@ class ViewBalanceSheet extends Page
     {
         $asOf = $this->asOfDate ? Carbon::parse($this->asOfDate)->endOfDay() : now()->endOfDay();
         $data = $this->getReportData();
-        $view = view('export.balance-sheet', [
-            'data' => $data,
-            'asOf' => $asOf,
-        ]);
-        return Excel::download(new \App\Exports\GenericViewExport($view), 'balance-sheet-'.now()->format('Ymd').'.csv', \Maatwebsite\Excel\Excel::CSV);
+        return Excel::download(new \App\Exports\BalanceSheetExport($data, $asOf), 'balance-sheet-'.now()->format('Ymd').'.csv', \Maatwebsite\Excel\Excel::CSV);
+    }
+
+    public function exportXlsx()
+    {
+        $asOf = $this->asOfDate ? Carbon::parse($this->asOfDate)->endOfDay() : now()->endOfDay();
+        $data = $this->getReportData();
+        return Excel::download(new \App\Exports\BalanceSheetExport($data, $asOf), 'balance-sheet-'.now()->format('Ymd').'.xlsx', \Maatwebsite\Excel\Excel::XLSX);
     }
 
     public function printPdf()
@@ -201,11 +191,11 @@ class ViewBalanceSheet extends Page
         // reuse same logic
         $assets = ChartOfAccount::whereIn('type', ['Asset', 'Contra Asset'])->get();
         $liabilities = ChartOfAccount::where('type', 'Liability')->get();
-        $equity = ChartOfAccount::where('type', 'Equity')->get();
+        $equities = ChartOfAccount::where('type', 'Equity')->get();
 
-        $assetTotal = $assets->sum(fn($coa) => $this->sumBalance(collect([$coa]), $asOf));
-        $liabTotal = $liabilities->sum(fn($coa) => $this->sumBalance(collect([$coa]), $asOf));
-        $equityTotal = $equity->sum(fn($coa) => $this->sumBalance(collect([$coa]), $asOf))
+        $assetTotal = $assets->sum(fn($coa) => $this->calculateBalanceForCoa($coa, $asOf));
+        $liabTotal = $liabilities->sum(fn($coa) => $this->calculateBalanceForCoa($coa, $asOf));
+        $equityTotal = $equities->sum(fn($coa) => $this->calculateBalanceForCoa($coa, $asOf))
             + $this->getRetainedEarnings($asOf) + $this->getCurrentEarnings($asOf);
 
         return [

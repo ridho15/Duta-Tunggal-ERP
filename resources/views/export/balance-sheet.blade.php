@@ -1,91 +1,95 @@
-<div>
-    <h2 style="font-weight:600;">Neraca</h2>
-    <div>Per: {{ $asOf->format('d M Y') }}</div>
-    <div style="display:flex; gap:24px; margin-top:16px;">
-        <div style="flex:1; border:1px solid #eee; padding:12px;">
-            <div style="font-weight:600; margin-bottom:8px;">A. Aset</div>
-            @foreach ($data['assets'] as $group)
-                <div style="margin-bottom:6px;">
-                    <div style="font-size:12px; color:#666;">{{ $group['parent'] }}</div>
-                    @foreach ($group['items'] as $row)
-                        <div style="display:flex; justify-content:space-between;">
-                            <span>{{ $row['coa']->code }} - {{ $row['coa']->name }}</span>
-                            <span>{{ number_format($row['balance']) }}</span>
-                        </div>
-                    @endforeach
-                    <div style="display:flex; justify-content:space-between; font-weight:600;">
-                        <span>Subtotal</span>
-                        <span>{{ number_format($group['subtotal']) }}</span>
-                    </div>
-                </div>
-            @endforeach
-            <div style="display:flex; justify-content:space-between; font-weight:700; border-top:1px solid #eee; padding-top:6px;">
-                <span>Total Aset</span>
-                <span>{{ number_format($data['asset_total']) }}</span>
-            </div>
-        </div>
-        <div style="flex:1; border:1px solid #eee; padding:12px;">
-            <div style="font-weight:600; margin-bottom:8px;">B. Kewajiban</div>
-            @foreach ($data['liabilities'] as $group)
-                <div style="margin-bottom:6px;">
-                    <div style="font-size:12px; color:#666;">{{ $group['parent'] }}</div>
-                    @foreach ($group['items'] as $row)
-                        <div style="display:flex; justify-content:space-between;">
-                            <span>{{ $row['coa']->code }} - {{ $row['coa']->name }}</span>
-                            <span>{{ number_format($row['balance']) }}</span>
-                        </div>
-                    @endforeach
-                    <div style="display:flex; justify-content:space-between; font-weight:600;">
-                        <span>Subtotal</span>
-                        <span>{{ number_format($group['subtotal']) }}</span>
-                    </div>
-                </div>
-            @endforeach
-            <div style="display:flex; justify-content:space-between; font-weight:700; border-top:1px solid #eee; padding-top:6px;">
-                <span>Total Kewajiban</span>
-                <span>{{ number_format($data['liab_total']) }}</span>
-            </div>
-            <div style="font-weight:600; margin:12px 0 8px;">C. Modal</div>
-            @foreach ($data['equity'] as $group)
-                <div style="margin-bottom:6px;">
-                    <div style="font-size:12px; color:#666;">{{ $group['parent'] }}</div>
-                    @foreach ($group['items'] as $row)
-                        <div style="display:flex; justify-content:space-between;">
-                            <span>{{ $row['coa']->code }} - {{ $row['coa']->name }}</span>
-                            <span>{{ number_format($row['balance']) }}</span>
-                        </div>
-                    @endforeach
-                    <div style="display:flex; justify-content:space-between; font-weight:600;">
-                        <span>Subtotal</span>
-                        <span>{{ number_format($group['subtotal']) }}</span>
-                    </div>
-                </div>
-            @endforeach
-            <div style="display:flex; justify-content:space-between;">
-                <span>Laba Ditahan (s/d periode)</span>
-                <span>{{ number_format($data['retained_earnings']) }}</span>
-            </div>
-            @if(($data['current_earnings'] ?? 0) != 0)
-            <div style="display:flex; justify-content:space-between;">
-                <span>Laba Tahun Berjalan</span>
-                <span>{{ number_format($data['current_earnings']) }}</span>
-            </div>
-            @endif
-            <div style="display:flex; justify-content:space-between; font-weight:700; border-top:1px solid #eee; padding-top:6px;">
-                <span>Total Modal</span>
-                <span>{{ number_format($data['equity_total']) }}</span>
-            </div>
-        </div>
-    </div>
+<table border="1">
+    <tr>
+        <td colspan="3" style="font-weight: bold; font-size: 16px;">NERACA</td>
+    </tr>
+    <tr>
+        <td colspan="3">Per Tanggal: {{ $asOf->format('d M Y') }}</td>
+    </tr>
+    <tr>
+        <td colspan="3" style="font-weight: bold;">A. ASET</td>
+    </tr>
+    @foreach ($data['assets'] as $group)
+        <tr>
+            <td colspan="3" style="font-weight: bold; background-color: #f0f0f0;">{{ $group['parent'] }}</td>
+        </tr>
+        @foreach ($group['items'] as $row)
+            <tr>
+                <td>{{ $row['coa']->code }}</td>
+                <td>{{ $row['coa']->name }}</td>
+                <td style="text-align: right;">{{ number_format($row['balance']) }}</td>
+            </tr>
+        @endforeach
+        <tr>
+            <td colspan="2" style="font-weight: bold;">Subtotal {{ $group['parent'] }}</td>
+            <td style="text-align: right; font-weight: bold;">{{ number_format($group['subtotal']) }}</td>
+        </tr>
+    @endforeach
+    <tr>
+        <td colspan="2" style="font-weight: bold; font-size: 14px;">TOTAL ASET</td>
+        <td style="text-align: right; font-weight: bold; font-size: 14px;">{{ number_format($data['asset_total']) }}</td>
+    </tr>
 
-    <div style="margin-top:12px; display:flex; justify-content:space-between;">
-        <div>
-            <div style="font-size:12px; color:#666;">Auto Balance</div>
-            <div style="font-weight:600;">{{ $data['balanced'] ? 'Balanced' : 'Tidak Seimbang' }}</div>
-        </div>
-        <div>
-            <div>Total Aset: <strong>{{ number_format($data['asset_total']) }}</strong></div>
-            <div>Total Kewajiban + Modal: <strong>{{ number_format($data['liab_total'] + $data['equity_total']) }}</strong></div>
-        </div>
-    </div>
-</div>
+    <tr>
+        <td colspan="3" style="font-weight: bold;">B. KEWAJIBAN</td>
+    </tr>
+    @foreach ($data['liabilities'] as $group)
+        <tr>
+            <td colspan="3" style="font-weight: bold; background-color: #f0f0f0;">{{ $group['parent'] }}</td>
+        </tr>
+        @foreach ($group['items'] as $row)
+            <tr>
+                <td>{{ $row['coa']->code }}</td>
+                <td>{{ $row['coa']->name }}</td>
+                <td style="text-align: right;">{{ number_format($row['balance']) }}</td>
+            </tr>
+        @endforeach
+        <tr>
+            <td colspan="2" style="font-weight: bold;">Subtotal {{ $group['parent'] }}</td>
+            <td style="text-align: right; font-weight: bold;">{{ number_format($group['subtotal']) }}</td>
+        </tr>
+    @endforeach
+    <tr>
+        <td colspan="2" style="font-weight: bold; font-size: 14px;">TOTAL KEWAJIBAN</td>
+        <td style="text-align: right; font-weight: bold; font-size: 14px;">{{ number_format($data['liab_total']) }}</td>
+    </tr>
+
+    <tr>
+        <td colspan="3" style="font-weight: bold;">C. MODAL</td>
+    </tr>
+    @foreach ($data['equity'] as $group)
+        <tr>
+            <td colspan="3" style="font-weight: bold; background-color: #f0f0f0;">{{ $group['parent'] }}</td>
+        </tr>
+        @foreach ($group['items'] as $row)
+            <tr>
+                <td>{{ $row['coa']->code }}</td>
+                <td>{{ $row['coa']->name }}</td>
+                <td style="text-align: right;">{{ number_format($row['balance']) }}</td>
+            </tr>
+        @endforeach
+        <tr>
+            <td colspan="2" style="font-weight: bold;">Subtotal {{ $group['parent'] }}</td>
+            <td style="text-align: right; font-weight: bold;">{{ number_format($group['subtotal']) }}</td>
+        </tr>
+    @endforeach
+    <tr>
+        <td colspan="2">Laba Ditahan (s/d periode)</td>
+        <td style="text-align: right;">{{ number_format($data['retained_earnings']) }}</td>
+    </tr>
+    @if(($data['current_earnings'] ?? 0) != 0)
+    <tr>
+        <td colspan="2">Laba Tahun Berjalan</td>
+        <td style="text-align: right;">{{ number_format($data['current_earnings']) }}</td>
+    </tr>
+    @endif
+    <tr>
+        <td colspan="2" style="font-weight: bold; font-size: 14px;">TOTAL MODAL</td>
+        <td style="text-align: right; font-weight: bold; font-size: 14px;">{{ number_format($data['equity_total']) }}</td>
+    </tr>
+
+    <tr>
+        <td colspan="3" style="text-align: center; font-weight: bold; background-color: #e0e0e0;">
+            STATUS: {{ $data['balanced'] ? 'BALANCED' : 'TIDAK SEIMBANG' }}
+        </td>
+    </tr>
+</table>

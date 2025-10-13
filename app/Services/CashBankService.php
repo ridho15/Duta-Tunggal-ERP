@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\TransferPosted;
 use App\Models\CashBankTransaction;
 use App\Models\CashBankTransfer;
 use App\Models\JournalEntry;
@@ -64,6 +65,9 @@ class CashBankService
             $trf->status = 'posted';
             $trf->save();
         });
+
+        // Dispatch event for auto reconciliation
+        TransferPosted::dispatch($trf);
     }
 
     private function createEntry(int $coaId, object $source, float $debit, float $credit, string $type): JournalEntry

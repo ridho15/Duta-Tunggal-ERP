@@ -8,6 +8,7 @@ use App\Models\ChartOfAccount;
 use App\Services\CashBankService;
 use Filament\Forms;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Fieldset;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Select;
@@ -38,31 +39,33 @@ class CashBankTransferResource extends Resource
     public static function form(Form $form): Form
     {
         return $form->schema([
-            Grid::make(12)->schema([
-                TextInput::make('number')->label('Nomor')
-                    ->helperText('Auto-generate bila dikosongkan')
-                    ->dehydrated()
-                    ->columnSpan(3)
-                    ->default(fn () => app(CashBankService::class)->generateTransferNumber()),
-                DatePicker::make('date')->label('Tanggal')->required()->columnSpan(3),
-                TextInput::make('amount')->numeric()->minValue(0.01)->required()->prefix('Rp')->columnSpan(3),
-                TextInput::make('other_costs')->label('Biaya Lainnya')->numeric()->minValue(0)->default(0)->prefix('Rp')->columnSpan(3),
-                TextInput::make('reference')->label('Referensi')->columnSpan(3),
-
-                Select::make('from_coa_id')->label('Dari Kas/Bank (COA)')
-                    ->options(fn () => ChartOfAccount::where(function ($q) {
-                        $q->where('code', 'like', '1111%')->orWhere('code', 'like', '1112%');
-                    })->orderBy('code')->get()->mapWithKeys(fn ($coa) => [$coa->id => $coa->code . ' - ' . $coa->name]))
-                    ->searchable()->required()->columnSpan(6),
-                Select::make('to_coa_id')->label('Ke Kas/Bank (COA)')
-                    ->options(fn () => ChartOfAccount::where(function ($q) {
-                        $q->where('code', 'like', '1111%')->orWhere('code', 'like', '1112%');
-                    })->orderBy('code')->get()->mapWithKeys(fn ($coa) => [$coa->id => $coa->code . ' - ' . $coa->name]))
-                    ->searchable()->required()->columnSpan(6)
-                    ->rule('different:from_coa_id'),
-                Textarea::make('description')->label('Keterangan')->columnSpan(12),
-                FileUpload::make('attachment_path')->label('Lampiran')->directory('cashbank')->columnSpan(12),
-            ])
+            Fieldset::make('Form')
+                ->schema([
+                    Grid::make(12)->schema([
+                        TextInput::make('number')->label('Nomor')
+                            ->helperText('Auto-generate bila dikosongkan')
+                            ->dehydrated()
+                            ->columnSpan(3)
+                            ->default(fn() => app(CashBankService::class)->generateTransferNumber()),
+                        DatePicker::make('date')->label('Tanggal')->required()->columnSpan(3),
+                        TextInput::make('amount')->numeric()->minValue(0.01)->required()->prefix('Rp')->columnSpan(3),
+                        TextInput::make('other_costs')->label('Biaya Lainnya')->numeric()->minValue(0)->default(0)->prefix('Rp')->columnSpan(3),
+                        TextInput::make('reference')->label('Referensi')->columnSpan(4),
+                        Select::make('from_coa_id')->label('Dari Kas/Bank (COA)')
+                            ->options(fn() => ChartOfAccount::where(function ($q) {
+                                $q->where('code', 'like', '1111%')->orWhere('code', 'like', '1112%');
+                            })->orderBy('code')->get()->mapWithKeys(fn($coa) => [$coa->id => $coa->code . ' - ' . $coa->name]))
+                            ->searchable()->required()->columnSpan(4),
+                        Select::make('to_coa_id')->label('Ke Kas/Bank (COA)')
+                            ->options(fn() => ChartOfAccount::where(function ($q) {
+                                $q->where('code', 'like', '1111%')->orWhere('code', 'like', '1112%');
+                            })->orderBy('code')->get()->mapWithKeys(fn($coa) => [$coa->id => $coa->code . ' - ' . $coa->name]))
+                            ->searchable()->required()->columnSpan(4)
+                            ->rule('different:from_coa_id'),
+                        Textarea::make('description')->label('Keterangan')->columnSpan(6),
+                        FileUpload::make('attachment_path')->label('Lampiran')->directory('cashbank')->columnSpan(6),
+                    ])
+                ])
         ]);
     }
 
@@ -72,17 +75,21 @@ class CashBankTransferResource extends Resource
             ->columns([
                 TextColumn::make('number')->label('No.'),
                 TextColumn::make('date')->date('d/m/Y')->label('Tanggal'),
-                TextColumn::make('fromCoa.code')->label('Dari'),
-                TextColumn::make('toCoa.code')->label('Ke'),
+                TextColumn::make('fromCoa.code')->label('Dari')->formatStateUsing(fn ($state, $record) => $record->fromCoa->code . ' - ' . $record->fromCoa->name),
+                TextColumn::make('toCoa.code')->label('Ke')->formatStateUsing(fn ($state, $record) => $record->toCoa->code . ' - ' . $record->toCoa->name),
                 TextColumn::make('amount')->money('IDR')->label('Jumlah'),
+                TextColumn::make('other_costs')->money('IDR')->label('Biaya Lainnya'),
                 BadgeColumn::make('status')->label('Status')
                     ->colors(['secondary' => 'draft', 'success' => 'posted', 'info' => 'reconciled']),
             ])
             ->actions([
                 EditAction::make(),
+                Action::make('view_reconciliation')->label('Lihat Rekonsiliasi Bank')->icon('heroicon-o-eye')
+                    ->url(fn ($record) => '/bank-reconciliations?tableFilters[coa_id][value]=' . ($record->fromCoa && str_starts_with($record->fromCoa->code, '111') ? $record->fromCoa->id : ($record->toCoa && str_starts_with($record->toCoa->code, '111') ? $record->toCoa->id : '')))
+                    ->visible(fn ($record) => $record->status === 'posted' && ($record->fromCoa && str_starts_with($record->fromCoa->code, '111') || $record->toCoa && str_starts_with($record->toCoa->code, '111'))),
                 Action::make('post')->label('Posting Jurnal')->action(function ($record) {
                     app(CashBankService::class)->postTransfer($record);
-                })->visible(fn ($record) => $record->status === 'draft')
+                })->visible(fn($record) => $record->status === 'draft')
                     ->requiresConfirmation()
                     ->color('success')
                     ->icon('heroicon-o-check')

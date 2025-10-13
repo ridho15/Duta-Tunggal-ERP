@@ -17,6 +17,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
+use Filament\Tables\Actions\Action;
 use Filament\Tables\Actions\BulkActionGroup;
 use Filament\Tables\Actions\DeleteBulkAction;
 use Filament\Tables\Actions\EditAction;
@@ -80,13 +81,16 @@ class CashBankTransactionResource extends Resource
                 TextColumn::make('number')->label('No.'),
                 TextColumn::make('date')->date('d/m/Y')->label('Tanggal'),
                 TextColumn::make('type')->badge()->label('Tipe'),
-                TextColumn::make('accountCoa.code')->label('Akun Kas/Bank'),
-                TextColumn::make('offsetCoa.code')->label('Lawan Akun'),
+                TextColumn::make('accountCoa.code')->label('Akun Kas/Bank')->formatStateUsing(fn ($state, $record) => $record->accountCoa->code . ' - ' . $record->accountCoa->name),
+                TextColumn::make('offsetCoa.code')->label('Lawan Akun')->formatStateUsing(fn ($state, $record) => $record->offsetCoa->code . ' - ' . $record->offsetCoa->name),
                 TextColumn::make('amount')->money('IDR')->label('Jumlah'),
             ])
             ->filters([])
             ->actions([
                 EditAction::make(),
+                Action::make('view_reconciliation')->label('Lihat Rekonsiliasi Bank')->icon('heroicon-o-eye')
+                    ->url(fn ($record) => '/bank-reconciliations?tableFilters[coa_id][value]=' . ($record->accountCoa && str_starts_with($record->accountCoa->code, '111') ? $record->accountCoa->id : ''))
+                    ->visible(fn ($record) => $record->status === 'posted' && $record->accountCoa && str_starts_with($record->accountCoa->code, '111')),
             ])
             ->bulkActions([
                 BulkActionGroup::make([

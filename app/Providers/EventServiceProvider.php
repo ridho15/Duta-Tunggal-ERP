@@ -2,10 +2,8 @@
 
 namespace App\Providers;
 
-use App\Listeners\LogLogout;
-use App\Listeners\LogSuccessfulLogin;
-use Illuminate\Auth\Events\Login;
-use Illuminate\Auth\Events\Logout;
+use App\Events\TransferPosted;
+use App\Listeners\AutoCreateBankReconciliation;
 use Illuminate\Support\ServiceProvider;
 
 class EventServiceProvider extends ServiceProvider
@@ -16,7 +14,10 @@ class EventServiceProvider extends ServiceProvider
         ],
         Logout::class => [
             LogLogout::class
-        ]
+        ],
+        TransferPosted::class => [
+            AutoCreateBankReconciliation::class,
+        ],
     ];
     public function register(): void
     {

@@ -199,7 +199,8 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <!-- Sync Button -->
                     <button class="group flex items-center p-4 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white rounded-lg transition-all duration-200 transform hover:-translate-y-1 hover:shadow-lg"
-                            onclick="window.location.href='{{ url()->current() }}?sync=all'">
+                            wire:click="syncAll"
+                            wire:loading.attr="disabled">
                         <div class="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center mr-3 group-hover:scale-110 transition-transform duration-200">
                             <svg class="w-5 h-5 group-hover:rotate-180 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
@@ -207,7 +208,10 @@
                         </div>
                         <div>
                             <div class="font-semibold">Sync All Records</div>
-                            <div class="text-sm opacity-90">Update data from source</div>
+                            <div class="text-sm opacity-90">
+                                <span wire:loading.remove>Update data from source</span>
+                                <span wire:loading>Sync in progress…</span>
+                            </div>
                         </div>
                     </button>
                     
