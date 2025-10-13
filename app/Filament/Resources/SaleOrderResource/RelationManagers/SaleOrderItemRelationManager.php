@@ -39,7 +39,7 @@ class SaleOrderItemRelationManager extends RelationManager
                             ->afterStateUpdated(function ($set, $get, $state) {
                                 $product = Product::find($state);
                                 $set('unit_price', $product->sell_price);
-                                $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax')));
+                                $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                             })
                             ->helperText(function ($get) {
                                 if (!$get('product_id')) return null;
@@ -59,7 +59,7 @@ class SaleOrderItemRelationManager extends RelationManager
                             ->numeric()
                             ->reactive()
                             ->afterStateUpdated(function ($set, $get, $state) {
-                                $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $state, $get('tax')));
+                                $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $state, $get('tax'), $get('tipe_pajak') ?? null));
                             })
                             ->helperText(function ($get) {
                                 if (!$get('product_id') || !$get('quantity')) return null;
@@ -95,7 +95,7 @@ class SaleOrderItemRelationManager extends RelationManager
                             ->default(0)
                             ->reactive()
                             ->afterStateUpdated(function ($set, $get, $state) {
-                                $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $state));
+                                $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $state, $get('tipe_pajak') ?? null));
                             })
                             ->prefix('Rp.'),
                         TextInput::make('discount')
@@ -104,7 +104,7 @@ class SaleOrderItemRelationManager extends RelationManager
                             ->default(0)
                             ->reactive()
                             ->afterStateUpdated(function ($set, $get, $state) {
-                                $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax')));
+                                $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                             })
                             ->prefix('Rp.'),
                         TextInput::make('tax')
@@ -194,7 +194,7 @@ class SaleOrderItemRelationManager extends RelationManager
                     ->label('Sub Total')
                     ->money('idr')
                     ->formatStateUsing(function ($record) {
-                        $hasil = HelperController::hitungSubtotal($record->quantity, $record->unit_price, $record->discount, $record->tax);
+                        $hasil = HelperController::hitungSubtotal($record->quantity, $record->unit_price, $record->discount, $record->tax, $record->tipe_pajak ?? null);
                         return "Rp. " . number_format($hasil, 2, ',', '.');
                     })
                     ->sortable(),

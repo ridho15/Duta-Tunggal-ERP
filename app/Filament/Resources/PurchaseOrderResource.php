@@ -254,7 +254,7 @@ class PurchaseOrderResource extends Resource
                                             $set('tax', $product->pajak ?? 0);
                                             $set('tipe_pajak', $product->tipe_pajak ?? 'Non Pajak');
                                         }
-                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax')));
+                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->required(),
                                 Select::make('currency_id')
@@ -276,7 +276,7 @@ class PurchaseOrderResource extends Resource
                                     ->default(0)
                                     ->reactive()
                                     ->afterStateUpdated(function (Set $set, Get $get) {
-                                        $set('subtotal', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax')));
+                                        $set('subtotal', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->numeric(),
                                 TextInput::make('unit_price')
@@ -308,7 +308,7 @@ class PurchaseOrderResource extends Resource
                                         'required' => 'Discount tidak boleh kosong. Minimal 0'
                                     ])
                                     ->afterStateUpdated(function (Set $set, Get $get) {
-                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax')));
+                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->suffix('%')
                                     ->default(0),
@@ -322,7 +322,7 @@ class PurchaseOrderResource extends Resource
                                         'required' => 'Tax tidak boleh kosong, Minimal 0'
                                     ])
                                     ->afterStateUpdated(function (Set $set, Get $get) {
-                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax')));
+                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->suffix('%')
                                     ->default(0),

@@ -391,7 +391,7 @@ class SaleOrderResource extends Resource
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $product = Product::find($state);
                                         $set('unit_price', $product->sell_price);
-                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax')));
+                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->validationMessages([
                                         'required' => 'Produk belum dipilih'
@@ -500,7 +500,7 @@ class SaleOrderResource extends Resource
                                         'numeric' => 'Quantity tidak valid !'
                                     ])
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $state, $get('tax')));
+                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $state, $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->helperText(function ($get) {
                                         if (!$get('product_id')) {
@@ -550,7 +550,7 @@ class SaleOrderResource extends Resource
                                     ])
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $state));
+                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $state, $get('tipe_pajak') ?? null));
                                     })
                                     ->prefix('Rp.'),
                                 TextInput::make('discount')
@@ -559,7 +559,7 @@ class SaleOrderResource extends Resource
                                     ->default(0)
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax')));
+                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->suffix('%'),
                                 TextInput::make('tax')
@@ -578,7 +578,7 @@ class SaleOrderResource extends Resource
                                     ->default(0)
                                     ->afterStateHydrated(function ($component, $record) {
                                         if ($record) {
-                                            $component->state(HelperController::hitungSubtotal($record->quantity, $record->unit_price, $record->discount, $record->tax));
+                                            $component->state(HelperController::hitungSubtotal($record->quantity, $record->unit_price, $record->discount, $record->tax, $record->tipe_pajak ?? null));
                                         }
                                     })
                                     ->afterStateUpdated(function ($component, $state, $livewire) {
@@ -586,7 +586,7 @@ class SaleOrderResource extends Resource
                                         $unit_price = $livewire->data['unit_price'] ?? 0;
                                         $discount = $livewire->data['discount'] ?? 0;
                                         $tax = $livewire->data['tax'] ?? 0;
-                                        $component->state(HelperController::hitungSubtotal($quantity, $unit_price, $discount, $tax));
+                                        $component->state(HelperController::hitungSubtotal($quantity, $unit_price, $discount, $tax, $livewire->data['tipe_pajak'] ?? null));
 
                                         // Calculate and update total amount
                                         $items = $livewire->data['saleOrderItem'] ?? [];
@@ -596,7 +596,8 @@ class SaleOrderResource extends Resource
                                                 $item['quantity'] ?? 0,
                                                 $item['unit_price'] ?? 0,
                                                 $item['discount'] ?? 0,
-                                                $item['tax'] ?? 0
+                                                $item['tax'] ?? 0,
+                                                $item['tipe_pajak'] ?? null
                                             );
                                         }
                                         $livewire->data['total_amount'] = $totalAmount;

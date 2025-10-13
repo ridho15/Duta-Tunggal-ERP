@@ -50,7 +50,8 @@ class PurchaseOrderItemRelationManager extends RelationManager
                                     'quantity' => $get('quantity'),
                                     'unit_price' => $get('unit_price'),
                                     'tax' => $get('tax'),
-                                    'discount' => $get('discount')
+                                    'discount' => $get('discount'),
+                                    'tipe_pajak' => $get('tipe_pajak') ?? null,
                                 ]);
                                 $set('subtotal', $subtotal);
                             })
@@ -76,7 +77,8 @@ class PurchaseOrderItemRelationManager extends RelationManager
                                     'quantity' => $get('quantity'),
                                     'unit_price' => $get('unit_price'),
                                     'tax' => $get('tax'),
-                                    'discount' => $get('discount')
+                                    'discount' => $get('discount'),
+                                    'tipe_pajak' => $get('tipe_pajak') ?? null,
                                 ]);
                                 $set('subtotal', $subtotal);
                             })

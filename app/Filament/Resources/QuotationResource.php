@@ -252,7 +252,7 @@ class QuotationResource extends Resource
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $product = Product::find($state);
                                         $set('unit_price', $product->sell_price);
-                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax')));
+                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->relationship('product', 'id')
                                     ->getOptionLabelFromRecordUsing(function (Product $product) {
@@ -267,7 +267,7 @@ class QuotationResource extends Resource
                                     ])
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), $state, $get('discount'), $get('tax')));
+                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), $state, $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->default(0)
                                     ->prefix('Rp.'),
@@ -279,7 +279,7 @@ class QuotationResource extends Resource
                                         'required' => 'Quantity wajib diisi'
                                     ])
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('total_price', HelperController::hitungSubtotal($state, $get('unit_price'), $get('discount'), $get('tax')));
+                                        $set('total_price', HelperController::hitungSubtotal($state, $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->reactive()
                                     ->default(0),
@@ -287,7 +287,7 @@ class QuotationResource extends Resource
                                     ->label('Discount')
                                     ->numeric()
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $state, $get('tax')));
+                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $state, $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->reactive()
                                     ->maxValue(100)

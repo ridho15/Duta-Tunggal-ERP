@@ -616,14 +616,26 @@ class HelperController extends Controller
         return $pdf->stream('PO-' . $purchaseOrder->po_number . '.pdf');
     }
 
-    public static function hitungSubtotal($quantity, $unit_price, $discount, $tax)
+    public static function hitungSubtotal($quantity, $unit_price, $discount, $tax, $taxType = null)
     {
-        $subtotal = $quantity * $unit_price;
-        $discountAmount = $subtotal * $discount / 100;
+        // Calculate base after discount
+        $subtotal = (float)$quantity * (float)$unit_price;
+        $discountAmount = $subtotal * ((float)$discount / 100.0);
         $afterDiscount = $subtotal - $discountAmount;
-        $tax_amount = $afterDiscount * $tax / 100;
-        $total = $afterDiscount + $tax_amount;
-        return round($total, 2);
+
+        // Use centralized tax service
+        $rate = (float)$tax; // expecting percent, e.g., 12 for 12%
+        try {
+            // Lazy import to avoid circular deps in some contexts
+            $service = \App\Services\TaxService::class;
+            $result = $service::compute($afterDiscount, $rate, $taxType);
+            return round($result['total'], 2);
+        } catch (\Throwable $e) {
+            // Fallback: previous behavior (exclusive)
+            $tax_amount = $afterDiscount * $rate / 100.0;
+            $total = $afterDiscount + $tax_amount;
+            return round($total, 2);
+        }
     }
 
     public static function sendNotification($isSuccess = false, $title = "", $message = "")
