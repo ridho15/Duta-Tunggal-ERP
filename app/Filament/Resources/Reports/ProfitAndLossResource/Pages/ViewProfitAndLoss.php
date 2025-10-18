@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Reports\ProfitAndLossResource\Pages;
 use App\Filament\Resources\Reports\ProfitAndLossResource;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
+use App\Models\Reports\HppPrefix;
 use Filament\Actions;
 use Filament\Resources\Pages\Page;
 use Filament\Forms;
@@ -96,9 +97,48 @@ class ViewProfitAndLoss extends Page
 
     protected function getCogs($start, $end): float
     {
-        // Assume COGS COA codes or type stored as Expense + specific name contains HPP/COGS
-        $cogsAccounts = ChartOfAccount::where('type', 'Expense')->where('name', 'like', '%HPP%')->get();
+        $codes = $this->getHppPrefixes('cogs_code');
+        $prefixes = $this->getHppPrefixes('cogs_prefix');
+
+        $query = ChartOfAccount::query();
+
+        if (!empty($codes) || !empty($prefixes)) {
+            $query->where(function ($q) use ($codes, $prefixes) {
+                $hasCondition = false;
+
+                if (!empty($codes)) {
+                    $q->whereIn('code', $codes);
+                    $hasCondition = true;
+                }
+
+                foreach ($prefixes as $prefix) {
+                    if ($hasCondition) {
+                        $q->orWhere('code', 'like', $prefix . '%');
+                    } else {
+                        $q->where('code', 'like', $prefix . '%');
+                        $hasCondition = true;
+                    }
+                }
+            });
+        } else {
+            $query->where('type', 'Expense')
+                ->where('name', 'like', '%HPP%');
+        }
+
+        $cogsAccounts = $query->get();
+
         return $this->sumByAccounts($cogsAccounts, $start, $end);
+    }
+
+    private function getHppPrefixes(string $category): array
+    {
+        return HppPrefix::query()
+            ->where('category', $category)
+            ->orderBy('sort_order')
+            ->pluck('prefix')
+            ->filter()
+            ->values()
+            ->toArray();
     }
 
     protected function getOperatingExpenses($start, $end): float

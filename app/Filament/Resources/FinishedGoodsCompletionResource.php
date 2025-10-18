@@ -388,10 +388,17 @@ class FinishedGoodsCompletionResource extends Resource
                 'rak_id' => $record->rak_id,
                 'type' => 'manufacture_in',
                 'quantity' => $record->quantity,
+                'value' => $record->total_cost,
                 'from_model_type' => FinishedGoodsCompletion::class,
                 'from_model_id' => $record->id,
                 'date' => now(),
                 'notes' => "Penyelesaian barang jadi: {$record->completion_number}",
+                'meta' => array_filter([
+                    'source' => 'finished_goods_completion',
+                    'completion_id' => $record->id,
+                    'completion_number' => $record->completion_number,
+                    'production_plan_id' => $record->production_plan_id,
+                ]),
             ]);
         }
     }

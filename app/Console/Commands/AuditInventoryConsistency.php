@@ -29,7 +29,7 @@ class AuditInventoryConsistency extends Command
         $issues = 0;
 
         foreach ($stocks as $s) {
-            $inTypes = ['purchase', 'transfer_in', 'manufacture_in', 'adjustment_in'];
+            $inTypes = ['purchase_in', 'transfer_in', 'manufacture_in', 'adjustment_in'];
             $outTypes = ['sales', 'transfer_out', 'manufacture_out', 'adjustment_out'];
 
             $in = StockMovement::where('product_id', $s->product_id)

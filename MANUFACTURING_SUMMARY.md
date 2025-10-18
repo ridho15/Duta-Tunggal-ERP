@@ -182,6 +182,12 @@ Tambahkan:
    - Journal entry:
      Dr. 1140.01 (Bahan Baku)  xxx
          Cr. 1140.02 (BDP)  xxx
+
+## 🔗 Koneksi dengan Laporan Lain
+
+- **Laporan Laba Rugi** – Hasil perhitungan `Harga Pokok Produksi` pada proses manufaktur menjadi dasar perhitungan `Harga Pokok Penjualan (HPP)` saat jurnal produksi selesai diposting. Nilai ini menentukan margin laba di laporan laba rugi.
+- **Laporan Neraca** – Saldo akun `Barang Dalam Proses (BDP)` dan `Persediaan Barang Jadi` tercermin langsung pada aset lancar laporan neraca. Setiap penyelesaian produksi memindahkan nilai dari BDP ke Persediaan Barang Jadi.
+- **Kartu Persediaan** – Setiap Material Issue, Material Return, dan penyelesaian produksi memperbarui kuantitas serta nilai persediaan bahan baku dan barang jadi. Mutasi ini harus konsisten dengan kartu persediaan per produk/per gudang.
 ```
 
 ## 📁 File-File yang Sudah Dibuat/Diupdate

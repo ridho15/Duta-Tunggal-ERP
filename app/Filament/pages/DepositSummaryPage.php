@@ -139,4 +139,9 @@ class DepositSummaryPage extends Page implements HasTable
     {
         return 'Deposit Summary by Customer & Supplier';
     }
+
+    public function getTableRecordKey($record): string
+    {
+        return $record->from_model_type . '_' . $record->from_model_id;
+    }
 }

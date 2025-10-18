@@ -110,15 +110,26 @@ class MaterialIssueObserver
         try {
             $materialIssue->loadMissing('items');
             foreach ($materialIssue->items as $item) {
+                $value = $item->total_cost ?? ($item->cost_per_unit ? $item->cost_per_unit * $item->quantity : null);
+
                 \App\Models\StockMovement::create([
                     'product_id' => $item->product_id,
                     'warehouse_id' => $item->warehouse_id ?? $materialIssue->warehouse_id,
                     'rak_id' => $item->rak_id,
                     'quantity' => $item->quantity,
+                    'value' => $value,
                     'type' => $materialIssue->type === 'issue' ? 'manufacture_out' : 'manufacture_in',
                     'date' => $materialIssue->issue_date,
                     'from_model_type' => MaterialIssue::class,
                     'from_model_id' => $materialIssue->id,
+                    'meta' => array_filter([
+                        'source' => 'material_issue',
+                        'material_issue_id' => $materialIssue->id,
+                        'material_issue_type' => $materialIssue->type,
+                        'material_issue_number' => $materialIssue->issue_number ?? null,
+                        'production_plan_id' => $materialIssue->production_plan_id,
+                        'manufacturing_order_id' => $materialIssue->manufacturing_order_id,
+                    ]),
                 ]);
             }
         } catch (\Throwable $e) {

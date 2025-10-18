@@ -17,25 +17,25 @@ class ManufacturingCoaSeeder extends Seeder
             [
                 'code' => '1140',
                 'name' => 'PERSEDIAAN',
-                'type' => 'asset',
+                'type' => 'Asset',
                 'description' => 'Akun induk untuk semua jenis persediaan',
             ],
             [
                 'code' => '1140.01',
                 'name' => 'Persediaan Bahan Baku',
-                'type' => 'asset',
+                'type' => 'Asset',
                 'description' => 'Persediaan bahan baku yang digunakan untuk produksi',
             ],
             [
                 'code' => '1140.02',
                 'name' => 'Persediaan Barang dalam Proses',
-                'type' => 'asset',
+                'type' => 'Asset',
                 'description' => 'Barang yang sedang dalam proses produksi (Work In Progress/WIP)',
             ],
             [
                 'code' => '1140.03',
                 'name' => 'Persediaan Barang Jadi',
-                'type' => 'asset',
+                'type' => 'Asset',
                 'description' => 'Barang hasil produksi yang siap untuk dijual',
             ],
         ];
