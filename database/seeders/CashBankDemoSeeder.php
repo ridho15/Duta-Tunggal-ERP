@@ -8,11 +8,18 @@ use App\Services\CashBankService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class CashBankDemoSeeder extends Seeder
 {
     public function run(): void
     {
+        // Defensive: ensure the expected table exists before attempting to insert.
+        if (! Schema::hasTable('cash_bank_transfers')) {
+            Log::warning('[CashBankDemoSeeder] Skipping seeder because table cash_bank_transfers does not exist. Run migrations first.');
+            return;
+        }
+
         DB::transaction(function () {
             // 1) Ensure two bank accounts exist and active
             $bankA = ChartOfAccount::firstOrCreate(
@@ -25,7 +32,7 @@ class CashBankDemoSeeder extends Seeder
             );
 
             // 2) Create a transfer today from A to B with biaya lainnya
-            $transfer = CashBankTransfer::create([
+            $transferAttrs = [
                 'number' => app(CashBankService::class)->generateTransferNumber(),
                 'date' => now()->toDateString(),
                 'from_coa_id' => $bankA->id,
@@ -35,13 +42,17 @@ class CashBankDemoSeeder extends Seeder
                 'description' => 'Seed transfer A ke B',
                 'reference' => 'SEED-TRF',
                 'status' => 'draft',
-            ]);
+            ];
 
-            // 3) Post to journal entries
-            app(CashBankService::class)->postTransfer($transfer);
+            [$transfer, $created] = $this->firstOrCreateWithFlag(CashBankTransfer::class, ['reference' => $transferAttrs['reference']], $transferAttrs);
+
+            // 3) Post to journal entries only when newly created
+            if ($created) {
+                app(CashBankService::class)->postTransfer($transfer);
+            }
 
             // 4) Create a second transfer in the same period to have more data
-            $transfer2 = CashBankTransfer::create([
+            $transfer2Attrs = [
                 'number' => app(CashBankService::class)->generateTransferNumber(),
                 'date' => now()->toDateString(),
                 'from_coa_id' => $bankB->id,
@@ -51,10 +62,35 @@ class CashBankDemoSeeder extends Seeder
                 'description' => 'Seed transfer B ke A',
                 'reference' => 'SEED-TRF-2',
                 'status' => 'draft',
-            ]);
-            app(CashBankService::class)->postTransfer($transfer2);
+            ];
+
+            [$transfer2, $created2] = $this->firstOrCreateWithFlag(CashBankTransfer::class, ['reference' => $transfer2Attrs['reference']], $transfer2Attrs);
+            if ($created2) {
+                app(CashBankService::class)->postTransfer($transfer2);
+            }
 
             // Done: now journal_entries contain DR/CR for both bank accounts in today date
         });
+    }
+
+    /**
+     * Helper to perform firstOrCreate but also return whether the record was created.
+     *
+     * @param string $modelClass
+     * @param array $conditions
+     * @param array $attributes
+     * @return array [\Illuminate\Database\Eloquent\Model $model, bool $created]
+     */
+    private function firstOrCreateWithFlag(string $modelClass, array $conditions, array $attributes): array
+    {
+        $model = $modelClass::where($conditions)->first();
+
+        if ($model) {
+            return [$model, false];
+        }
+
+        $model = $modelClass::create($attributes);
+
+        return [$model, true];
     }
 }

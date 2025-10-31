@@ -19,6 +19,14 @@ class CashFlowReportServiceTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        
+        // Seed the finance report configuration
+        $this->seed(\Database\Seeders\Finance\FinanceReportConfigSeeder::class);
+    }
+
     public function test_branch_filter_limits_cash_bank_outflows(): void
     {
         Carbon::setTestNow('2025-10-15 00:00:00');

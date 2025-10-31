@@ -49,7 +49,15 @@ class CashBankTransferResource extends Resource
                             ->default(fn() => app(CashBankService::class)->generateTransferNumber()),
                         DatePicker::make('date')->label('Tanggal')->required()->columnSpan(3),
                         TextInput::make('amount')->numeric()->minValue(0.01)->required()->prefix('Rp')->columnSpan(3),
-                        TextInput::make('other_costs')->label('Biaya Lainnya')->numeric()->minValue(0)->default(0)->prefix('Rp')->columnSpan(3),
+                        TextInput::make('other_costs')
+                            ->label('Biaya Lainnya')
+                            ->numeric()
+                            ->minValue(0)
+                            ->default(0)
+                            ->prefix('Rp')
+                            ->columnSpan(3)
+                            ->live()
+                            ->helperText('Biaya admin bank atau biaya transfer lainnya'),
                         TextInput::make('reference')->label('Referensi')->columnSpan(4),
                         Select::make('from_coa_id')->label('Dari Kas/Bank (COA)')
                             ->options(fn() => ChartOfAccount::where(function ($q) {
@@ -62,6 +70,18 @@ class CashBankTransferResource extends Resource
                             })->orderBy('code')->get()->mapWithKeys(fn($coa) => [$coa->id => $coa->code . ' - ' . $coa->name]))
                             ->searchable()->required()->columnSpan(4)
                             ->rule('different:from_coa_id'),
+                        Select::make('other_costs_coa_id')
+                            ->label('COA Biaya Admin Bank')
+                            ->options(fn() => ChartOfAccount::where(function ($q) {
+                                // Biasanya biaya admin bank masuk ke expense (akun 6xxx atau 7xxx)
+                                $q->where('code', 'like', '6%')
+                                  ->orWhere('code', 'like', '7%');
+                            })->orderBy('code')->get()->mapWithKeys(fn($coa) => [$coa->id => $coa->code . ' - ' . $coa->name]))
+                            ->searchable()
+                            ->nullable()
+                            ->columnSpan(4)
+                            ->visible(fn ($get) => (float)($get('other_costs') ?? 0) > 0)
+                            ->helperText('COA untuk mencatat biaya admin bank (expense)'),
                         Textarea::make('description')->label('Keterangan')->columnSpan(6),
                         FileUpload::make('attachment_path')->label('Lampiran')->directory('cashbank')->columnSpan(6),
                     ])
@@ -73,12 +93,33 @@ class CashBankTransferResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('number')->label('No.'),
-                TextColumn::make('date')->date('d/m/Y')->label('Tanggal'),
-                TextColumn::make('fromCoa.code')->label('Dari')->formatStateUsing(fn ($state, $record) => $record->fromCoa->code . ' - ' . $record->fromCoa->name),
-                TextColumn::make('toCoa.code')->label('Ke')->formatStateUsing(fn ($state, $record) => $record->toCoa->code . ' - ' . $record->toCoa->name),
-                TextColumn::make('amount')->money('IDR')->label('Jumlah'),
-                TextColumn::make('other_costs')->money('IDR')->label('Biaya Lainnya'),
+                TextColumn::make('number')->label('No.')->searchable()->sortable(),
+                TextColumn::make('date')->date('d/m/Y')->label('Tanggal')->sortable(),
+                TextColumn::make('fromCoa.code')
+                    ->label('Dari')
+                    ->formatStateUsing(fn ($state, $record) => 
+                        $record->fromCoa ? $record->fromCoa->code . ' - ' . $record->fromCoa->name : '-'
+                    )
+                    ->searchable(),
+                TextColumn::make('toCoa.code')
+                    ->label('Ke')
+                    ->formatStateUsing(fn ($state, $record) => 
+                        $record->toCoa ? $record->toCoa->code . ' - ' . $record->toCoa->name : '-'
+                    )
+                    ->searchable(),
+                TextColumn::make('amount')->money('IDR')->label('Jumlah')->sortable(),
+                TextColumn::make('other_costs')
+                    ->money('IDR')
+                    ->label('Biaya Lainnya')
+                    ->sortable()
+                    ->toggleable(),
+                TextColumn::make('otherCostsCoa.code')
+                    ->label('COA Biaya Admin')
+                    ->formatStateUsing(fn ($state, $record) => 
+                        $record->otherCostsCoa ? $record->otherCostsCoa->code . ' - ' . $record->otherCostsCoa->name : '-'
+                    )
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->searchable(),
                 BadgeColumn::make('status')->label('Status')
                     ->colors(['secondary' => 'draft', 'success' => 'posted', 'info' => 'reconciled']),
             ])

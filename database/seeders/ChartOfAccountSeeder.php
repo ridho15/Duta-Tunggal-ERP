@@ -16,7 +16,7 @@ class ChartOfAccountSeeder extends Seeder
         // Note: Using updateOrCreate to handle existing data safely
         // No need to delete existing records as updateOrCreate will handle duplicates
 
-        $accounts = [
+        $assetAccounts = [
             '1000' => 'AKTIVA',
             '1100' => 'AKTIVA LANCAR',
             '1110' => 'KAS DAN SETARA KAS',
@@ -72,11 +72,6 @@ class ChartOfAccountSeeder extends Seeder
             '1210.03' => 'KENDARAAN',
             '1210.04' => 'BANGUNAN',
             '1210.05' => 'TANAH',
-            '1220' => 'AKUMULASI BIAYA PENYUSUTAN ASET TETAP',
-            '1220.01' => 'AKUMULASI BIAYA PENYUSUTAN PERALATAN KANTOR (OE)',
-            '1220.02' => 'AKUMULASI BIAYA PENYUSUTAN PERLENGKAPAN KANTOR (FF)',
-            '1220.03' => 'AKUMULASI BIAYA PENYUSUTAN KENDARAAN',
-            '1220.04' => 'AKUMULASI BIAYA PENYUSUTAN BANGUNAN',
             '1230' => 'ASET TA (TAX AMNESTY)',
             '1240' => 'PEMBANGUNAN DALAM PROSES',
             '1250' => 'AKTIVA TETAP LAINNYA',
@@ -84,6 +79,17 @@ class ChartOfAccountSeeder extends Seeder
             '1300.01' => 'AYAT SILANG KAS DAN KAS',
             '1300.02' => 'AYAT SILANG KAS DAN BANK',
             '1300.03' => 'AYAT SILANG BANK DAN BANK',
+        ];
+
+        $contraAssetAccounts = [
+            '1220' => 'AKUMULASI BIAYA PENYUSUTAN ASET TETAP',
+            '1220.01' => 'AKUMULASI BIAYA PENYUSUTAN PERALATAN KANTOR (OE)',
+            '1220.02' => 'AKUMULASI BIAYA PENYUSUTAN PERLENGKAPAN KANTOR (FF)',
+            '1220.03' => 'AKUMULASI BIAYA PENYUSUTAN KENDARAAN',
+            '1220.04' => 'AKUMULASI BIAYA PENYUSUTAN BANGUNAN',
+        ];
+
+        $liabilityAccounts = [
             '2000' => 'HUTANG',
             '2100' => 'HUTANG LANCAR',
             '2110' => 'HUTANG DAGANG',
@@ -125,25 +131,18 @@ class ChartOfAccountSeeder extends Seeder
             '2200' => 'HUTANG JANGKA PANJANG',
             '2210' => 'HUTANG IMBALAN PASCA KERJA',
             '2220' => 'HUTANG JANGKA PANJANG LAINNYA',
+        ];
+
+        $equityAccounts = [
             '3000' => 'EKUITAS',
             '3100' => 'MODAL DISETOR',
             '3200' => 'MODAL DISETOR LAINNYA',
             '3300' => 'DEVIDEN',
             '3400' => 'LABA DITAHAN',
             '3500' => 'LABA TAHUN BERJALAN',
-            '4000' => 'PENJUALAN',
-            '4100' => 'PENJUALAN BARANG DAGANGAN',
-            '4110' => 'POTONGAN PENJUALAN BARANG DAGANGAN',
-            '4120' => 'RETUR PENJUALAN BARANG DAGANGAN',
-            '4200' => 'PENJUALAN BARANG PRODUKSI',
-            '4210' => 'POTONGAN PENJUALAN BARANG PRODUKSI',
-            '4220' => 'RETUR PENJUALAN BARANG PRODUKSI',
-            '7000' => 'PENDAPATAN DILUAR USAHA',
-            '7000.01' => 'PENDAPATAN BUNGA JASA GIRO',
-            '7000.02' => 'PENDAPATAN BUNGA DEPOSITO',
-            '7000.03' => 'PENDAPATAN ATAS PENJUALAN AKTIVA',
-            '7000.04' => 'PENDAPATAN LAINNYA',
-            '7000.05' => 'PENDAPATAN HADIAH / UNDIAN',
+        ];
+
+        $expenseAccounts = [
             '5000' => 'HPP',
             '5100' => 'HPP / HARGA POKOK PEMBELIAN BARANG DAGANGAN',
             '5110' => 'POTONGAN PEMBELIAN BARANG DAGANGAN',
@@ -243,6 +242,43 @@ class ChartOfAccountSeeder extends Seeder
             '9100' => 'PAJAK PENGHASILAN',
         ];
 
+        // Revenue accounts (explicitly grouped)
+        $revenueAccounts = [
+            '4000' => 'PENJUALAN',
+            '4100' => 'PENJUALAN BARANG DAGANGAN',
+            '4110' => 'POTONGAN PENJUALAN BARANG DAGANGAN',
+            '4120' => 'RETUR PENJUALAN BARANG DAGANGAN',
+            '4200' => 'PENJUALAN BARANG PRODUKSI',
+            '4210' => 'POTONGAN PENJUALAN BARANG PRODUKSI',
+            '4220' => 'RETUR PENJUALAN BARANG PRODUKSI',
+            '7000' => 'PENDAPATAN DILUAR USAHA',
+            '7000.01' => 'PENDAPATAN BUNGA JASA GIRO',
+            '7000.02' => 'PENDAPATAN BUNGA DEPOSITO',
+            '7000.03' => 'PENDAPATAN ATAS PENJUALAN AKTIVA',
+            '7000.04' => 'PENDAPATAN LAINNYA',
+            '7000.05' => 'PENDAPATAN HADIAH / UNDIAN',
+        ];
+
+        // Group accounts by the financial group to make seeding explicit and clear
+        $groups = [
+            'Asset' => $assetAccounts,
+            'Contra Asset' => $contraAssetAccounts,
+            'Liability' => $liabilityAccounts,
+            'Equity' => $equityAccounts,
+            'Revenue' => $revenueAccounts,
+            'Expense' => $expenseAccounts,
+        ];
+
+        // Build flat account list and explicit type mapping (so seeder honors groups)
+        $accounts = [];
+        $explicitTypes = [];
+        foreach ($groups as $groupName => $list) {
+            foreach ($list as $code => $name) {
+                $accounts[$code] = $name;
+                $explicitTypes[$code] = $groupName;
+            }
+        }
+
         // Sort accounts by code length then alphabetically to ensure parents are created first
         $sortedCodes = array_keys($accounts);
         usort($sortedCodes, function($a, $b) {
@@ -251,10 +287,12 @@ class ChartOfAccountSeeder extends Seeder
 
         $createdAccounts = [];
 
-                foreach ($accounts as $code => $name) {
+        foreach ($sortedCodes as $code) {
+            $name = $accounts[$code];
             $parentId = $this->findParentId($code, $createdAccounts);
-            $type = $this->getAccountType($code);
-            
+            // Prefer explicit group/type if provided; fall back to heuristic
+            $type = $explicitTypes[$code] ?? $this->getAccountType($code);
+
             $coa = ChartOfAccount::updateOrCreate(
                 ['code' => $code],
                 [

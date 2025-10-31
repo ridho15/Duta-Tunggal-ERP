@@ -13,7 +13,7 @@ class CashBankTransaction extends Model
 
     protected $fillable = [
         'number', 'date', 'type', 'account_coa_id', 'offset_coa_id', 'amount', 'counterparty', 'description', 'attachment_path',
-        'cabang_id', 'department_id', 'project_id'
+        'cabang_id', 'department_id', 'project_id', 'cash_bank_account_id'
     ];
 
     protected $casts = [

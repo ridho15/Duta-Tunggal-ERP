@@ -67,11 +67,12 @@
                                                     <div class="mt-1 space-y-1">
                                                         @foreach($item['metadata']['detail'] as $detail)
                                                             <div>
-                                                                <div class="font-semibold">{{ $detail['customer'] }}</div>
-                                                                <div>Total: Rp {{ number_format($detail['total'], 2, ',', '.') }}</div>
+                                                                <div class="font-semibold">{{ $detail['customer'] ?? $detail['customer_name'] ?? '-' }}</div>
+                                                                @php($detailTotal = $detail['total'] ?? $detail['amount'] ?? 0)
+                                                                <div>Total: Rp {{ number_format($detailTotal, 2, ',', '.') }}</div>
                                                                 <ul class="list-disc list-inside">
-                                                                    @foreach($detail['transactions'] as $txn)
-                                                                        <li>Invoice {{ $txn['invoice_id'] ?? '-' }} &middot; {{ $txn['method'] }} &middot; Rp {{ number_format($txn['amount'], 2, ',', '.') }} &middot; {{ $txn['payment_date'] }}</li>
+                                                                    @foreach($detail['transactions'] ?? [] as $txn)
+                                                                        <li>Invoice {{ $txn['invoice_id'] ?? '-' }} &middot; {{ $txn['method'] ?? '-' }} &middot; Rp {{ number_format($txn['amount'] ?? 0, 2, ',', '.') }} &middot; {{ $txn['payment_date'] ?? '-' }}</li>
                                                                     @endforeach
                                                                 </ul>
                                                             </div>

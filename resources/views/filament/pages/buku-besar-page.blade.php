@@ -1,0 +1,276 @@
+<x-filament-panels::page>
+	<div class="space-y-6">
+		<div class="bg-white dark:bg-gray-900 shadow rounded-xl p-6 space-y-4">
+			<div>
+				<h2 class="text-xl font-semibold text-gray-800 dark:text-gray-100">Buku Besar</h2>
+				<p class="text-sm text-gray-500 dark:text-gray-400">Filter &amp; Pencarian</p>
+				<!-- Filter & Pencarian -->
+			</div>
+
+			<div class="grid gap-4 md:grid-cols-3">
+				@php
+					$coaDropdownOptions = collect($this->coaOptions)
+						->map(fn ($label, $id) => ['id' => (string) $id, 'label' => $label])
+						->values();
+				@endphp
+				<div
+					class="md:col-span-1"
+					x-data="coaDropdown({ options: {{ Js::from($coaDropdownOptions) }}, value: @entangle('coa_id').live })"
+					x-on:keydown.escape.window="close()"
+					x-on:click.away="close()"
+					data-coa-dropdown
+				>
+					<label for="coa-search" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Pilih Akun</label>
+					<input type="hidden" id="coa-select" name="coa_id" :value="value ?? ''">
+					<div class="mt-1 relative">
+						<input
+							id="coa-search"
+							type="text"
+							x-model="search"
+							x-on:focus="open = true"
+							x-on:input="open = true"
+							x-on:keydown.enter.prevent="selectFirst()"
+							autocomplete="off"
+							placeholder="Cari kode atau nama akun..."
+							class="block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-primary-500 focus:ring-primary-500 pr-10"
+						>
+						<button
+							type="button"
+							x-show="value"
+							x-transition.opacity
+							class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+							x-on:click.prevent="clear()"
+						>
+							<span class="sr-only">Hapus pilihan</span>
+							<x-heroicon-m-x-mark class="h-4 w-4" />
+						</button>
+						<div
+							x-show="open"
+							x-transition.origin-top
+							x-cloak
+							class="absolute z-20 mt-2 w-full max-h-60 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800"
+						>
+							<ul class="divide-y divide-gray-100 text-sm dark:divide-gray-700">
+								<template x-if="filteredOptions.length === 0">
+									<li class="px-4 py-3 text-gray-500 dark:text-gray-300">Tidak ada hasil</li>
+								</template>
+								<template x-for="option in filteredOptions" :key="option.id">
+									<li>
+										<button
+											type="button"
+											class="flex w-full items-start gap-2 px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700"
+											:class="{'bg-primary-100 text-primary-900 dark:bg-primary-600/30 dark:text-primary-100': String(option.id) === String(value)}"
+											x-on:click="select(option)"
+											x-bind:data-option-id="option.id"
+										>
+											<span class="font-medium" x-text="option.label"></span>
+										</button>
+									</li>
+								</template>
+							</ul>
+						</div>
+					</div>
+					<button
+						type="button"
+						wire:click="showSample"
+						class="mt-3 inline-flex items-center rounded-lg border border-primary-100 bg-primary-50 px-3 py-2 text-sm font-medium text-primary-700 hover:bg-primary-100 focus:outline-none focus:ring-2 focus:ring-primary-400"
+					>
+						Tampilkan Contoh Buku Besar
+					</button>
+				</div>
+
+				<div class="space-y-2">
+					<label for="start-date" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Tanggal Mulai</label>
+					<input
+						id="start-date"
+						type="date"
+						wire:model="start_date"
+						class="block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-primary-500 focus:ring-primary-500"
+					>
+				</div>
+
+				<div class="space-y-2">
+					<label for="end-date" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Tanggal Akhir</label>
+					<input
+						id="end-date"
+						type="date"
+						wire:model="end_date"
+						class="block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-primary-500 focus:ring-primary-500"
+					>
+				</div>
+			</div>
+		</div>
+
+		<div class="bg-white dark:bg-gray-900 shadow rounded-xl">
+			@php
+				$coa = $this->selectedCoa;
+				$startDate = $this->start_date ?: now()->startOfMonth()->format('Y-m-d');
+				$endDate = $this->end_date ?: now()->endOfMonth()->format('Y-m-d');
+				$entries = collect();
+				$openingBalance = null;
+
+				if ($coa) {
+					$query = \App\Models\JournalEntry::query()
+						->where('coa_id', $coa->id)
+						->orderBy('date')
+						->orderBy('id');
+
+					if ($startDate) {
+						$query->where('date', '>=', $startDate);
+					}
+					if ($endDate) {
+						$query->where('date', '<=', $endDate);
+					}
+
+					$entries = $query->get();
+
+					$openingDebit = \App\Models\JournalEntry::where('coa_id', $coa->id)
+						->when($startDate, fn ($q) => $q->where('date', '<', $startDate))
+						->sum('debit');
+
+					$openingCredit = \App\Models\JournalEntry::where('coa_id', $coa->id)
+						->when($startDate, fn ($q) => $q->where('date', '<', $startDate))
+						->sum('credit');
+
+					$openingBalance = in_array($coa->type, ['Asset', 'Expense'])
+						? ($coa->opening_balance + $openingDebit - $openingCredit)
+						: ($coa->opening_balance - $openingDebit + $openingCredit);
+
+					$runningBalance = $openingBalance;
+				}
+			@endphp
+
+			@if (! $coa)
+				<div class="p-10 text-center text-gray-500 dark:text-gray-400">
+					Silakan pilih akun untuk menampilkan Buku Besar.
+				</div>
+			@else
+				<div class="border-b border-gray-200 dark:border-gray-800 p-6">
+					<div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+						<div>
+							<p class="text-sm text-gray-500 dark:text-gray-400">Kode Akun</p>
+							<p class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ $this->safeText($coa->code, 'coa_code') }}</p>
+						</div>
+						<div>
+							<p class="text-sm text-gray-500 dark:text-gray-400">Nama Akun</p>
+							<p class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ $this->safeText($coa->name, 'coa_name') }}</p>
+						</div>
+						<div class="text-sm text-gray-500 dark:text-gray-400">
+							<p>Periode</p>
+							<p class="font-medium text-gray-900 dark:text-gray-100">{{ \Carbon\Carbon::parse($startDate)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($endDate)->format('d M Y') }}</p>
+						</div>
+					</div>
+				</div>
+
+				<div class="overflow-x-auto">
+					<table class="min-w-full w-full divide-y divide-gray-200 dark:divide-gray-800">
+						<thead class="bg-gray-50 dark:bg-gray-800/60">
+							<tr class="text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-300">
+								<th class="px-6 py-3">Tanggal</th>
+								<th class="px-6 py-3">No Transaksi</th>
+								<th class="px-6 py-3">Deskripsi</th>
+								<th class="px-6 py-3 text-right">Debit</th>
+								<th class="px-6 py-3 text-right">Kredit</th>
+								<th class="px-6 py-3 text-right">Saldo</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-200 bg-white text-sm text-gray-700 dark:divide-gray-800 dark:bg-gray-900 dark:text-gray-100">
+							<tr class="bg-primary-50/60 font-medium text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+								<td colspan="3" class="px-6 py-3">Saldo Awal</td>
+								<td class="px-6 py-3 text-right">&mdash;</td>
+								<td class="px-6 py-3 text-right">&mdash;</td>
+								<td class="px-6 py-3 text-right">Rp {{ number_format($openingBalance ?? 0, 0, ',', '.') }}</td>
+							</tr>
+
+							@forelse ($entries as $entry)
+								@php
+									if (in_array($coa->type, ['Asset', 'Expense'])) {
+										$runningBalance = $runningBalance + $entry->debit - $entry->credit;
+									} else {
+										$runningBalance = $runningBalance - $entry->debit + $entry->credit;
+									}
+								@endphp
+								<tr class="hover:bg-gray-50 dark:hover:bg-gray-800/70">
+									<td class="px-6 py-3 whitespace-nowrap">{{ \Carbon\Carbon::parse($entry->date)->format('d/m/Y') }}</td>
+									<td class="px-6 py-3 whitespace-nowrap">{{ $this->safeText($entry->reference, 'entry_reference') ?: '-' }}</td>
+									<td class="px-6 py-3">{{ $this->safeText($entry->description, 'entry_description') ?: '-' }}</td>
+									<td class="px-6 py-3 whitespace-nowrap text-right">
+										{{ $entry->debit > 0 ? 'Rp ' . number_format($entry->debit, 0, ',', '.') : 'Rp 0' }}
+									</td>
+									<td class="px-6 py-3 whitespace-nowrap text-right">
+										{{ $entry->credit > 0 ? 'Rp ' . number_format($entry->credit, 0, ',', '.') : 'Rp 0' }}
+									</td>
+									<td class="px-6 py-3 whitespace-nowrap text-right font-semibold">
+										Rp {{ number_format($runningBalance, 0, ',', '.') }}
+									</td>
+								</tr>
+							@empty
+								<tr>
+									<td colspan="6" class="px-6 py-10 text-center text-gray-500 dark:text-gray-400">
+										Tidak ada transaksi pada periode ini.
+									</td>
+								</tr>
+							@endforelse
+						</tbody>
+					</table>
+				</div>
+			@endif
+		</div>
+	</div>
+
+</x-filament-panels::page>
+
+@once
+	@push('styles')
+		<style>[x-cloak]{display:none !important;}</style>
+	@endpush
+
+	@push('scripts')
+		<script>
+			window.Alpine = window.Alpine || {};
+			document.addEventListener('alpine:init', () => {
+				Alpine.data('coaDropdown', ({ options, value }) => ({
+					options,
+					value,
+					open: false,
+					search: '',
+					init() {
+						this.syncFromValue();
+						this.$watch('value', () => this.syncFromValue());
+					},
+					syncFromValue() {
+						const match = this.options.find((opt) => String(opt.id) === String(this.value));
+						this.search = match ? match.label : '';
+					},
+					get filteredOptions() {
+						if (!this.search) {
+							return this.options;
+						}
+						const term = this.search.toLowerCase();
+						return this.options.filter((opt) => opt.label.toLowerCase().includes(term));
+					},
+					select(option) {
+						this.value = option.id;
+						this.search = option.label;
+						this.open = false;
+					},
+					selectFirst() {
+						const first = this.filteredOptions[0];
+						if (first) {
+							this.select(first);
+						}
+					},
+					clear() {
+						this.value = null;
+						this.search = '';
+						this.open = false;
+					},
+					close() {
+						this.open = false;
+						this.syncFromValue();
+					}
+				}));
+			});
+		</script>
+	@endpush
+@endonce

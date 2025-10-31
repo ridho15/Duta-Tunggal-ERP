@@ -212,23 +212,23 @@
                     </tr>
                     <tr>
                         <td>Persediaan Awal Bahan Baku</td>
-                        <td class="amount-column">{{ number_format($report['raw_materials']['opening'], 2, ',', '.') }}</td>
+                        <td class="amount-column">{{ formatAmount($report['raw_materials']['opening']) }}</td>
                     </tr>
                     <tr>
                         <td class="indent-1">+ Pembelian Bahan Baku</td>
-                        <td class="amount-column">{{ number_format($report['raw_materials']['purchases'], 2, ',', '.') }}</td>
+                        <td class="amount-column">{{ formatAmount($report['raw_materials']['purchases']) }}</td>
                     </tr>
                     <tr class="total-row">
                         <td><strong>= Total Bahan Baku Tersedia</strong></td>
-                        <td class="amount-column"><strong>{{ number_format($report['raw_materials']['available'], 2, ',', '.') }}</strong></td>
+                        <td class="amount-column"><strong>{{ formatAmount($report['raw_materials']['available']) }}</strong></td>
                     </tr>
                     <tr>
                         <td class="indent-1 negative-amount">- Persediaan Akhir Bahan Baku</td>
-                        <td class="amount-column negative-amount">({{ number_format($report['raw_materials']['closing'], 2, ',', '.') }})</td>
+                        <td class="amount-column negative-amount">({{ formatAmount($report['raw_materials']['closing']) }})</td>
                     </tr>
                     <tr class="total-row">
                         <td><strong>= Bahan Baku yang Digunakan</strong></td>
-                        <td class="amount-column"><strong>{{ number_format($report['raw_materials']['used'], 2, ',', '.') }}</strong></td>
+                        <td class="amount-column"><strong>{{ formatAmount($report['raw_materials']['used']) }}</strong></td>
                     </tr>
 
                     <!-- Direct Labor Section -->
@@ -237,7 +237,7 @@
                     </tr>
                     <tr>
                         <td>Biaya Tenaga Kerja Langsung</td>
-                        <td class="amount-column">{{ number_format($report['direct_labor'], 2, ',', '.') }}</td>
+                        <td class="amount-column">{{ formatAmount($report['direct_labor']) }}</td>
                     </tr>
 
                     <!-- Overhead Section -->
@@ -246,19 +246,19 @@
                     </tr>
                     <tr>
                         <td>Biaya Overhead Pabrik (Total)</td>
-                        <td class="amount-column">{{ number_format($report['overhead']['total'], 2, ',', '.') }}</td>
+                        <td class="amount-column">{{ formatAmount($report['overhead']['total']) }}</td>
                     </tr>
                     @foreach($report['overhead']['items'] as $item)
                     <tr>
                         <td class="indent-2">• {{ $item['label'] }}</td>
-                        <td class="amount-column">{{ number_format($item['amount'], 2, ',', '.') }}</td>
+                        <td class="amount-column">{{ formatAmount($item['amount']) }}</td>
                     </tr>
                     @endforeach
 
                     <!-- Production Cost Total -->
                     <tr class="total-row">
                         <td><strong>= TOTAL BIAYA PRODUKSI</strong></td>
-                        <td class="amount-column"><strong>{{ number_format($report['production_cost'], 2, ',', '.') }}</strong></td>
+                        <td class="amount-column"><strong>{{ formatAmount($report['production_cost']) }}</strong></td>
                     </tr>
 
                     <!-- WIP Section -->
@@ -267,17 +267,17 @@
                     </tr>
                     <tr>
                         <td>Persediaan Awal Barang Dalam Proses (WIP)</td>
-                        <td class="amount-column">{{ number_format($report['wip']['opening'], 2, ',', '.') }}</td>
+                        <td class="amount-column">{{ formatAmount($report['wip']['opening']) }}</td>
                     </tr>
                     <tr>
                         <td class="indent-1 negative-amount">- Persediaan Akhir Barang Dalam Proses (WIP)</td>
-                        <td class="amount-column negative-amount">({{ number_format($report['wip']['closing'], 2, ',', '.') }})</td>
+                        <td class="amount-column negative-amount">({{ formatAmount($report['wip']['closing']) }})</td>
                     </tr>
                 </tbody>
                 <tfoot>
                     <tr class="final-total">
                         <th class="description-column">HARGA POKOK PRODUKSI (COST OF GOODS MANUFACTURED)</th>
-                        <th class="amount-column">{{ number_format($report['cogm'], 2, ',', '.') }}</th>
+                        <th class="amount-column">{{ formatAmount($report['cogm']) }}</th>
                     </tr>
                 </tfoot>
             </table>

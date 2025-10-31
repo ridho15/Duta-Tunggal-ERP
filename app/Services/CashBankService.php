@@ -58,10 +58,26 @@ class CashBankService
                 ->where('source_id', $trf->id)
                 ->where('journal_type', 'transfer')
                 ->delete();
-            $total = (float) ($trf->amount ?? 0) + (float) ($trf->other_costs ?? 0);
+            
+            $amount = (float) ($trf->amount ?? 0);
+            $otherCosts = (float) ($trf->other_costs ?? 0);
+            $total = $amount + $otherCosts;
+            
             // Direct transfer: Cr From, Dr To
             $this->createEntry($trf->from_coa_id, $trf, debit: 0, credit: $total, type: 'transfer');
-            $this->createEntry($trf->to_coa_id, $trf, debit: $total, credit: 0, type: 'transfer');
+            $this->createEntry($trf->to_coa_id, $trf, debit: $amount, credit: 0, type: 'transfer');
+            
+            // Jika ada biaya lain-lain dan COA biaya ditentukan, posting ke COA Biaya Admin Bank
+            if ($otherCosts > 0 && $trf->other_costs_coa_id) {
+                $this->createEntry(
+                    $trf->other_costs_coa_id, 
+                    $trf, 
+                    debit: $otherCosts, 
+                    credit: 0, 
+                    type: 'transfer'
+                );
+            }
+            
             $trf->status = 'posted';
             $trf->save();
         });
@@ -74,7 +90,7 @@ class CashBankService
     {
         return JournalEntry::create([
             'coa_id' => $coaId,
-            'date' => $source->date ?? now()->toDateString(),
+            'date' => ($source->date ?? now())->toDateString(),
             'reference' => $source->number ?? $source->reference ?? null,
             'description' => $source->description ?? null,
             'debit' => $debit,

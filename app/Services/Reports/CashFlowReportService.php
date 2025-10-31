@@ -294,6 +294,10 @@ class CashFlowReportService
             $query->where('project_id', $this->filters['project_id']);
         }
 
+        if (!empty($this->filters['branches'])) {
+            $query->whereIn('cabang_id', (array) $this->filters['branches']);
+        }
+
         if (!empty($this->filters['cash_accounts'])) {
             $query->whereIn('cash_bank_account_id', (array) $this->filters['cash_accounts']);
         }
@@ -326,10 +330,8 @@ class CashFlowReportService
 
         $baseQuery = CashBankTransaction::query()
             ->where('date', '<', $start->toDateString())
-            ->whereHas('cashBankAccount', function (Builder $accountQuery) {
-                if (!empty($this->filters['cash_accounts'])) {
-                    $accountQuery->whereIn('id', (array) $this->filters['cash_accounts']);
-                }
+            ->when(!empty($this->filters['cash_accounts']), function (Builder $query) {
+                $query->whereIn('cash_bank_account_id', (array) $this->filters['cash_accounts']);
             })
             ->whereHas('offsetCoa', function (Builder $query) use ($prefixes) {
                 $query->where(function (Builder $inner) use ($prefixes) {

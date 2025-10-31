@@ -17,6 +17,7 @@ class ChartOfAccount extends Model
         'type', //'Asset', 'Liability', 'Equity', 'Revenue', 'Expense', 'Contra Asset',
         'parent_id',
         'is_active',
+        'is_current',
         'description',
         'opening_balance',
         'debit',
@@ -27,6 +28,11 @@ class ChartOfAccount extends Model
     public function coaParent()
     {
         return $this->belongsTo(ChartOfAccount::class, 'parent_id')->withDefault();
+    }
+
+    public function children()
+    {
+        return $this->hasMany(ChartOfAccount::class, 'parent_id');
     }
 
     public function journalEntry()

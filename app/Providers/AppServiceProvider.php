@@ -10,6 +10,8 @@ use App\Models\ManufacturingOrder;
 use App\Models\MaterialIssue;
 use App\Models\StockMovement;
 use App\Models\VendorPaymentDetail;
+use App\Models\VoucherRequest;
+use App\Models\Asset;
 use App\Observers\CustomerReceiptItemObserver;
 use App\Observers\DepositLogObserser;
 use App\Observers\DepositObserver;
@@ -19,6 +21,8 @@ use App\Observers\ManufacturingOrder as ObserversManufacturingOrder;
 use App\Observers\MaterialIssueObserver;
 use App\Observers\StockMovementObserver;
 use App\Observers\VendorPaymentDetailObserver;
+use App\Observers\VoucherRequestObserver;
+use App\Observers\AssetObserver;
 use App\Services\CabangService;
 use App\Services\ChartOfAccountService;
 use App\Services\CustomerService;
@@ -129,5 +133,7 @@ class AppServiceProvider extends ServiceProvider
         CustomerReceiptItem::observe(CustomerReceiptItemObserver::class);
         Deposit::observe(DepositObserver::class);
         DepositLog::observe(DepositLogObserser::class);
+        VoucherRequest::observe(VoucherRequestObserver::class);
+        Asset::observe(AssetObserver::class);
     }
 }

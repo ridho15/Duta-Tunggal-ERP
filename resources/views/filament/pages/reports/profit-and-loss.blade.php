@@ -4,7 +4,28 @@
             {{ $this->form }}
         </form>
 
-        @php($data = $this->getReportData())
+        @php
+            try {
+                $data = method_exists($this, 'getReportData') ? $this->getReportData() : null;
+            } catch (\Throwable $e) {
+                // Log and fallback to zeroed dataset to avoid blade errors
+                \Illuminate\Support\Facades\Log::error('[profit-and-loss] getReportData error: ' . $e->getMessage());
+                $data = null;
+            }
+
+            if (!is_array($data)) {
+                $data = [
+                    'revenue' => 0,
+                    'expense' => 0,
+                    'gross_profit' => 0,
+                    'operating_profit' => 0,
+                    'other_net' => 0,
+                    'profit_before_tax' => 0,
+                    'tax' => 0,
+                    'net_profit' => 0,
+                ];
+            }
+        @endphp
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
             <div class="p-4 border rounded">

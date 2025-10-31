@@ -18,7 +18,7 @@ class ChartOfAccountFactory extends Factory
     {
         return [
             'code' => $this->faker->unique()->numberBetween(100000, 999999),
-            'name' => $this->faker->word,
+            'name' => 'Test Account ' . $this->faker->unique()->numberBetween(1, 999999),
             'type' => 'Asset',
             'is_active' => true,
         ];

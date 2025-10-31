@@ -113,7 +113,10 @@ class Asset extends Model
     // Update accumulated depreciation
     public function updateAccumulatedDepreciation()
     {
-        $totalDepreciation = $this->depreciationEntries()->sum('amount');
+        // Only sum active (non-reversed) depreciation entries
+        $totalDepreciation = $this->depreciationEntries()
+            ->where('status', '!=', 'reversed')
+            ->sum('amount');
         $this->accumulated_depreciation = $totalDepreciation;
         $this->book_value = $this->purchase_cost - $this->accumulated_depreciation;
         

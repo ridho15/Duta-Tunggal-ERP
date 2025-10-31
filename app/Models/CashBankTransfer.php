@@ -12,7 +12,17 @@ class CashBankTransfer extends Model
     use SoftDeletes, HasFactory, LogsGlobalActivity;
 
     protected $fillable = [
-        'number', 'date', 'from_coa_id', 'to_coa_id', 'amount', 'other_costs', 'description', 'reference', 'attachment_path', 'status'
+        'number', 
+        'date', 
+        'from_coa_id', 
+        'to_coa_id', 
+        'amount', 
+        'other_costs', 
+        'other_costs_coa_id',
+        'description', 
+        'reference', 
+        'attachment_path', 
+        'status'
     ];
 
     protected $casts = [
@@ -29,5 +39,13 @@ class CashBankTransfer extends Model
     public function toCoa()
     {
         return $this->belongsTo(ChartOfAccount::class, 'to_coa_id');
+    }
+
+    /**
+     * COA untuk biaya lain-lain (biaya admin bank)
+     */
+    public function otherCostsCoa()
+    {
+        return $this->belongsTo(ChartOfAccount::class, 'other_costs_coa_id');
     }
 }

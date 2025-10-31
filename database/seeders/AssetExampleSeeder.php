@@ -83,12 +83,17 @@ class AssetExampleSeeder extends Seeder
         ];
 
         foreach ($assets as $assetData) {
-            $asset = Asset::create($assetData);
-            
-            // Calculate depreciation
-            $asset->calculateDepreciation();
-            
-            $this->command->info('Asset created: ' . $asset->name);
+            $asset = Asset::firstOrCreate(
+                ['name' => $assetData['name'], 'purchase_date' => $assetData['purchase_date']],
+                $assetData
+            );
+
+            // Calculate depreciation only when a new asset was created by the seeder
+            if ($asset->wasRecentlyCreated) {
+                $asset->calculateDepreciation();
+            }
+
+            $this->command->info('Asset ensured: ' . $asset->name);
         }
 
         $this->command->info('Contoh data aset berhasil dibuat!');

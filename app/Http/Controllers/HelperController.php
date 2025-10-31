@@ -708,4 +708,54 @@ class HelperController extends Controller
             ->performedOn($model)
             ->log($message);
     }
+
+    /**
+     * Format amount dengan pemisah ribuan titik (.) dan desimal koma (,)
+     * Format Indonesia: 1.234.567,89
+     *
+     * @param float|int|string $amount
+     * @param int $decimals
+     * @return string
+     */
+    public static function formatAmount($amount, int $decimals = 2): string
+    {
+        return number_format((float) $amount, $decimals, ',', '.');
+    }
+
+    /**
+     * Format amount tanpa desimal
+     * Format: 1.234.567
+     *
+     * @param float|int|string $amount
+     * @return string
+     */
+    public static function formatAmountNoDecimal($amount): string
+    {
+        return number_format((float) $amount, 0, ',', '.');
+    }
+
+    /**
+     * Format amount dengan prefix Rp
+     * Format: Rp 1.234.567,89
+     *
+     * @param float|int|string $amount
+     * @param int $decimals
+     * @return string
+     */
+    public static function formatCurrency($amount, int $decimals = 2): string
+    {
+        return 'Rp ' . self::formatAmount($amount, $decimals);
+    }
+
+    /**
+     * Format currency tanpa desimal
+     * Format: Rp 1.234.567
+     *
+     * @param float|int|string $amount
+     * @return string
+     */
+    public static function formatCurrencyNoDecimal($amount): string
+    {
+        return 'Rp ' . self::formatAmountNoDecimal($amount);
+    }
 }
