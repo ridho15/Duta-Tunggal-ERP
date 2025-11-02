@@ -81,6 +81,9 @@ class Invoice extends Model
                 return $this->fromModel->customer()->first();
             } elseif (method_exists($this->fromModel, 'supplier')) {
                 return $this->fromModel->supplier()->first();
+            } elseif ($this->fromModel instanceof \App\Models\DeliveryOrder) {
+                // For DeliveryOrder, get customer from related sales orders
+                return $this->fromModel->salesOrders()->first()?->customer;
             }
         }
         return null;

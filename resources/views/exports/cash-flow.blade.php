@@ -99,7 +99,7 @@
                                     </thead>
                                     <tbody>
                                         @foreach ($item['metadata']['detail'] as $detail)
-                                            @foreach ($detail['transactions'] as $txn)
+                                            @foreach ($detail['transactions'] ?? [] as $txn)
                                                 <tr>
                                                     <td>{{ $detail['customer'] }}</td>
                                                     <td>{{ $txn['invoice_id'] ?? '-' }}</td>
@@ -134,7 +134,7 @@
                                                 <td>Masuk</td>
                                                 <td>{{ $coa['coa_code'] }} - {{ $coa['coa_name'] }}</td>
                                                 <td style="text-align: right;">
-                                                    {{ number_format($coa['total'], 2, ',', '.') }}</td>
+                                                    {{ number_format(($coa['total'] ?? $coa['amount'] ?? 0), 2, ',', '.') }}</td>
                                             </tr>
                                         @endforeach
                                         @foreach ($breakdown['outflow'] ?? [] as $coa)
@@ -142,7 +142,7 @@
                                                 <td>Keluar</td>
                                                 <td>{{ $coa['coa_code'] }} - {{ $coa['coa_name'] }}</td>
                                                 <td style="text-align: right;">
-                                                    {{ number_format($coa['total'], 2, ',', '.') }}</td>
+                                                    {{ number_format(($coa['total'] ?? $coa['amount'] ?? 0), 2, ',', '.') }}</td>
                                             </tr>
                                         @endforeach
                                     </tbody>

@@ -153,15 +153,6 @@ class HelperController extends Controller
                 'restore',
                 'force-delete'
             ],
-            'currency' => [
-                'view any',
-                'view',
-                'create',
-                'update',
-                'delete',
-                'restore',
-                'force-delete'
-            ],
             'delivery order' => [
                 'view any',
                 'view',
@@ -585,6 +576,19 @@ class HelperController extends Controller
                 'delete',
                 'restore',
                 'force-delete',
+            ],
+            'voucher request' => [
+                'view any',
+                'view',
+                'create',
+                'update',
+                'delete',
+                'restore',
+                'force-delete',
+                'submit',
+                'approve',
+                'reject',
+                'cancel',
             ],
         ];
 

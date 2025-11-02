@@ -10,6 +10,8 @@ use App\Models\CashBankTransfer;
 use App\Policies\CashBankTransferPolicy;
 use App\Models\BankReconciliation;
 use App\Policies\BankReconciliationPolicy;
+use App\Models\VoucherRequest;
+use App\Policies\VoucherRequestPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 
@@ -25,6 +27,7 @@ class AuthServiceProvider extends ServiceProvider
         CashBankTransaction::class => CashBankTransactionPolicy::class,
         CashBankTransfer::class => CashBankTransferPolicy::class,
         BankReconciliation::class => BankReconciliationPolicy::class,
+        VoucherRequest::class => VoucherRequestPolicy::class,
     ];
 
     /**

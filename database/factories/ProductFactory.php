@@ -29,7 +29,7 @@ class ProductFactory extends Factory
             'name' => 'Produk ' . $this->faker->word,
             'cabang_id' => $cabang->id,
             'product_category_id' => $category->id,
-            'uom_id' => UnitOfMeasure::inRandomOrder()->first()->id,
+            'uom_id' => optional(UnitOfMeasure::inRandomOrder()->first())->id ?? UnitOfMeasure::factory()->create()->id,
             'cost_price' => $this->faker->randomFloat(2, 5000, 100000),
             'sell_price' => $this->faker->randomFloat(2, 10000, 200000),
             'biaya' => $this->faker->randomFloat(2, 1000, 5000),

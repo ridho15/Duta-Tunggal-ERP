@@ -21,8 +21,8 @@ class DeliveryOrderFactory extends Factory
         return [
             'do_number' => $this->faker->unique()->word(),
             'delivery_date' => $this->faker->date(),
-            'driver_id' => Driver::inRandomOrder()->first()->id,
-            'vehicle_id' => Vehicle::inRandomOrder()->first()->id,
+            'driver_id' => 1, // Use static ID for testing
+            'vehicle_id' => 1, // Use static ID for testing
             'notes' => $this->faker->sentence()
         ];
     }

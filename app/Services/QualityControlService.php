@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Controllers\HelperController;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseReceiptItem;
 use App\Models\QualityControl;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -92,12 +93,17 @@ class QualityControlService
                 'return_product_id' => $returnProduct->id,
                 'product_id' => $qualityControl->product_id,
                 'quantity' => $qualityControl->rejected_quantity,
+                'condition' => $data['item_condition'] ?? 'damaged',
             ]);
 
-            if ($qualityControl->from_model_type == 'App\Models\PurchaseReceiptItem') {
-                $qualityControl->purchaseReceiptItem->update([
-                    'qty_accepted' => $qualityControl->purchaseReceiptItem->qty_accepted - $qualityControl->rejected_quantity
-                ]);
+            if ($qualityControl->from_model_type === PurchaseReceiptItem::class) {
+                $purchaseReceiptItem = $qualityControl->fromModel;
+
+                if ($purchaseReceiptItem && $purchaseReceiptItem->exists) {
+                    $purchaseReceiptItem->update([
+                        'qty_accepted' => max(0, $purchaseReceiptItem->qty_accepted - $qualityControl->rejected_quantity),
+                    ]);
+                }
             }
         }
 

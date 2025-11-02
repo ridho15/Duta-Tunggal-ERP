@@ -19,7 +19,7 @@ class VendorPaymentDetailObserver
      */
     public function created(VendorPaymentDetail $vendorPaymentDetail): void
     {
-        $accountPayable = AccountPayable::where('invoice_id', $vendorPaymentDetail->vendorPayment->invoice_id)->first();
+        $accountPayable = AccountPayable::where('invoice_id', $vendorPaymentDetail->invoice_id)->first();
         $vendorPayment = $vendorPaymentDetail->vendorPayment;
         // Update account payable
         if ($accountPayable) {

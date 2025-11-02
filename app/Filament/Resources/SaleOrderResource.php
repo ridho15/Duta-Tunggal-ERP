@@ -693,9 +693,9 @@ class SaleOrderResource extends Resource
                     ->formatStateUsing(function (SaleOrder $record): string {
                         return $record->hasInsufficientStock() ? 'KURANG STOK' : 'STOK OK';
                     })
-                    ->color(function (SaleOrder $record): string {
-                        return $record->hasInsufficientStock() ? 'danger' : 'success';
-                    })
+                        ->color(function (SaleOrder $record): string {
+                            return $record->hasInsufficientStock() ? 'warning' : 'success';
+                        })
                     ->size('sm')
                     ->weight('bold')
                     ->tooltip(function (SaleOrder $record): ?string {

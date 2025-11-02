@@ -16,8 +16,10 @@ class DeliveryOrder extends Model
         'delivery_date',
         'driver_id',
         'vehicle_id',
+        'warehouse_id',
         'status', // 'draft', 'sent', 'received', 'supplier', 'completed', 'request_approve', 'approved', 'request_close', 'closed', 'reject'
         'notes',
+        'created_by',
     ];
 
     public function driver()

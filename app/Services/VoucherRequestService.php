@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\VoucherRequest;
 use App\Models\CashBankTransaction;
 use Carbon\Carbon;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -35,6 +36,10 @@ class VoucherRequestService
      */
     public function submitForApproval(VoucherRequest $voucherRequest): VoucherRequest
     {
+        if (Auth::check() && !Auth::user()->can('submit', $voucherRequest)) {
+            throw new AuthorizationException('Tidak memiliki izin untuk mengajukan voucher request.');
+        }
+
         if (!$voucherRequest->canBeSubmitted()) {
             throw new \Exception('Voucher request tidak dapat diajukan. Status saat ini: ' . $voucherRequest->getStatusLabel());
         }
@@ -56,6 +61,10 @@ class VoucherRequestService
      */
     public function approve(VoucherRequest $voucherRequest, array $data = []): VoucherRequest
     {
+        if (Auth::check() && !Auth::user()->can('approve', $voucherRequest)) {
+            throw new AuthorizationException('Tidak memiliki izin untuk menyetujui voucher request.');
+        }
+
         if (!$voucherRequest->canBeApproved()) {
             throw new \Exception('Voucher request tidak dapat disetujui. Status saat ini: ' . $voucherRequest->getStatusLabel());
         }
@@ -112,6 +121,10 @@ class VoucherRequestService
      */
     public function reject(VoucherRequest $voucherRequest, string $reason): VoucherRequest
     {
+        if (Auth::check() && !Auth::user()->can('reject', $voucherRequest)) {
+            throw new AuthorizationException('Tidak memiliki izin untuk menolak voucher request.');
+        }
+
         if (!$voucherRequest->canBeRejected()) {
             throw new \Exception('Voucher request tidak dapat ditolak. Status saat ini: ' . $voucherRequest->getStatusLabel());
         }
@@ -140,6 +153,10 @@ class VoucherRequestService
      */
     public function cancel(VoucherRequest $voucherRequest, string $reason = null): VoucherRequest
     {
+        if (Auth::check() && !Auth::user()->can('cancel', $voucherRequest)) {
+            throw new AuthorizationException('Tidak memiliki izin untuk membatalkan voucher request.');
+        }
+
         if (!$voucherRequest->canBeCancelled()) {
             throw new \Exception('Voucher request tidak dapat dibatalkan. Status saat ini: ' . $voucherRequest->getStatusLabel());
         }

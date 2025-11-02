@@ -329,7 +329,8 @@ class VoucherRequestResource extends Resource
                     ->icon('heroicon-o-paper-airplane')
                     ->color('primary')
                     ->requiresConfirmation()
-                    ->visible(fn(VoucherRequest $record) => $record->canBeSubmitted())
+                    ->visible(fn(VoucherRequest $record) => $record->canBeSubmitted() && Auth::user()?->can('submit', $record))
+                    ->authorize(fn(VoucherRequest $record) => Auth::user()?->can('submit', $record))
                     ->action(function (VoucherRequest $record) {
                         try {
                             app(VoucherRequestService::class)->submitForApproval($record);
@@ -421,7 +422,8 @@ class VoucherRequestResource extends Resource
                             ->helperText('Jika dicentang, entri jurnal akan dibuat otomatis melalui modul Kas & Bank')
                             ->visible(fn($get) => $get('auto_create_transaction')),
                     ])
-                    ->visible(fn(VoucherRequest $record) => $record->canBeApproved())
+                    ->visible(fn(VoucherRequest $record) => $record->canBeApproved() && Auth::user()?->can('approve', $record))
+                    ->authorize(fn(VoucherRequest $record) => Auth::user()?->can('approve', $record))
                     ->action(function (VoucherRequest $record, array $data) {
                         try {
                             app(VoucherRequestService::class)->approve($record, $data);
@@ -450,7 +452,8 @@ class VoucherRequestResource extends Resource
                             ->required()
                             ->rows(3),
                     ])
-                    ->visible(fn(VoucherRequest $record) => $record->canBeRejected())
+                    ->visible(fn(VoucherRequest $record) => $record->canBeRejected() && Auth::user()?->can('reject', $record))
+                    ->authorize(fn(VoucherRequest $record) => Auth::user()?->can('reject', $record))
                     ->action(function (VoucherRequest $record, array $data) {
                         try {
                             app(VoucherRequestService::class)->reject($record, $data['reason']);

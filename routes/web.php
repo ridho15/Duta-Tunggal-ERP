@@ -1,12 +1,35 @@
 <?php
 
-use App\Models\CustomerReceiptItem;
-use App\Models\Invoice;
-use App\Models\PurchaseReceiptItem;
-use App\Models\VendorPaymentDetail;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use App\Livewire\Settings\Profile;
+use App\Livewire\Settings\Password;
+use App\Livewire\Settings\Appearance;
 
+// Temporary root health check to avoid Filament-side rendering errors from
+// causing the PHP server to return an empty reply. This keeps the site
+// reachable while we debug Filament report views. Commented out now so the
+// application can serve the normal root again.
+/*
+Route::get('/', function () {
+    return response('<h1>Duta Tunggal ERP — development server</h1><p>OK</p>', 200)
+        ->header('Content-Type', 'text/html; charset=utf-8');
+});
+*/
+
+Route::middleware('auth')->group(function () {
+    Route::get('/dashboard', function () {
+        return view('dashboard');
+    })->name('dashboard');
+    
+    Route::get('settings/profile', Profile::class)->name('settings.profile');
+    Route::get('settings/password', Password::class)->name('settings.password');
+    Route::get('settings/appearance', Appearance::class)->name('settings.appearance');
+});
+
+// Note: We removed minimal auth placeholders so Filament can register its
+// native admin/auth routes (including `filament.admin.auth.login`). If
+// you still need lightweight placeholders for tests, we can add them back
+// conditionally, but for now allow Filament to control auth routing.
 
 Route::get('testing', function () {
     $objects = [
