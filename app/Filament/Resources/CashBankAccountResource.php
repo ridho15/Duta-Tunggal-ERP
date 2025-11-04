@@ -6,9 +6,7 @@ use App\Filament\Resources\CashBankAccountResource\Pages;
 use App\Models\CashBankAccount;
 use App\Models\ChartOfAccount;
 use Filament\Forms;
-use Filament\Resources\Form;
 use Filament\Resources\Resource;
-use Filament\Resources\Table;
 use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
 
@@ -24,7 +22,7 @@ class CashBankAccountResource extends Resource
 
     protected static ?int $navigationSort = 7;
 
-    public static function form(Form $form): Form
+    public static function form(Forms\Form $form): Forms\Form
     {
         return $form
             ->schema([
@@ -56,7 +54,7 @@ class CashBankAccountResource extends Resource
             ]);
     }
 
-    public static function table(Table $table): Table
+    public static function table(Tables\Table $table): Tables\Table
     {
         return $table
             ->columns([
