@@ -14,7 +14,7 @@ class CashBankAccountResource extends Resource
 {
     protected static ?string $model = CashBankAccount::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-cash';
+    protected static ?string $navigationIcon = 'heroicon-o-banknotes';
 
     protected static ?string $navigationGroup = 'Finance';
 
