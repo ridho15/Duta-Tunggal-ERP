@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\pages;
+namespace App\Filament\Pages;
 
 use App\Models\Customer;
 use App\Models\Deposit;
@@ -24,7 +24,7 @@ class DepositSummaryPage extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Deposit Summary';
 
-    protected static ?int $navigationSort = 24;
+    protected static ?int $navigationSort = 6;
 
     public function table(Table $table): Table
     {

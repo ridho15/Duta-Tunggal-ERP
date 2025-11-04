@@ -26,6 +26,8 @@ class DeliveryOrderApprovalLogResource extends Resource
     protected static ?string $pluralModelLabel = 'Approval Logs';
     protected static ?string $navigationGroup = 'Delivery Order';
 
+    protected static ?int $navigationSort = 5;
+
     public static function form(Form $form): Form
     {
         return $form

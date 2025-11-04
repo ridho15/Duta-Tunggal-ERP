@@ -28,14 +28,19 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->default()
             ->id('admin')
-            ->path('/')
+            // Use a dedicated /admin path for the Filament panel to avoid
+            // clashing with the application's root routes. This ensures
+            // Filament registers its auth routes at /admin (including
+            // the native Filament login) and avoids surprises from a
+            // root-mounted panel.
+            ->path('/admin')
             ->login()
             ->profile()
             ->colors([
                 'primary' => Color::Blue,
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
-            ->discoverPages(in: app_path('Filament/pages'), for: 'App\\Filament\\pages')
+            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([
                 MyDashboard::class,
                 ArApManagementPage::class,

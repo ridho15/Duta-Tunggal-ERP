@@ -197,7 +197,7 @@ class QualityControlWorkflowTest extends TestCase
         $returnItems = $returnProduct->returnProductItem;
         $this->assertCount(1, $returnItems);
         $this->assertEquals(3, $returnItems->first()->quantity);
-        $this->assertEquals('damaged', $returnItems->first()->condition);
+        $this->assertEquals('damage', $returnItems->first()->condition);
         $this->assertEquals($this->product->id, $returnItems->first()->product_id);
         $this->assertEquals($qualityControl->id, $returnItems->first()->from_item_model_id);
 
@@ -207,7 +207,7 @@ class QualityControlWorkflowTest extends TestCase
             'return_product_id' => $returnProduct->id,
             'product_id' => $this->product->id,
             'quantity' => 3,
-            'condition' => 'damaged',
+            'condition' => 'damage',
         ]);
     }
 

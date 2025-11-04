@@ -13,7 +13,7 @@ class HppResource extends Resource
     protected static ?string $model = JournalEntry::class;
     protected static ?string $navigationIcon = 'heroicon-o-document-currency-dollar';
     protected static ?string $navigationGroup = 'Finance';
-    protected static ?int $navigationSort = 28;
+    protected static ?int $navigationSort = 6;
     protected static ?string $slug = 'reports/hpp';
     protected static ?string $navigationLabel = 'Laporan HPP';
 

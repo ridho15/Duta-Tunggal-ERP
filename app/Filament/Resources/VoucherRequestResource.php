@@ -34,7 +34,7 @@ class VoucherRequestResource extends Resource
     
     protected static ?string $modelLabel = 'Pengajuan Voucher';
     
-    protected static ?int $navigationSort = 15;
+    protected static ?int $navigationSort = 6;
 
     public static function form(Form $form): Form
     {
@@ -168,6 +168,14 @@ class VoucherRequestResource extends Resource
                                     ? 'Linked to: ' . ($record->cashBankTransaction?->number ?? 'N/A')
                                     : 'Belum ada transaksi terkait'
                             ),
+
+                                Forms\Components\Placeholder::make('requested_owner_info')
+                                    ->label('Diminta ke Owner')
+                                    ->content(fn(?VoucherRequest $record): string =>
+                                        $record && $record->requested_to_owner_by
+                                            ? 'Diminta oleh: ' . ($record->requestedBy?->name ?? 'N/A') . ' pada ' . ($record->requested_to_owner_at?->format('d/m/Y H:i') ?? '-')
+                                            : 'Belum diminta ke Owner'
+                                    ),
                     ])
                     ->visible(fn(?VoucherRequest $record) => $record !== null)
                     ->collapsed(),
@@ -328,17 +336,22 @@ class VoucherRequestResource extends Resource
                     ->label('Ajukan')
                     ->icon('heroicon-o-paper-airplane')
                     ->color('primary')
-                    ->requiresConfirmation()
+                    ->form([
+                        Forms\Components\Checkbox::make('request_to_owner')
+                            ->label('Minta approval ke Owner')
+                            ->helperText('Centang untuk mengirim notifikasi khusus ke user dengan role Owner'),
+                    ])
                     ->visible(fn(VoucherRequest $record) => $record->canBeSubmitted() && Auth::user()?->can('submit', $record))
                     ->authorize(fn(VoucherRequest $record) => Auth::user()?->can('submit', $record))
-                    ->action(function (VoucherRequest $record) {
+                    ->action(function (VoucherRequest $record, array $data) {
                         try {
-                            app(VoucherRequestService::class)->submitForApproval($record);
-                            
+                            $notifyOwner = !empty($data['request_to_owner']);
+                            app(VoucherRequestService::class)->submitForApproval($record, $notifyOwner);
+
                             Notification::make()
                                 ->success()
                                 ->title('Berhasil')
-                                ->body('Voucher berhasil diajukan untuk persetujuan')
+                                ->body('Voucher berhasil diajukan untuk persetujuan' . ($notifyOwner ? ' dan notifikasi dikirim ke Owner' : ''))
                                 ->send();
                         } catch (\Exception $e) {
                             Notification::make()

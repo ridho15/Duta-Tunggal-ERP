@@ -31,7 +31,7 @@ class CashBankTransactionResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
     protected static ?string $navigationGroup = 'Finance';
     protected static ?string $modelLabel = 'Kas & Bank';
-    protected static ?int $navigationSort = 15;
+    protected static ?int $navigationSort = 6;
 
     public static function form(Form $form): Form
     {

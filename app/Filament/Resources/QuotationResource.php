@@ -45,7 +45,8 @@ class QuotationResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-document-check';
 
-    protected static ?string $navigationGroup = 'Penjualan';
+    // Keep resource label, but group renamed to include english hint
+    protected static ?string $navigationGroup = 'Penjualan (Sales Order)';
 
     protected static ?int $navigationSort = 1;
     public static function form(Form $form): Form

@@ -35,7 +35,8 @@ class ChartOfAccountResource extends Resource
 
     protected static ?string $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 21;
+    // Position Finance group as the 6th group
+    protected static ?int $navigationSort = 6;
 
     public static function form(Form $form): Form
     {

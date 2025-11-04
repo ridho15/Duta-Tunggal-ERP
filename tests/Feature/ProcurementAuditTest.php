@@ -163,7 +163,7 @@ class ProcurementAuditTest extends TestCase
         ]);
 
         // Process receipt
-        $receipt->update(['status' => 'received']);
+        $receipt->update(['status' => 'completed']);
 
         // Update PO item received quantity via receipt item
         $receiptItem->update(['qty_received' => 80]);
@@ -256,7 +256,7 @@ class ProcurementAuditTest extends TestCase
             'cabang_id' => $this->branch->id,
             'receipt_number' => 'RC-QC-001',
             'receipt_date' => now(),
-            'status' => 'received',
+            'status' => 'completed',
             'received_by' => $this->user->id,
             'currency_id' => $this->currency->id,
             'created_by' => $this->user->id,
@@ -278,17 +278,17 @@ class ProcurementAuditTest extends TestCase
             'product_id' => $this->product->id,
             'passed_quantity' => 50,
             'qc_number' => 'QC-TEST-001',
-            'status' => 'pending',
+            'status' => 0,
             'warehouse_id' => $this->warehouse->id,
             'created_by' => $this->user->id,
         ]);
 
         // Test QC approval
-        $qc->status = 'approved';
+        $qc->status = 1;
         $qc->notes = 'Quality check passed';
         $qc->save();
 
-        $this->assertEquals('approved', $qc->status);
+        $this->assertEquals(1, $qc->status);
 
         // Test QC rejection scenario
         $qcRejected = QualityControl::create([
@@ -296,14 +296,14 @@ class ProcurementAuditTest extends TestCase
             'product_id' => $this->product->id,
             'quantity' => 10,
             'qc_number' => 'QC-REJECT-001',
-            'status' => 'rejected',
+            'status' => 0,
             'qc_date' => now(),
             'warehouse_id' => $this->warehouse->id,
             'created_by' => $this->user->id,
             'notes' => 'Damaged goods'
         ]);
 
-        $this->assertEquals('rejected', $qcRejected->status);
+        $this->assertEquals(0, $qcRejected->status);
     }
 
     /** @test */
@@ -337,7 +337,7 @@ class ProcurementAuditTest extends TestCase
             'cabang_id' => $this->branch->id,
             'receipt_number' => 'RC-DO-001',
             'receipt_date' => now(),
-            'status' => 'received',
+            'status' => 'completed',
             'received_by' => $this->user->id,
             'currency_id' => $this->currency->id,
         ]);
@@ -375,9 +375,9 @@ class ProcurementAuditTest extends TestCase
         ]);
 
         // Process delivery order
-        $do->update(['status' => 'delivered']);
+        $do->update(['status' => 'completed']);
 
-        $this->assertEquals('delivered', $do->status);
+        $this->assertEquals('completed', $do->status);
         $this->assertEquals(1, $do->deliveryOrderItem()->count());
         $this->assertEquals(100, $do->deliveryOrderItem()->first()->quantity);
     }
@@ -487,7 +487,7 @@ class ProcurementAuditTest extends TestCase
             'cabang_id' => $this->branch->id,
             'receipt_number' => 'RC-INTEGRITY-001',
             'receipt_date' => now(),
-            'status' => 'received',
+            'status' => 'completed',
             'received_by' => $this->user->id,
             'currency_id' => $this->currency->id,
         ]);
@@ -599,7 +599,7 @@ class ProcurementAuditTest extends TestCase
             'cabang_id' => $this->branch->id,
             'receipt_number' => 'RC-E2E-001',
             'receipt_date' => now(),
-            'status' => 'received',
+            'status' => 'completed',
             'received_by' => $this->user->id,
             'currency_id' => $this->currency->id,
         ]);
@@ -621,7 +621,7 @@ class ProcurementAuditTest extends TestCase
             'product_id' => $this->product->id,
             'passed_quantity' => 100,
             'qc_number' => 'QC-E2E-001',
-            'status' => 'approved',
+            'status' => 1,
             'warehouse_id' => $this->warehouse->id,
             'created_by' => $this->user->id,
         ]);
@@ -636,7 +636,7 @@ class ProcurementAuditTest extends TestCase
             'delivery_date' => now()->addDays(1),
             'driver_id' => $this->driver->id,
             'vehicle_id' => $this->vehicle->id,
-            'status' => 'delivered',
+            'status' => 'completed',
             'created_by' => $this->user->id,
         ]);
 
@@ -654,9 +654,9 @@ class ProcurementAuditTest extends TestCase
 
         // Verify complete workflow
         $this->assertEquals('approved', $po->status);
-        $this->assertEquals('received', $receipt1->status);
-        $this->assertEquals('approved', $qc->status);
-        $this->assertEquals('delivered', $do->status);
+        $this->assertEquals('completed', $receipt1->status);
+        $this->assertEquals(1, $qc->status);
+        $this->assertEquals('completed', $do->status);
         $receivedQuantity = $poItem->purchaseReceiptItem()->sum('qty_received');
         $this->assertEquals(100, $receivedQuantity);
 

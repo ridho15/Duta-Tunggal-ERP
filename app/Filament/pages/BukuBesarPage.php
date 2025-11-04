@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\pages;
+namespace App\Filament\Pages;
 
 use Filament\Pages\Page;
 use Illuminate\Http\Request;
@@ -17,7 +17,7 @@ class BukuBesarPage extends Page
 
     protected static ?string $navigationLabel = 'Buku Besar';
 
-    protected static ?int $navigationSort = 22;
+    protected static ?int $navigationSort = 6;
 
     public ?int $coa_id = null;
     public ?string $start_date = null;

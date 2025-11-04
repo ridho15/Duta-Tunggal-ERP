@@ -203,7 +203,7 @@ class DeliveryOrderFeatureTest extends TestCase
             'sj_number' => 'SJ-' . now()->format('Ymd') . '-0001',
             'issued_at' => now(),
             'created_by' => $this->user->id,
-            'status' => 'draft',
+            'status' => 0,
         ]);
 
         // Attach to delivery order

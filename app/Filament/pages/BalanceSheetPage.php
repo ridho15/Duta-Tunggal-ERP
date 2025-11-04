@@ -20,7 +20,7 @@ class BalanceSheetPage extends Page
 
     protected static ?string $navigationLabel = 'Neraca';
 
-    protected static ?int $navigationSort = 24;
+    protected static ?int $navigationSort = 6;
 
     public ?string $as_of_date = null;
     public ?int $cabang_id = null;
@@ -193,7 +193,11 @@ class BalanceSheetPage extends Page
 
     public static function shouldRegisterNavigation(): bool
     {
-        return true;
+        // Hide the "Neraca" navigation item because we already expose the
+        // Balance Sheet page elsewhere or prefer a different menu entry.
+        // Returning false keeps the page registered (route available) but
+        // removes it from the Filament sidebar navigation.
+        return false;
     }
 
     public function getTitle(): string

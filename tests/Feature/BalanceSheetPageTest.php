@@ -150,9 +150,9 @@ describe('BalanceSheetPage Backend Tests', function () {
 
         expect($comparison)->toBeArray();
         expect($comparison)->toHaveKey('total_assets');
-        expect($comparison['total_assets']['current'])->toBe(15000000); // 5000000 + 10000000
-        expect($comparison['total_assets']['previous'])->toBe(5000000);
-        expect($comparison['total_assets']['change'])->toBe(10000000);
+        expect($comparison['total_assets']['current'])->toBe(15000000.0); // 5000000 + 10000000
+        expect($comparison['total_assets']['previous'])->toBe(5000000.0);
+        expect($comparison['total_assets']['change'])->toBe(10000000.0);
     });
 
     it('can show account details', function () {
@@ -209,8 +209,8 @@ describe('BalanceSheetPage Backend Tests', function () {
 
         expect($drillDownData)->toHaveKeys(['account', 'entries', 'total_debit', 'total_credit', 'balance']);
         expect($drillDownData['account']->id)->toBe($this->cashAccount->id);
-        expect($drillDownData['total_debit'])->toBe(1000000);
-        expect($drillDownData['balance'])->toBe(1000000);
+        expect($drillDownData['total_debit'])->toBe(1000000.0);
+        expect($drillDownData['balance'])->toBe(1000000.0);
     });
 
     it('validates date before generating report', function () {
@@ -274,7 +274,7 @@ describe('BalanceSheetPage Backend Tests', function () {
             'cabang_id' => $this->cabang->id,
         ]);
 
-        expect($data['total_assets'])->toBe(5000000); // Only test branch amount
+        expect($data['total_assets'])->toBe(5000000.0); // Only test branch amount
     });
 
 });

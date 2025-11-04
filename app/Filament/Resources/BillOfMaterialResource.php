@@ -40,7 +40,7 @@ class BillOfMaterialResource extends Resource
 
     protected static ?string $navigationGroup = 'Manufacturing Order';
 
-    protected static ?int $navigationSort = 15;
+    protected static ?int $navigationSort = 4;
 
     public static function form(Form $form): Form
     {

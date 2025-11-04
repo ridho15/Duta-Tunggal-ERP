@@ -26,10 +26,24 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/appearance', Appearance::class)->name('settings.appearance');
 });
 
-// Note: We removed minimal auth placeholders so Filament can register its
-// native admin/auth routes (including `filament.admin.auth.login`). If
-// you still need lightweight placeholders for tests, we can add them back
-// conditionally, but for now allow Filament to control auth routing.
+// Add home route for authenticated users
+Route::middleware('auth')->group(function () {
+    Route::get('/', function () {
+        // Redirect authenticated users to the Filament admin dashboard by default
+        // Filament registers the dashboard page as 'my-dashboard' by default
+        return redirect()->route('filament.admin.pages.my-dashboard');
+    })->name('home');
+});
+
+// Authentication is handled by the Filament panel under /admin. We avoid
+// defining app-level compatibility redirects or custom logout endpoints
+// here so Filament's own routes remain authoritative. If you need public
+// auth routes in the future, re-introduce them in `routes/auth.php`.
+
+// Let Filament register its own /admin dashboard route. Previously we
+// added a compatibility redirect here but it accidentally redirected to
+// the route name itself which caused a redirect loop. Removing this
+// custom route ensures the panel provider's routes are authoritative.
 
 Route::get('testing', function () {
     $objects = [

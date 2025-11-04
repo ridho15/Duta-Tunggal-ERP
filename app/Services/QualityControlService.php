@@ -93,7 +93,7 @@ class QualityControlService
                 'return_product_id' => $returnProduct->id,
                 'product_id' => $qualityControl->product_id,
                 'quantity' => $qualityControl->rejected_quantity,
-                'condition' => $data['item_condition'] ?? 'damaged',
+                'condition' => $data['item_condition'] ?? 'damage',
             ]);
 
             if ($qualityControl->from_model_type === PurchaseReceiptItem::class) {

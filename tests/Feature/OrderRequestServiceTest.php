@@ -113,7 +113,7 @@ test('order request approval generates purchase order and items', function () {
     $poItemB = $purchaseOrder->purchaseOrderItem->firstWhere('product_id', $this->productB->id);
 
     expect($poItemA)->not->toBeNull()
-        ->and($poItemA->quantity)->toBe(5)
+        ->and((float) $poItemA->quantity)->toBe(5.0)
         ->and((float) $poItemA->unit_price)->toBe((float) $this->productA->cost_price)
         ->and((float) $poItemA->discount)->toBe(0.0)
         ->and((float) $poItemA->tax)->toBe(0.0)
@@ -123,7 +123,7 @@ test('order request approval generates purchase order and items', function () {
         ->and($poItemA->refer_item_model_id)->toBe($this->itemA->id);
 
     expect($poItemB)->not->toBeNull()
-        ->and($poItemB->quantity)->toBe(3)
+        ->and((float) $poItemB->quantity)->toBe(3.0)
         ->and((float) $poItemB->unit_price)->toBe((float) $this->productB->cost_price)
         ->and((float) $poItemB->discount)->toBe(0.0)
         ->and((float) $poItemB->tax)->toBe(0.0)

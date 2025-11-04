@@ -43,7 +43,7 @@ class InvoiceResource extends Resource
 
     protected static ?string $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 23;
+    protected static ?int $navigationSort = 6;
     
     // Hide from navigation since we now have separate resources
     public static function shouldRegisterNavigation(): bool

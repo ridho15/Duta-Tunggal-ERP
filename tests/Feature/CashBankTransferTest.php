@@ -248,5 +248,5 @@ test('bank transfer with large admin fee calculates correctly', function () {
     expect($debitFeeEntry->debit)->toEqual(50000.0);
 
     // Verify balance
-    expect($debitToEntry->debit + $debitFeeEntry->debit)->toBe($creditEntry->credit);
+    expect($debitToEntry->debit + $debitFeeEntry->debit)->toEqual($creditEntry->credit);
 });

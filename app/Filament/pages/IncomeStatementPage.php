@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\pages;
+namespace App\Filament\Pages;
 
 use Filament\Pages\Page;
 use App\Services\IncomeStatementService;
@@ -20,7 +20,7 @@ class IncomeStatementPage extends Page
 
     protected static ?string $navigationLabel = 'Laba Rugi';
 
-    protected static ?int $navigationSort = 23;
+    protected static ?int $navigationSort = 6;
 
     public ?string $start_date = null;
     public ?string $end_date = null;

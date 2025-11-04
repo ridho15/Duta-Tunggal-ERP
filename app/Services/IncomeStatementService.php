@@ -37,48 +37,54 @@ class IncomeStatementService
         $cabangId = $filters['cabang_id'] ?? null;
 
         // 1. SALES REVENUE (Pendapatan Usaha) - type: Revenue, prefix: 4-xxxx
-        // First pass to get total revenue for percentage calculations
-        $salesRevenue = $this->getAccountsByCodePrefix('4-', 'Revenue', $startDate, $endDate, $cabangId);
-        $totalSalesRevenue = $salesRevenue->sum('balance');
+        // Load accounts and compute aggregates in a single pass (avoid N+1 queries)
+        $salesRevenue = $this->getAccountsByCodePrefix('4-', 'Revenue', $startDate, $endDate, $cabangId, 0);
+        $totalSalesRevenue = (float) $salesRevenue->sum('balance');
+
+        // Re-compute percentage_of_revenue now that we know totalSalesRevenue
+        if ($totalSalesRevenue > 0) {
+            $salesRevenue = $salesRevenue->map(function ($acc) use ($totalSalesRevenue) {
+                $acc['percentage_of_revenue'] = ($acc['balance'] / $totalSalesRevenue) * 100;
+                return $acc;
+            });
+        }
 
         // 2. COST OF GOODS SOLD (Harga Pokok Penjualan) - type: Expense, prefix: 5-1xxx
-        // Second pass with totalRevenue for percentage calculations
-        $salesRevenue = $this->getAccountsByCodePrefix('4-', 'Revenue', $startDate, $endDate, $cabangId, $totalSalesRevenue);
         $cogs = $this->getAccountsByCodePrefix('5-1', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
-        $totalCOGS = $cogs->sum('balance');
+        $totalCOGS = (float) $cogs->sum('balance');
 
         // GROSS PROFIT (Laba Kotor) = Sales Revenue - COGS
         $grossProfit = $totalSalesRevenue - $totalCOGS;
 
         // 3. OPERATING EXPENSES (Beban Operasional) - type: Expense, prefix: 6-xxxx
-        $operatingExpenses = $this->getAccountsByCodePrefix('6-', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
-        $totalOperatingExpenses = $operatingExpenses->sum('balance');
+    $operatingExpenses = $this->getAccountsByCodePrefix('6-', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
+    $totalOperatingExpenses = (float) $operatingExpenses->sum('balance');
 
         // OPERATING PROFIT (Laba Operasional) = Gross Profit - Operating Expenses
         $operatingProfit = $grossProfit - $totalOperatingExpenses;
 
         // 4. OTHER INCOME/EXPENSE (Pendapatan/Beban Lain-lain) - prefix: 7-xxxx
-        $otherIncome = $this->getAccountsByCodePrefix('7-', 'Revenue', $startDate, $endDate, $cabangId, $totalSalesRevenue);
-        $otherExpense = $this->getAccountsByCodePrefix('7-', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
-        $totalOtherIncome = $otherIncome->sum('balance');
-        $totalOtherExpense = $otherExpense->sum('balance');
+    $otherIncome = $this->getAccountsByCodePrefix('7-', 'Revenue', $startDate, $endDate, $cabangId, $totalSalesRevenue);
+    $otherExpense = $this->getAccountsByCodePrefix('7-', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
+    $totalOtherIncome = (float) $otherIncome->sum('balance');
+    $totalOtherExpense = (float) $otherExpense->sum('balance');
         $netOtherIncomeExpense = $totalOtherIncome - $totalOtherExpense;
 
         // PROFIT BEFORE TAX (Laba Sebelum Pajak) = Operating Profit + Other Income/Expense
         $profitBeforeTax = $operatingProfit + $netOtherIncomeExpense;
 
         // 5. TAX EXPENSE (Pajak Penghasilan) - type: Expense, prefix: 8-xxxx
-        $taxExpense = $this->getAccountsByCodePrefix('8-', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
-        $totalTaxExpense = $taxExpense->sum('balance');
+    $taxExpense = $this->getAccountsByCodePrefix('8-', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
+    $totalTaxExpense = (float) $taxExpense->sum('balance');
 
         // NET PROFIT (Laba Bersih) = Profit Before Tax - Tax Expense
         $netProfit = $profitBeforeTax - $totalTaxExpense;
 
         // BACKWARD COMPATIBILITY: Get ALL revenue and expense accounts for legacy tests
-        $allRevenueAccounts = $this->getAccountsByType('Revenue', $startDate, $endDate, $cabangId);
-        $allExpenseAccounts = $this->getAccountsByType('Expense', $startDate, $endDate, $cabangId);
-        $totalAllRevenue = $allRevenueAccounts->sum('balance');
-        $totalAllExpense = $allExpenseAccounts->sum('balance');
+    $allRevenueAccounts = $this->getAccountsByType('Revenue', $startDate, $endDate, $cabangId);
+    $allExpenseAccounts = $this->getAccountsByType('Expense', $startDate, $endDate, $cabangId);
+    $totalAllRevenue = (float) $allRevenueAccounts->sum('balance');
+    $totalAllExpense = (float) $allExpenseAccounts->sum('balance');
 
         return [
             'period' => [
@@ -96,7 +102,7 @@ class IncomeStatementService
                 'total' => $totalCOGS,
             ],
             // Calculated: Gross Profit
-            'gross_profit' => $grossProfit,
+            'gross_profit' => (float) $grossProfit,
             'gross_profit_margin' => $totalSalesRevenue > 0 
                 ? ($grossProfit / $totalSalesRevenue) * 100 
                 : 0,
@@ -107,7 +113,7 @@ class IncomeStatementService
                 'total' => $totalOperatingExpenses,
             ],
             // Calculated: Operating Profit
-            'operating_profit' => $operatingProfit,
+            'operating_profit' => (float) $operatingProfit,
             'operating_profit_margin' => $totalSalesRevenue > 0 
                 ? ($operatingProfit / $totalSalesRevenue) * 100 
                 : 0,
@@ -121,10 +127,10 @@ class IncomeStatementService
                 'accounts' => $otherExpense,
                 'total' => $totalOtherExpense,
             ],
-            'net_other_income_expense' => $netOtherIncomeExpense,
+            'net_other_income_expense' => (float) $netOtherIncomeExpense,
             
             // Calculated: Profit Before Tax
-            'profit_before_tax' => $profitBeforeTax,
+            'profit_before_tax' => (float) $profitBeforeTax,
             
             // Level 5: Tax Expense
             'tax_expense' => [
@@ -133,11 +139,15 @@ class IncomeStatementService
             ],
             
             // Final: Net Profit
-            'net_profit' => $netProfit,
+            'net_profit' => (float) $netProfit,
             'net_profit_margin' => $totalSalesRevenue > 0 
                 ? ($netProfit / $totalSalesRevenue) * 100 
                 : 0,
-            'is_profit' => $netProfit >= 0,
+            // Primary profitability flag (LEGACY behaviour: based on all revenue - all expense)
+            // Kept as `is_profit` for backward compatibility with existing callers/tests.
+            'is_profit' => ($totalAllRevenue - $totalAllExpense) >= 0,
+            // New flag that explicitly indicates profitability based on 5-level `net_profit` calculation
+            'is_profit_net' => $netProfit >= 0,
             
             // BACKWARD COMPATIBILITY: Legacy keys untuk old tests (ALL revenue/expense regardless of code prefix)
             'revenue' => [
@@ -148,15 +158,10 @@ class IncomeStatementService
                 'accounts' => $allExpenseAccounts,
                 'total' => $totalAllExpense,
             ],
-            'net_income' => $totalAllRevenue - $totalAllExpense, // Legacy calculation
-            // Override is_profit if net_income is different from net_profit (backward compatibility)
-            'is_profit' => ($totalAllRevenue - $totalAllExpense) >= 0,
+            'net_income' => (float) ($totalAllRevenue - $totalAllExpense), // Legacy calculation
+            // Legacy profitability flag (based on total revenue/expense)
+            'is_profit_legacy' => ($totalAllRevenue - $totalAllExpense) >= 0,
         ];
-
-        // Override main is_profit if using ALL revenue/expense (backward compatibility for legacy structure)
-        $result['is_profit'] = ($totalAllRevenue - $totalAllExpense) >= 0;
-
-        return $result;
     }
 
     /**

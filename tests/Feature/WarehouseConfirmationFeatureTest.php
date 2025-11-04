@@ -314,7 +314,7 @@ describe('Warehouse Confirmation Feature', function () {
         expect($result)->toBeTrue();
 
         $this->assertDatabaseHas('delivery_orders', [
-            'do_number' => 'DO-20251102-0001',
+            'do_number' => 'DO-' . now()->format('Ymd') . '-0001',
             'status' => 'draft'
         ]);
     });

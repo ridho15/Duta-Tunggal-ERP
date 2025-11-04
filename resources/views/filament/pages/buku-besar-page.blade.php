@@ -32,6 +32,7 @@
 							x-on:keydown.enter.prevent="selectFirst()"
 							autocomplete="off"
 							placeholder="Cari kode atau nama akun..."
+							dusk="coa-search-input"
 							class="block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-primary-500 focus:ring-primary-500 pr-10"
 						>
 						<button

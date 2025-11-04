@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\pages;
+namespace App\Filament\Pages;
 
 use App\Filament\Widgets\AccontReceivablePayableChart;
 use App\Filament\Widgets\AccountReceivablePayableChart;
@@ -85,6 +85,13 @@ class MyDashboard extends Dashboard
     public function persistsFiltersInSession(): bool
     {
         return false;
+    }
+
+    public static function getRouteName(?string $panel = null): string
+    {
+        // Use the parent's generated route name so it matches Filament's
+        // registered route (e.g. `filament.admin.pages.my-dashboard`).
+        return parent::getRouteName($panel);
     }
 
     public function filtersForm(Form $form): Form

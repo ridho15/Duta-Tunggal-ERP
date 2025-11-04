@@ -39,7 +39,7 @@ class DepositAdjustmentResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Deposit Adjustments';
 
-    protected static ?int $navigationSort = 23;
+    protected static ?int $navigationSort = 6;
 
     // Only accessible by Finance role
     public static function canAccess(): bool

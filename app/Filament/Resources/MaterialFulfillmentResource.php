@@ -24,7 +24,7 @@ class MaterialFulfillmentResource extends Resource
 
     protected static ?string $modelLabel = 'Pemenuhan Bahan Baku';
 
-    protected static ?int $navigationSort = 18;
+    protected static ?int $navigationSort = 4;
 
     public static function form(Form $form): Form
     {

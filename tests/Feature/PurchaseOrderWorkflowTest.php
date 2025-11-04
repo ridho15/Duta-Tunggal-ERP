@@ -110,10 +110,10 @@ class PurchaseOrderWorkflowTest extends TestCase
         ]);
 
         // Update PO status to received
-        $purchaseOrder->update(['status' => 'received']);
+        $purchaseOrder->update(['status' => 'completed']);
         $purchaseOrder->refresh();
 
-        $this->assertEquals('received', $purchaseOrder->status);
+        $this->assertEquals('completed', $purchaseOrder->status);
 
         // 5. QUALITY CONTROL - Create QC and approve
         $qc = QualityControl::factory()->create([

@@ -58,13 +58,15 @@ class SaleOrderResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
 
-    protected static ?string $navigationGroup = 'Penjualan';
+    // Group label updated to include English hint per request
+    protected static ?string $navigationGroup = 'Penjualan (Sales Order)';
 
     protected static ?string $navigationLabel = 'Penjualan';
 
     protected static ?string $pluralModelLabel = 'Penjualan';
 
-    protected static ?int $navigationSort = 0;
+    // Ensure Penjualan group appears first
+    protected static ?int $navigationSort = 1;
 
     public static function form(Form $form): Form
     {

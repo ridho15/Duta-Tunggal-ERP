@@ -5,8 +5,6 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\FinishedGoodsCompletionResource\Pages;
 use App\Models\FinishedGoodsCompletion;
 use App\Models\ProductionPlan;
-use App\Models\Product;
-use App\Models\Warehouse;
 use App\Models\Rak;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -28,7 +26,7 @@ class FinishedGoodsCompletionResource extends Resource
 
     protected static ?string $modelLabel = 'Penyelesaian Barang Jadi';
 
-    protected static ?int $navigationSort = 19;
+    protected static ?int $navigationSort = 4;
 
     public static function form(Form $form): Form
     {

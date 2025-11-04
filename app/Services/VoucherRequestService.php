@@ -34,7 +34,12 @@ class VoucherRequestService
     /**
      * Submit voucher request untuk approval
      */
-    public function submitForApproval(VoucherRequest $voucherRequest): VoucherRequest
+    /**
+     * Submit voucher request untuk approval
+     *
+     * @param bool $notifyOwner jika true, notifikasi juga dikirimkan ke user dengan role 'Owner'
+     */
+    public function submitForApproval(VoucherRequest $voucherRequest, bool $notifyOwner = false): VoucherRequest
     {
         if (Auth::check() && !Auth::user()->can('submit', $voucherRequest)) {
             throw new AuthorizationException('Tidak memiliki izin untuk mengajukan voucher request.');
@@ -53,6 +58,28 @@ class VoucherRequestService
             ->causedBy(Auth::user())
             ->log('Voucher request diajukan untuk persetujuan');
 
+        // Jika diminta, tandai waktu/siapa yang meminta dan kirim notifikasi ke semua user yang punya role 'Owner'
+        if ($notifyOwner) {
+            try {
+                // Persist informasi request ke voucher
+                $voucherRequest->update([
+                    'requested_to_owner_at' => now(),
+                    'requested_to_owner_by' => Auth::id(),
+                ]);
+
+                $owners = \App\Models\User::role('Owner')->get();
+                if ($owners->isNotEmpty()) {
+                    \Illuminate\Support\Facades\Notification::send($owners, new \App\Notifications\VoucherRequestApprovalRequestedToOwner($voucherRequest->fresh()));
+                    activity()
+                        ->performedOn($voucherRequest)
+                        ->causedBy(Auth::user())
+                        ->log('Notifikasi permintaan approval dikirim ke Owner');
+                }
+            } catch (\Throwable $e) {
+                // Jangan ganggu alur utama jika notifikasi gagal; log saja
+                logger()->warning('Gagal mengirim notifikasi ke Owner: ' . $e->getMessage());
+            }
+        }
         return $voucherRequest->fresh();
     }
 

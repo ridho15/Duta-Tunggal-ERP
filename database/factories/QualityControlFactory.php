@@ -30,7 +30,8 @@ class QualityControlFactory extends Factory
             'rak_id' => $this->faker->optional()->numberBetween(1, 10),
             'from_model_id' => 1, // will be overridden
             'from_model_type' => 'App\\Models\\PurchaseReceipt',
-            'purchase_return_processed' => false,
+            // DB column is a nullable timestamp; use null as default to avoid invalid datetime insertion
+            'purchase_return_processed' => null,
         ];
     }
 }

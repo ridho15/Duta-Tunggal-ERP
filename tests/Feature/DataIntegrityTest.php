@@ -422,7 +422,7 @@ class DataIntegrityTest extends TestCase
             'payment_method' => 'deposit',
             'reference_type' => Deposit::class,
             'reference_id' => $deposit->id,
-            'status' => 'completed',
+            'status' => 'Paid',
             'created_by' => $this->user->id,
         ]);
 

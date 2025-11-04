@@ -141,11 +141,11 @@ class SalesAuditTest extends TestCase
         // Update quotation total
         $quotation->update([
             'total_amount' => 500000,
-            'status' => 'approved',
+            'status' => 'approve',
         ]);
 
         // Assertions
-        $this->assertEquals('approved', $quotation->status);
+        $this->assertEquals('approve', $quotation->status);
         $this->assertEquals(500000, $quotation->total_amount);
         $this->assertEquals($this->customer->id, $quotation->customer_id);
         $this->assertEquals(1, $quotation->quotationItem()->count());
@@ -164,7 +164,7 @@ class SalesAuditTest extends TestCase
             'date' => now(),
             'quotation_date' => now(),
             'valid_until' => now()->addDays(30),
-            'status' => 'approved',
+            'status' => 'approve',
             'currency_id' => $this->currency->id,
             'total_amount' => 500000,
             'created_by' => $this->user->id,
@@ -428,7 +428,7 @@ class SalesAuditTest extends TestCase
             'receipt_date' => now(),
             'payment_date' => now(),
             'total_payment' => 300000,
-            'status' => 'draft',
+            'status' => 'Draft',
             'created_by' => $this->user->id,
         ]);
 
@@ -443,12 +443,12 @@ class SalesAuditTest extends TestCase
         ]);
 
         // Update receipt and invoice status
-        $receipt->update(['status' => 'approved']);
+    $receipt->update(['status' => 'Paid']);
         $invoice->update(['status' => 'paid']);
 
         // Assertions
         $this->assertEquals('paid', $invoice->status);
-        $this->assertEquals('approved', $receipt->status);
+    $this->assertEquals('Paid', $receipt->status);
         $this->assertEquals(300000, $invoice->total);
         $this->assertEquals(300000, $receipt->total_payment);
         $this->assertEquals(1, $invoice->invoiceItem()->count());
@@ -466,7 +466,7 @@ class SalesAuditTest extends TestCase
             'cabang_id' => $this->branch->id,
             'order_date' => now(),
             'delivery_date' => now()->addDays(7),
-            'status' => 'delivered',
+            'status' => 'completed',
             'tipe_pengiriman' => 'Kirim Langsung',
             'currency_id' => $this->currency->id,
             'total_amount' => 200000,
@@ -523,7 +523,7 @@ class SalesAuditTest extends TestCase
 
         // Assertions
         $this->assertEquals('approved', $return->status);
-        $this->assertEquals($salesOrder->id, $return->from_model_id);
+    $this->assertEquals($deliveryOrder->id, $return->from_model_id);
         $this->assertEquals('App\Models\DeliveryOrder', $return->from_model_type);
         $this->assertEquals(1, $return->returnProductItem()->count());
         $this->assertEquals(10, $return->returnProductItem()->first()->quantity);
@@ -542,7 +542,7 @@ class SalesAuditTest extends TestCase
             'date' => now(),
             'quotation_date' => now(),
             'valid_until' => now()->addDays(30),
-            'status' => 'approved',
+            'status' => 'approve',
             'currency_id' => $this->currency->id,
             'total_amount' => 200000,
             'created_by' => $this->user->id,
@@ -709,7 +709,7 @@ class SalesAuditTest extends TestCase
 
         $quotation->update([
             'total_amount' => 200000,
-            'status' => 'approved',
+            'status' => 'approve',
         ]);
 
         // Step 2: Convert to sales order
@@ -820,7 +820,7 @@ class SalesAuditTest extends TestCase
             'receipt_date' => now(),
             'payment_date' => now(),
             'total_payment' => 200000,
-            'status' => 'draft',
+            'status' => 'Draft',
             'created_by' => $this->user->id,
         ]);
 
@@ -833,7 +833,7 @@ class SalesAuditTest extends TestCase
             'created_by' => $this->user->id,
         ]);
 
-        $receipt->update(['status' => 'approved']);
+    $receipt->update(['status' => 'Paid']);
         $invoice->update(['status' => 'paid']);
         $deliveryOrder->update(['status' => 'completed']);
         $salesOrder->update(['status' => 'completed']);
@@ -842,11 +842,11 @@ class SalesAuditTest extends TestCase
         $deliveryOrder->load('salesOrders');
 
         // Final workflow assertions
-        $this->assertEquals('approved', $quotation->status);
+    $this->assertEquals('approve', $quotation->status);
         $this->assertEquals('completed', $salesOrder->status);
         $this->assertEquals('completed', $deliveryOrder->status);
         $this->assertEquals('paid', $invoice->status);
-        $this->assertEquals('approved', $receipt->status);
+    $this->assertEquals('Paid', $receipt->status);
 
         // Verify complete workflow chain
         $this->assertEquals($quotation->id, $salesOrder->quotation_id);

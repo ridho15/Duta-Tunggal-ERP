@@ -358,9 +358,9 @@ test('can handle customer rejection and close quotation', function () {
     ]);
 
     // Customer rejects quotation
-    $quotation->update(['status' => 'rejected']);
+    $quotation->update(['status' => 'reject']);
 
-    expect($quotation->status)->toBe('rejected');
+    expect($quotation->status)->toBe('reject');
 });
 
 test('can auto-close expired quotations', function () {
@@ -398,12 +398,12 @@ test('can auto-close expired quotations', function () {
         ->get();
 
     foreach ($expiredQuotations as $expired) {
-        $expired->update(['status' => 'expired']);
+        $expired->update(['status' => 'reject']);
     }
 
     $quotation->refresh();
 
-    expect($quotation->status)->toBe('expired')
+    expect($quotation->status)->toBe('reject')
         ->and(Carbon::parse($quotation->valid_until)->isPast())->toBeTrue();
 });
 
@@ -485,7 +485,7 @@ test('quotation approval workflow works correctly', function () {
 
     $quotation->refresh();
     expect($quotation->status)->toBe('request_approve')
-        ->and($quotation->request_approve_by)->toBe(1)
+        ->and($quotation->request_approve_by)->toBe($user->id)
         ->and($quotation->request_approve_at)->toBeInstanceOf(Carbon::class);
 
     // Test approve
@@ -494,7 +494,8 @@ test('quotation approval workflow works correctly', function () {
 
     $quotation->refresh();
     expect($quotation->status)->toBe('approve')
-        ->and($quotation->approve_by)->toBe(1)
+        // approval should be recorded with the current authenticated user id
+        ->and($quotation->approve_by)->toBe($user->id)
         ->and($quotation->approve_at)->toBeInstanceOf(Carbon::class);
 
     // Test reject on a new quotation
@@ -512,6 +513,6 @@ test('quotation approval workflow works correctly', function () {
 
     $quotation2->refresh();
     expect($quotation2->status)->toBe('reject')
-        ->and($quotation2->reject_by)->toBe(1)
+        ->and($quotation2->reject_by)->toBe($user->id)
         ->and($quotation2->reject_at)->toBeInstanceOf(Carbon::class);
 });

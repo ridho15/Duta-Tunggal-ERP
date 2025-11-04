@@ -68,5 +68,6 @@ test('returns a successful response', function () {
 
     $response = $this->get('/');
 
-    $response->assertStatus(200);
+    // After login, the application redirects to Filament admin dashboard
+    $response->assertRedirect(route('filament.admin.pages.dashboard'));
 });

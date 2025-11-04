@@ -115,7 +115,7 @@ test('generateInvoice creates invoice with correct totals and items', function (
     expect($invoice->invoiceItem)->toHaveCount(2);
 
     $lineTotals = $invoice->invoiceItem->pluck('total');
-    expect($lineTotals->sum())->toBe(35000);
+    expect((float) $lineTotals->sum())->toBe(35000.0);
 
     $firstLine = $invoice->invoiceItem->firstWhere('product_id', $this->productA->id);
     expect($firstLine)->not->toBeNull()

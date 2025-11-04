@@ -4,11 +4,13 @@ use App\Models\User;
 use App\Models\VoucherRequest;
 use App\Services\VoucherRequestService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->user = User::factory()->create();
+    $this->user->assignRole('Super Admin');
     $this->actingAs($this->user);
     $this->service = app(VoucherRequestService::class);
 });

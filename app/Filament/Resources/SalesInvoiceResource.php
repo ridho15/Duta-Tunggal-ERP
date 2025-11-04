@@ -39,7 +39,7 @@ class SalesInvoiceResource extends Resource
     protected static ?string $modelLabel = 'Invoice Penjualan';
     protected static ?string $pluralModelLabel = 'Invoice Penjualan';
     protected static ?string $navigationGroup = 'Finance';
-    protected static ?int $navigationSort = 23;
+    protected static ?int $navigationSort = 6;
 
     public static function form(Form $form): Form
     {

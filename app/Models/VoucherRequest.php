@@ -24,6 +24,8 @@ class VoucherRequest extends Model
         'created_by',
         'approved_by',
         'approved_at',
+        'requested_to_owner_at',
+        'requested_to_owner_by',
         'approval_notes',
         'cash_bank_transaction_id',
         'cabang_id',
@@ -33,6 +35,7 @@ class VoucherRequest extends Model
         'voucher_date' => 'date',
         'amount' => 'float',
         'approved_at' => 'datetime',
+        'requested_to_owner_at' => 'datetime',
     ];
 
     protected $attributes = [
@@ -61,6 +64,11 @@ class VoucherRequest extends Model
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function requestedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_to_owner_by');
     }
 
     public function cashBankTransaction(): BelongsTo

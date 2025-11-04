@@ -46,7 +46,8 @@ class ManufacturingOrderResource extends Resource
 
     protected static ?string $navigationGroup = 'Manufacturing Order';
 
-    protected static ?int $navigationSort = 16;
+    // Position Manufacturing Order as the 4th group
+    protected static ?int $navigationSort = 4;
 
     public static function form(Form $form): Form
     {

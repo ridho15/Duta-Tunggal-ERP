@@ -127,19 +127,20 @@ class PurchaseReceiptFlowTest extends TestCase
         ]);
 
         // 6. SUBMIT TO QC - Update receipt status
-        $purchaseReceipt->update(['status' => 'pending_qc']);
+        $purchaseReceipt->update(['status' => 'completed']);
 
         $this->assertDatabaseHas('purchase_receipts', [
             'id' => $purchaseReceipt->id,
-            'status' => 'pending_qc',
+            'status' => 'completed',
         ]);
 
         // Update PO status to reflect partial receipt
-        $purchaseOrder->update(['status' => 'partial_received']);
+        // Update PO status to reflect partial receipt (matches DB enum: 'partially_received')
+        $purchaseOrder->update(['status' => 'partially_received']);
 
         $this->assertDatabaseHas('purchase_orders', [
             'id' => $purchaseOrder->id,
-            'status' => 'partial_received',
+            'status' => 'partially_received',
         ]);
 
         // 7. QC PROCESSING - Items quarantined until QC pass

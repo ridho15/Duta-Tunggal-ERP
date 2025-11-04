@@ -29,7 +29,7 @@ class CashBankTransferResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-arrows-right-left';
     protected static ?string $navigationGroup = 'Finance';
     protected static ?string $modelLabel = 'Transfer Kas/Bank';
-    protected static ?int $navigationSort = 16;
+    protected static ?int $navigationSort = 6;
 
     public static function shouldRegisterNavigation(): bool
     {

@@ -30,7 +30,7 @@ class AssetResource extends Resource
     
     protected static ?string $modelLabel = 'Aset Tetap';
     
-    protected static ?int $navigationSort = 22;
+    protected static ?int $navigationSort = 6;
 
     public static function form(Form $form): Form
     {

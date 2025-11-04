@@ -18,7 +18,7 @@ class RekonsiliasiBankPage extends Page implements HasForms
     protected static ?string $navigationGroup = 'Finance';
     protected static ?string $navigationLabel = 'Rekonsiliasi Bank';
     protected static string $view = 'filament.pages.rekonsiliasi-bank-page';
-    protected static ?int $navigationSort = 18;
+    protected static ?int $navigationSort = 6;
 
     public $selectedCoaId = null;
     public $startDate;

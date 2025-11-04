@@ -162,8 +162,8 @@ class PurchaseInvoiceTest extends TestCase
 
         // Ageing Schedule should be created
         $this->assertDatabaseHas('ageing_schedules', [
-            'invoice_date' => $invoice->invoice_date,
-            'due_date' => $invoice->due_date,
+            'invoice_date' => $invoice->invoice_date->format('Y-m-d'),
+            'due_date' => $invoice->due_date->format('Y-m-d'),
             'bucket' => 'Current'
         ]);
 
@@ -419,8 +419,8 @@ class PurchaseInvoiceTest extends TestCase
             'invoice_number' => 'PINV-20251101-0009',
             'from_model_type' => PurchaseOrder::class,
             'from_model_id' => $purchaseOrder->id,
-            'supplier_name' => 'Test Supplier',
-            'supplier_phone' => '08123456789'
+            'customer_name' => 'Test Supplier',
+            'customer_phone' => '08123456789'
         ]);
 
         // Test customer accessor (should return supplier for purchase invoices)
@@ -429,7 +429,7 @@ class PurchaseInvoiceTest extends TestCase
         $this->assertEquals($supplier->id, $customer->id);
 
         // Test display accessors
-        $this->assertEquals($supplier->name, $invoice->customer_name_display);
-        $this->assertEquals($supplier->phone, $invoice->customer_phone_display);
+        $this->assertEquals('Test Supplier', $invoice->customer_name_display);
+        $this->assertEquals('08123456789', $invoice->customer_phone_display);
     }
 }

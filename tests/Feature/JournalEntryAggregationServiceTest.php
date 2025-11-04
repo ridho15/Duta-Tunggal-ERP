@@ -346,9 +346,13 @@ test('service handles nested entries correctly', function () {
         ->and($firstGroup['total_debit'])->toEqual(400000.0);
     
     // Check child details
-    $childArray = array_values($firstGroup['children']);
-    expect($childArray[0]['entries'])->toHaveCount(3)
-        ->and($childArray[1]['entries'])->toHaveCount(2);
+    // Map children by their COA id so assertions don't rely on ordering
+    $childMap = collect($firstGroup['children'])->mapWithKeys(function ($c) {
+        return [$c['id'] => $c];
+    });
+
+    expect($childMap[$child1->id]['entries'])->toHaveCount(3)
+        ->and($childMap[$child2->id]['entries'])->toHaveCount(2);
 });
 
 test('service returns empty collection when no entries exist', function () {

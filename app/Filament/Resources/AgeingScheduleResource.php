@@ -31,7 +31,7 @@ class AgeingScheduleResource extends Resource
 
     protected static ?string $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 20;
+    protected static ?int $navigationSort = 6;
 
     public static function form(Form $form): Form
     {

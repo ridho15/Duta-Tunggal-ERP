@@ -28,7 +28,7 @@ class TaxSettingResource extends Resource
 
     protected static ?string $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 24;
+    protected static ?int $navigationSort = 6;
 
     public static function form(Form $form): Form
     {

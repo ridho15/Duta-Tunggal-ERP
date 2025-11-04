@@ -33,7 +33,7 @@ class AccountPayableResource extends Resource
 
     protected static ?string $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 18;
+    protected static ?int $navigationSort = 6;
 
     public static function form(Form $form): Form
     {

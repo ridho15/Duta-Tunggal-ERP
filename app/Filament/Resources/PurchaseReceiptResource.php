@@ -41,9 +41,10 @@ class PurchaseReceiptResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-arrow-right-circle';
 
-    protected static ?string $navigationGroup = 'Pembelian';
+    // Group label updated to indicate Purchase Order group
+    protected static ?string $navigationGroup = 'Pembelian (Purchase Order)';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 2;
 
     public static function form(Form $form): Form
     {

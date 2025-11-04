@@ -12,7 +12,7 @@ class BalanceSheetResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
     protected static ?string $navigationGroup = 'Finance';
     protected static ?string $navigationLabel = 'Balance Sheet';
-    protected static ?int $navigationSort = 27;
+    protected static ?int $navigationSort = 6;
     protected static ?string $model = JournalEntry::class;
 
     public static function form(Form $form): Form

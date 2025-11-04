@@ -3,11 +3,13 @@
 use App\Models\User;
 use App\Models\VoucherRequest;
 use App\Services\VoucherRequestService;
+use Spatie\Permission\Models\Role;
 
 uses()->group('voucher');
 
 beforeEach(function () {
     $this->user = User::factory()->create();
+    $this->user->assignRole('Super Admin');
     $this->actingAs($this->user);
     $this->service = app(VoucherRequestService::class);
 });

@@ -356,7 +356,8 @@ test('sales order can calculate total amount correctly', function () {
     $this->salesOrderService->updateTotalAmount($salesOrder);
 
     $salesOrder->refresh();
-    expect($salesOrder->total_amount)->toBe(370000);
+    // DB stores totals as decimal strings; compare numerically to avoid formatting differences
+    expect((float) $salesOrder->total_amount)->toBe(370000.0);
 });
 
 test('sales order can be confirmed by warehouse', function () {

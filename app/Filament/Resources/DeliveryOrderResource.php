@@ -47,7 +47,8 @@ class DeliveryOrderResource extends Resource
 
     protected static ?string $navigationGroup = 'Delivery Order';
 
-    protected static ?int $navigationSort = 13;
+    // Position Delivery Order as the 5th group
+    protected static ?int $navigationSort = 5;
 
     public static function form(Form $form): Form
     {

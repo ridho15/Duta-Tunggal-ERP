@@ -59,7 +59,8 @@ class PurchaseOrderResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
 
-    protected static ?string $navigationGroup = 'Pembelian';
+    // Group label updated to include English hint per request
+    protected static ?string $navigationGroup = 'Pembelian (Purchase Order)';
 
     protected static ?string $navigationLabel = 'Pembelian';
 

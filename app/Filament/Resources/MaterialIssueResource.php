@@ -33,7 +33,7 @@ class MaterialIssueResource extends Resource
     
     protected static ?string $modelLabel = 'Pengambilan Bahan Baku';
     
-    protected static ?int $navigationSort = 17;
+    protected static ?int $navigationSort = 4;
 
     public static function form(Form $form): Form
     {

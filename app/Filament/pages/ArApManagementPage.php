@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\pages;
+namespace App\Filament\Pages;
 
 use App\Models\AccountPayable;
 use App\Models\AccountReceivable;
@@ -31,7 +31,7 @@ class ArApManagementPage extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'AR & AP Management';
 
-    protected static ?int $navigationSort = 20;
+    protected static ?int $navigationSort = 6;
 
     // Add this to make sure it's accessible
     protected static ?string $slug = 'ar-ap-management';
