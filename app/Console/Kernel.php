@@ -14,6 +14,11 @@ class Kernel extends ConsoleKernel
      */
     protected $commands = [
         \App\Console\Commands\TestVoucherApprove::class,
+        \App\Console\Commands\PostInvoiceToLedger::class,
+        \App\Console\Commands\ShowBalanceSheet::class,
+        \App\Console\Commands\ShowJournalEntriesForInvoice::class,
+        \App\Console\Commands\ShowJournalEntriesForPayment::class,
+        \App\Console\Commands\ListRecommendedCoa::class,
     ];
 
     /**

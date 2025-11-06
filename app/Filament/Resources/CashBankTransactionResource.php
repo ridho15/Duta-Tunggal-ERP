@@ -3,9 +3,9 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\CashBankTransactionResource\Pages;
-use App\Models\CashBankTransaction;
-use App\Models\ChartOfAccount;
-use App\Services\CashBankService;
+use App\Models\CashBankTransactionDetail;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Fieldset;
@@ -70,7 +70,54 @@ class CashBankTransactionResource extends Resource
                         Textarea::make('description')->label('Keterangan')->columnSpan(8),
                         FileUpload::make('attachment_path')->label('Lampiran')->directory('cashbank')->columnSpan(12),
                     ]),
+                ]),
+            Fieldset::make('Rincian Pembayaran ke Akun Anak')
+                ->schema([
+                    Placeholder::make('breakdown_info')
+                        ->label('')
+                        ->content('Distribusikan jumlah pembayaran ke akun anak dari rekening bank yang dipilih. Total distribusi harus sama dengan jumlah pembayaran.'),
+                    Repeater::make('transactionDetails')
+                        ->relationship('transactionDetails')
+                        ->schema([
+                            Select::make('chart_of_account_id')
+                                ->label('Akun Anak')
+                                ->options(function (callable $get) {
+                                    $accountCoaId = $get('../../account_coa_id');
+                                    if (!$accountCoaId) return [];
+
+                                    $parentAccount = ChartOfAccount::find($accountCoaId);
+                                    if (!$parentAccount || !str_starts_with($parentAccount->code, '1112')) return [];
+
+                                    return ChartOfAccount::where('parent_id', $accountCoaId)
+                                        ->orderBy('code')
+                                        ->get()
+                                        ->mapWithKeys(fn($coa) => [$coa->id => $coa->code . ' - ' . $coa->name]);
+                                })
+                                ->required()
+                                ->searchable()
+                                ->columnSpan(6),
+                            TextInput::make('amount')
+                                ->label('Jumlah')
+                                ->numeric()
+                                ->minValue(0.01)
+                                ->required()
+                                ->prefix('Rp')
+                                ->columnSpan(3),
+                            TextInput::make('description')
+                                ->label('Keterangan')
+                                ->columnSpan(3),
+                        ])
+                        ->columns(12)
+                        ->defaultItems(0)
+                        ->addActionLabel('Tambah Rincian')
+                        ->collapsible()
+                        ->itemLabel(fn (array $state): ?string => ChartOfAccount::find($state['chart_of_account_id'] ?? null)?->name ?? 'Rincian Baru')
+                        ->afterStateUpdated(function ($state, callable $set) {
+                            $total = collect($state ?? [])->sum('amount');
+                            $mainAmount = $set('../../amount', $total);
+                        }),
                 ])
+                ->visible(fn (callable $get) => $get('account_coa_id') && ChartOfAccount::find($get('account_coa_id')) && str_starts_with(ChartOfAccount::find($get('account_coa_id'))->code, '1112'))
         ]);
     }
 
@@ -84,6 +131,19 @@ class CashBankTransactionResource extends Resource
                 TextColumn::make('accountCoa.code')->label('Akun Kas/Bank')->formatStateUsing(fn ($state, $record) => $record->accountCoa->code . ' - ' . $record->accountCoa->name),
                 TextColumn::make('offsetCoa.code')->label('Lawan Akun')->formatStateUsing(fn ($state, $record) => $record->offsetCoa->code . ' - ' . $record->offsetCoa->name),
                 TextColumn::make('amount')->money('IDR')->label('Jumlah'),
+                TextColumn::make('transactionDetails')
+                    ->label('Rincian Akun Anak')
+                    ->formatStateUsing(function ($record) {
+                        if ($record->transactionDetails->isEmpty()) {
+                            return '-';
+                        }
+
+                        return $record->transactionDetails->map(function ($detail) {
+                            return $detail->chartOfAccount->code . ' - ' . $detail->chartOfAccount->name . ': Rp ' . number_format($detail->amount, 0, ',', '.');
+                        })->join('; ');
+                    })
+                    ->wrap()
+                    ->limit(50),
             ])
             ->filters([])
             ->actions([

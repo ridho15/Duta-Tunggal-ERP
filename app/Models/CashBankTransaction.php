@@ -30,4 +30,9 @@ class CashBankTransaction extends Model
     {
         return $this->belongsTo(ChartOfAccount::class, 'offset_coa_id');
     }
+
+    public function transactionDetails()
+    {
+        return $this->hasMany(CashBankTransactionDetail::class);
+    }
 }

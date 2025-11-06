@@ -11,6 +11,8 @@ use App\Models\PurchaseReceiptItem;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Models\JournalEntry;
+use Database\Seeders\ChartOfAccountSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -27,6 +29,8 @@ class PurchaseReceiptFlowTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->seed(ChartOfAccountSeeder::class);
 
         $this->user = User::factory()->create();
         $this->supplier = Supplier::factory()->create();
@@ -267,5 +271,91 @@ class PurchaseReceiptFlowTest extends TestCase
         // Verify over delivery is recorded
         $receiptItem->refresh();
         $this->assertEquals(0, $receiptItem->qty_rejected); // No rejection for over delivery
+    }
+
+    /** @test */
+    public function purchase_receipt_creates_journal_entries()
+    {
+        // Create approved Purchase Order
+        $purchaseOrder = PurchaseOrder::factory()->create([
+            'supplier_id' => $this->supplier->id,
+            'po_number' => 'PO-20251101-0002',
+            'order_date' => now(),
+            'expected_date' => now()->addDays(7),
+            'status' => 'approved',
+            'warehouse_id' => $this->warehouse->id,
+            'created_by' => $this->user->id,
+        ]);
+
+        $poItem = PurchaseOrderItem::factory()->create([
+            'purchase_order_id' => $purchaseOrder->id,
+            'product_id' => $this->product->id,
+            'quantity' => 10,
+            'unit_price' => 10000, // 10 items * 10000 = 100000
+            'discount' => 0,
+            'tax' => 0,
+        ]);
+
+        // Create Purchase Receipt
+        $purchaseReceipt = PurchaseReceipt::factory()->create([
+            'receipt_number' => 'RN-20251101-0002',
+            'purchase_order_id' => $purchaseOrder->id,
+            'receipt_date' => now(),
+            'received_by' => $this->user->id,
+            'status' => 'completed',
+            'currency_id' => $this->currency->id,
+            'other_cost' => 0,
+        ]);
+
+        // Create receipt items
+        $receiptItem = PurchaseReceiptItem::factory()->create([
+            'purchase_receipt_id' => $purchaseReceipt->id,
+            'purchase_order_item_id' => $poItem->id,
+            'product_id' => $this->product->id,
+            'qty_received' => 10,
+            'qty_accepted' => 10,
+            'qty_rejected' => 0,
+            'warehouse_id' => $this->warehouse->id,
+            'is_sent' => false,
+        ]);
+
+        // Call the service to post to finance
+        $purchaseReceiptService = app(\App\Services\PurchaseReceiptService::class);
+        $result = $purchaseReceiptService->postPurchaseReceipt($purchaseReceipt);
+
+        // Assert posting was successful
+        $this->assertEquals('posted', $result['status']);
+        $this->assertCount(2, $result['entries']); // Debit inventory + Credit inventory in transit
+
+        // Check journal entries were created
+        $this->assertDatabaseHas('journal_entries', [
+            'source_type' => PurchaseReceipt::class,
+            'source_id' => $purchaseReceipt->id,
+            'reference' => 'RN-20251101-0002',
+            'journal_type' => 'purchase',
+        ]);
+
+        // Check debit entry (inventory)
+        $debitEntry = JournalEntry::where('source_type', PurchaseReceipt::class)
+            ->where('source_id', $purchaseReceipt->id)
+            ->where('debit', 100000)
+            ->where('credit', 0)
+            ->first();
+        $this->assertNotNull($debitEntry);
+        $this->assertTrue(strpos($debitEntry->description, 'Inventory') !== false);
+
+        // Check credit entry (inventory in transit)
+        $creditEntry = JournalEntry::where('source_type', PurchaseReceipt::class)
+            ->where('source_id', $purchaseReceipt->id)
+            ->where('debit', 0)
+            ->where('credit', 100000)
+            ->first();
+        $this->assertNotNull($creditEntry);
+        $this->assertTrue(strpos($creditEntry->description, 'Inventory in Transit') !== false);
+
+        // Test duplicate posting prevention
+        $result2 = $purchaseReceiptService->postPurchaseReceipt($purchaseReceipt);
+        $this->assertEquals('skipped', $result2['status']);
+        $this->assertTrue(strpos($result2['message'], 'already posted') !== false);
     }
 }

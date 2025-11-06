@@ -71,16 +71,17 @@ class VendorPaymentDetailObserver
                 $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($vendorPaymentDetail);
                 $departmentId = app(\App\Services\JournalBranchResolver::class)->resolveDepartment($vendorPaymentDetail);
                 $projectId = app(\App\Services\JournalBranchResolver::class)->resolveProject($vendorPaymentDetail);
-                $vendorPaymentDetail->journalEntry()->create([
-                'coa_id' => $vendorPaymentDetail->coa_id,
-                'date' => Carbon::now(),
-                'description' => 'Vendor Payment Detail',
-                'credit' => $vendorPaymentDetail->amount,
-                'journal_type' => 'Purchase',
-                    'cabang_id' => $branchId,
-                    'department_id' => $departmentId,
-                    'project_id' => $projectId,
-            ]);
+                // Temporarily disable journal posting to avoid double entries
+                // $vendorPaymentDetail->journalEntry()->create([
+                //     'coa_id' => $vendorPaymentDetail->coa_id,
+                //     'date' => Carbon::now(),
+                //     'description' => 'Vendor Payment Detail',
+                //     'credit' => $vendorPaymentDetail->amount,
+                //     'journal_type' => 'Purchase',
+                //     'cabang_id' => $branchId,
+                //     'department_id' => $departmentId,
+                //     'project_id' => $projectId,
+                // ]);
         }
     }
 

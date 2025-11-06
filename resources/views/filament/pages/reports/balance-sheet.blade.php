@@ -80,16 +80,6 @@
                         </div>
                     </div>
                 @endforeach
-                <div class="flex justify-between">
-                    <span>Laba Ditahan (s/d periode)</span>
-                    <span>Rp {{ number_format($data['retained_earnings']) }}</span>
-                </div>
-                @if(($data['current_earnings'] ?? 0) != 0)
-                <div class="flex justify-between">
-                    <span>Laba Tahun Berjalan</span>
-                    <span>Rp {{ number_format($data['current_earnings']) }}</span>
-                </div>
-                @endif
                 <div class="flex justify-between font-bold border-t pt-2">
                     <span>Total Modal</span>
                     <span>Rp {{ number_format($data['equity_total']) }}</span>

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\PurchaseReceiptResource\Pages;
 
 use App\Filament\Resources\PurchaseReceiptResource;
 use App\Services\QualityControlService;
+use App\Services\PurchaseReceiptService;
 use Filament\Actions;
 use Filament\Forms\Components\Actions\Action;
 use Filament\Forms\Components\TextInput;
@@ -26,6 +27,18 @@ class CreatePurchaseReceipt extends CreateRecord
                     'is_sent' => 1
                 ]);
             }
+        }
+
+        // Post to finance
+        $purchaseReceiptService = app(PurchaseReceiptService::class);
+        $result = $purchaseReceiptService->postPurchaseReceipt($purchaseReceipt);
+        if ($result['status'] === 'error') {
+            // Handle error - maybe show notification
+            \Filament\Notifications\Notification::make()
+                ->title('Finance Posting Error')
+                ->body($result['message'])
+                ->danger()
+                ->send();
         }
     }
 }

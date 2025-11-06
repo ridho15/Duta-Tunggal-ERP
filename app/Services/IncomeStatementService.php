@@ -36,9 +36,9 @@ class IncomeStatementService
         $endDate = $filters['end_date'] ?? now()->endOfMonth()->format('Y-m-d');
         $cabangId = $filters['cabang_id'] ?? null;
 
-        // 1. SALES REVENUE (Pendapatan Usaha) - type: Revenue, prefix: 4-xxxx
+        // 1. SALES REVENUE (Pendapatan Usaha) - type: Revenue, prefix: 4xxx
         // Load accounts and compute aggregates in a single pass (avoid N+1 queries)
-        $salesRevenue = $this->getAccountsByCodePrefix('4-', 'Revenue', $startDate, $endDate, $cabangId, 0);
+        $salesRevenue = $this->getAccountsByCodePrefix('4', 'Revenue', $startDate, $endDate, $cabangId, 0);
         $totalSalesRevenue = (float) $salesRevenue->sum('balance');
 
         // Re-compute percentage_of_revenue now that we know totalSalesRevenue
@@ -49,23 +49,23 @@ class IncomeStatementService
             });
         }
 
-        // 2. COST OF GOODS SOLD (Harga Pokok Penjualan) - type: Expense, prefix: 5-1xxx
-        $cogs = $this->getAccountsByCodePrefix('5-1', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
+        // 2. COST OF GOODS SOLD (Harga Pokok Penjualan) - type: Expense, prefix: 5xxx
+        $cogs = $this->getAccountsByCodePrefix('5', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
         $totalCOGS = (float) $cogs->sum('balance');
 
         // GROSS PROFIT (Laba Kotor) = Sales Revenue - COGS
         $grossProfit = $totalSalesRevenue - $totalCOGS;
 
-        // 3. OPERATING EXPENSES (Beban Operasional) - type: Expense, prefix: 6-xxxx
-    $operatingExpenses = $this->getAccountsByCodePrefix('6-', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
+        // 3. OPERATING EXPENSES (Beban Operasional) - type: Expense, prefix: 6xxxx
+    $operatingExpenses = $this->getAccountsByCodePrefix('6', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
     $totalOperatingExpenses = (float) $operatingExpenses->sum('balance');
 
         // OPERATING PROFIT (Laba Operasional) = Gross Profit - Operating Expenses
         $operatingProfit = $grossProfit - $totalOperatingExpenses;
 
-        // 4. OTHER INCOME/EXPENSE (Pendapatan/Beban Lain-lain) - prefix: 7-xxxx
-    $otherIncome = $this->getAccountsByCodePrefix('7-', 'Revenue', $startDate, $endDate, $cabangId, $totalSalesRevenue);
-    $otherExpense = $this->getAccountsByCodePrefix('7-', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
+        // 4. OTHER INCOME/EXPENSE (Pendapatan/Beban Lain-lain) - prefix: 7xxxx
+    $otherIncome = $this->getAccountsByCodePrefix('7', 'Revenue', $startDate, $endDate, $cabangId, $totalSalesRevenue);
+    $otherExpense = $this->getAccountsByCodePrefix('7', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
     $totalOtherIncome = (float) $otherIncome->sum('balance');
     $totalOtherExpense = (float) $otherExpense->sum('balance');
         $netOtherIncomeExpense = $totalOtherIncome - $totalOtherExpense;
@@ -73,8 +73,8 @@ class IncomeStatementService
         // PROFIT BEFORE TAX (Laba Sebelum Pajak) = Operating Profit + Other Income/Expense
         $profitBeforeTax = $operatingProfit + $netOtherIncomeExpense;
 
-        // 5. TAX EXPENSE (Pajak Penghasilan) - type: Expense, prefix: 8-xxxx
-    $taxExpense = $this->getAccountsByCodePrefix('8-', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
+        // 5. TAX EXPENSE (Pajak Penghasilan) - type: Expense, prefix: 9xxxx
+    $taxExpense = $this->getAccountsByCodePrefix('9', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
     $totalTaxExpense = (float) $taxExpense->sum('balance');
 
         // NET PROFIT (Laba Bersih) = Profit Before Tax - Tax Expense

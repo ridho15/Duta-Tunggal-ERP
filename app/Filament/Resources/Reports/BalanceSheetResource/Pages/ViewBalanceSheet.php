@@ -66,7 +66,7 @@ class ViewBalanceSheet extends Page
         return [
             'assets' => $this->detailByParent($assets, $asOf, positiveFor: 'Asset'),
             'liabilities' => $this->detailByParent($liabilities, $asOf, positiveFor: 'Liability'),
-            'equity' => $this->detailByParent($equities, $asOf, positiveFor: 'Equity'),
+            'equity' => $this->detailByParentWithRetainedEarnings($equities, $asOf, $retained),
             'retained_earnings' => $retained,
             'current_earnings' => $current,
             'asset_total' => $assetTotal,
@@ -90,12 +90,11 @@ class ViewBalanceSheet extends Page
         }
         $debit = (float) (clone $query)->sum('debit');
         $credit = (float) (clone $query)->sum('credit');
-        $opening = (float) ($coa->opening_balance ?? 0);
 
         return match ($coa->type) {
-            'Asset', 'Expense' => $opening + $debit - $credit,
-            'Contra Asset', 'Liability', 'Equity', 'Revenue' => $opening - $debit + $credit,
-            default => $opening + $debit - $credit,
+            'Asset', 'Expense' => $debit - $credit,
+            'Contra Asset', 'Liability', 'Equity', 'Revenue' => -$debit + $credit,
+            default => $debit - $credit,
         };
     }
 
@@ -111,6 +110,39 @@ class ViewBalanceSheet extends Page
             foreach ($list as $coa) {
                 $balance = $this->sumBalance(collect([$coa]), $asOf);
                 $sign = ($positiveFor === 'Asset' || $positiveFor === 'Expense') ? 1 : 1; // keep positive presentation
+                $items[] = [
+                    'coa' => $coa,
+                    'balance' => $balance * $sign,
+                ];
+                $subtotal += $balance * $sign;
+            }
+            $details[] = [
+                'parent' => $parentName,
+                'items' => $items,
+                'subtotal' => $subtotal,
+            ];
+        }
+        return $details;
+    }
+
+    protected function detailByParentWithRetainedEarnings($accounts, Carbon $asOf, float $retainedEarnings): array
+    {
+        $grouped = $accounts->groupBy('parent_id');
+        $details = [];
+        foreach ($grouped as $parentId => $list) {
+            // Parent name
+            $parentName = $parentId ? optional(ChartOfAccount::find($parentId))->name : 'Tanpa Induk';
+            $items = [];
+            $subtotal = 0;
+            foreach ($list as $coa) {
+                $balance = $this->sumBalance(collect([$coa]), $asOf);
+                
+                // If this is a Retained Earnings account, add the calculated retained earnings
+                if (str_contains(strtolower($coa->name), 'ditahan') || str_contains(strtolower($coa->name), 'retained')) {
+                    $balance += $retainedEarnings;
+                }
+                
+                $sign = 1; // keep positive presentation for equity
                 $items[] = [
                     'coa' => $coa,
                     'balance' => $balance * $sign,
@@ -147,6 +179,24 @@ class ViewBalanceSheet extends Page
         // If we separate retained vs current year, we'd filter by year. For now, treat all-to-date as retained earnings, current earnings = 0
         // Placeholder for future enhancement: filter from fiscal year start to $asOf
         return 0.0;
+    }
+
+    protected function getClosingAdjustment(Carbon $asOf): float
+    {
+        // Calculate the net effect of closing revenue and expense accounts
+        // Revenue accounts (normally credit balances) get closed by debiting them and crediting retained earnings
+        // Expense accounts (normally debit balances) get closed by crediting them and debiting retained earnings
+        // Net effect: (Revenue balances) - (Expense balances) gets added to retained earnings
+        
+        $revenueAccounts = ChartOfAccount::where('type', 'Revenue')->get();
+        $expenseAccounts = ChartOfAccount::where('type', 'Expense')->get();
+        
+        $revenueBalances = $revenueAccounts->sum(fn ($coa) => $this->calculateBalanceForCoa($coa, $asOf));
+        $expenseBalances = $expenseAccounts->sum(fn ($coa) => $this->calculateBalanceForCoa($coa, $asOf));
+        
+        // Revenue balances are normally positive (credits), expense balances are normally positive (debits)
+        // Closing adjustment = Revenue balances - Expense balances
+        return $revenueBalances - $expenseBalances;
     }
 
     public function exportCsv()

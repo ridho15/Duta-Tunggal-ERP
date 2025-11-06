@@ -65,12 +65,30 @@ class CustomerReceiptItemObserver
             $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($customerReceiptItem);
             $departmentId = app(\App\Services\JournalBranchResolver::class)->resolveDepartment($customerReceiptItem);
             $projectId = app(\App\Services\JournalBranchResolver::class)->resolveProject($customerReceiptItem);
+            
+            // DEBIT: Bank account (money coming in)
             $customerReceiptItem->journalEntry()->create([
                 'coa_id' => $customerReceiptItem->coa_id,
                 'date' => Carbon::now(),
                 'description' => 'Customer receipt item',
+                'debit' => $customerReceiptItem->amount,
+                'journal_type' => 'Sales',
+                'cabang_id' => $branchId,
+                'department_id' => $departmentId,
+                'project_id' => $projectId,
+            ]);
+            
+            // CREDIT: Accounts Receivable (reducing receivable)
+            $arCoaId = \App\Models\ChartOfAccount::where('code', '1120')->first()?->id ?? $customerReceiptItem->coa_id;
+            \App\Models\JournalEntry::create([
+                'coa_id' => $arCoaId,
+                'date' => Carbon::now(),
+                'reference' => 'CR-' . $customerReceiptItem->id,
+                'description' => 'Customer receipt item - Accounts Receivable',
                 'credit' => $customerReceiptItem->amount,
                 'journal_type' => 'Sales',
+                'source_type' => \App\Models\CustomerReceiptItem::class,
+                'source_id' => $customerReceiptItem->id,
                 'cabang_id' => $branchId,
                 'department_id' => $departmentId,
                 'project_id' => $projectId,

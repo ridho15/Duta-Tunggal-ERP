@@ -22,6 +22,8 @@ class CashBankAccountResource extends Resource
 
     protected static ?int $navigationSort = 7;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function form(Forms\Form $form): Forms\Form
     {
         return $form

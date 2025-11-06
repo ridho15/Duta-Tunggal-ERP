@@ -40,6 +40,14 @@ Route::middleware('auth')->group(function () {
 // here so Filament's own routes remain authoritative. If you need public
 // auth routes in the future, re-introduce them in `routes/auth.php`.
 
+// Provide a small compatibility route named 'login' so framework helpers
+// and third-party packages that call route('login') can redirect guests
+// to the Filament admin sign-in page. This route simply redirects to
+// the Filament admin base path which serves the login UI.
+Route::get('/login', function () {
+    return redirect('/admin');
+})->name('login');
+
 // Let Filament register its own /admin dashboard route. Previously we
 // added a compatibility redirect here but it accidentally redirected to
 // the route name itself which caused a redirect loop. Removing this

@@ -123,6 +123,11 @@ class FinancePurchaseSeeder extends Seeder
             $taxAmount = round($subtotal * $purchase['invoice']['tax_rate']);
             $total = $subtotal + $taxAmount;
 
+            // persist the computed total to the purchase order record
+            $purchaseOrder->update([
+                'total_amount' => $total,
+            ]);
+
             $invoice = Invoice::updateOrCreate(
                 ['invoice_number' => $purchase['invoice']['number']],
                 [
