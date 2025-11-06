@@ -72,7 +72,7 @@ class OrderRequestResource extends Resource
                                 Select::make('product_id')
                                     ->label('Product')
                                     ->preload()
-                                    ->searchable(['name', 'sku'])
+                                    ->searchable()
                                     ->relationship('product', 'id')
                                     ->getOptionLabelFromRecordUsing(function (Product $product) {
                                         return "({$product->sku}) {$product->name}";
@@ -118,9 +118,8 @@ class OrderRequestResource extends Resource
                     ->badge(),
                 TextColumn::make('orderRequestItem')
                     ->label('Items')
-                    ->formatStateUsing(function ($record) {
-                        $itemCount = $record->orderRequestItem()->count();
-                        return $itemCount . ' item' . ($itemCount !== 1 ? 's' : '');
+                    ->formatStateUsing(function ($state) {
+                        return "({$state->product->sku}) {$state->product->name}";
                     })
                     ->badge(),
                 TextColumn::make('createdBy.name')
