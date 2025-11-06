@@ -72,7 +72,7 @@ class OrderRequestResource extends Resource
                                 Select::make('product_id')
                                     ->label('Product')
                                     ->preload()
-                                    ->searchable()
+                                    ->searchable(['name', 'sku'])
                                     ->relationship('product', 'id')
                                     ->getOptionLabelFromRecordUsing(function (Product $product) {
                                         return "({$product->sku}) {$product->name}";
