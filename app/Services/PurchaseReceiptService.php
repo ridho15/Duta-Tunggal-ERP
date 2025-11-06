@@ -9,6 +9,13 @@ use Illuminate\Support\Carbon;
 
 class PurchaseReceiptService
 {
+    /**
+     * Lightweight cache so repeated COA lookups by code stay fast.
+     *
+     * @var array<string, ?ChartOfAccount>
+     */
+    protected static array $coaCache = [];
+
     public function generateReceiptNumber()
     {
         $date = now()->format('Ymd');
@@ -39,35 +46,65 @@ class PurchaseReceiptService
             return ['status' => 'skipped', 'message' => 'Purchase receipt already posted to ledger'];
         }
 
+        $receipt->loadMissing([
+            'purchaseReceiptItem.purchaseOrderItem',
+            'purchaseReceiptItem.product.inventoryCoa',
+            'purchaseReceiptItem.product.unbilledPurchaseCoa',
+        ]);
+
         $date = $receipt->receipt_date ?? Carbon::now()->toDateString();
 
-        // Determine COAs
-        $inventoryCoa = ChartOfAccount::where('code', '1140.01')->first(); // inventory
-        $inventoryInTransitCoa = ChartOfAccount::where('code', '1180.01')->first(); // barang dalam perjalanan
+        $defaultInventoryCoa = $this->resolveCoaByCodes(['1140.10', '1140.01']);
+        $defaultUnbilledPurchaseCoa = $this->resolveCoaByCodes(['2190.10', '1180.01']);
 
-        // Calculate total received value
-        $totalValue = 0;
+        $debitTotals = [];
+        $creditTotals = [];
+
         foreach ($receipt->purchaseReceiptItem as $item) {
-            $qtyAccepted = $item->qty_accepted ?? 0;
-            if ($qtyAccepted > 0) {
-                // Get price from purchase order item
-                $poItem = $item->purchaseOrderItem;
-                if ($poItem) {
-                    $totalValue += $qtyAccepted * $poItem->unit_price;
-                }
+            $qtyAccepted = max(0, $item->qty_accepted ?? 0);
+            if ($qtyAccepted <= 0) {
+                continue;
             }
+
+            $poItem = $item->purchaseOrderItem;
+            $unitPrice = $poItem?->unit_price ?? 0;
+            if ($unitPrice <= 0) {
+                continue;
+            }
+
+            $amount = round($qtyAccepted * $unitPrice, 2);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $product = $item->product;
+            $inventoryCoa = $product?->inventoryCoa?->exists ? $product->inventoryCoa : $defaultInventoryCoa;
+            $unbilledPurchaseCoa = $product?->unbilledPurchaseCoa?->exists ? $product->unbilledPurchaseCoa : $defaultUnbilledPurchaseCoa;
+
+            if (! $inventoryCoa || ! $unbilledPurchaseCoa) {
+                continue;
+            }
+
+            $debitTotals[$inventoryCoa->id]['coa'] = $inventoryCoa;
+            $debitTotals[$inventoryCoa->id]['amount'] = ($debitTotals[$inventoryCoa->id]['amount'] ?? 0) + $amount;
+
+            $creditTotals[$unbilledPurchaseCoa->id]['coa'] = $unbilledPurchaseCoa;
+            $creditTotals[$unbilledPurchaseCoa->id]['amount'] = ($creditTotals[$unbilledPurchaseCoa->id]['amount'] ?? 0) + $amount;
+        }
+
+        if (empty($debitTotals) || empty($creditTotals)) {
+            return ['status' => 'skipped', 'message' => 'No journal entries generated'];
         }
 
         $entries = [];
 
-        // Debit Inventory
-        if ($totalValue > 0 && $inventoryCoa) {
+        foreach ($debitTotals as $debitData) {
             $entries[] = JournalEntry::create([
-                'coa_id' => $inventoryCoa->id,
+                'coa_id' => $debitData['coa']->id,
                 'date' => $date,
                 'reference' => $receipt->receipt_number,
                 'description' => 'Purchase Receipt - Inventory for ' . $receipt->receipt_number,
-                'debit' => $totalValue,
+                'debit' => round($debitData['amount'], 2),
                 'credit' => 0,
                 'journal_type' => 'purchase',
                 'source_type' => PurchaseReceipt::class,
@@ -75,23 +112,21 @@ class PurchaseReceiptService
             ]);
         }
 
-        // Credit Inventory in Transit
-        if ($totalValue > 0 && $inventoryInTransitCoa) {
+        foreach ($creditTotals as $creditData) {
             $entries[] = JournalEntry::create([
-                'coa_id' => $inventoryInTransitCoa->id,
+                'coa_id' => $creditData['coa']->id,
                 'date' => $date,
                 'reference' => $receipt->receipt_number,
-                'description' => 'Purchase Receipt - Inventory in Transit for ' . $receipt->receipt_number,
+                'description' => 'Purchase Receipt - Unbilled Purchase for ' . $receipt->receipt_number,
                 'debit' => 0,
-                'credit' => $totalValue,
+                'credit' => round($creditData['amount'], 2),
                 'journal_type' => 'purchase',
                 'source_type' => PurchaseReceipt::class,
                 'source_id' => $receipt->id,
             ]);
         }
 
-        // Validate balance before creating entries
-        if (!$this->validateJournalBalance($entries)) {
+        if (! $this->validateJournalBalance($entries)) {
             return ['status' => 'error', 'message' => 'Journal entries are not balanced'];
         }
 
@@ -117,5 +152,24 @@ class PurchaseReceiptService
         }
 
         return abs($totalDebit - $totalCredit) < 0.01; // allow small floating point differences
+    }
+
+    protected function resolveCoaByCodes(array $codes): ?ChartOfAccount
+    {
+        foreach ($codes as $code) {
+            if (! $code) {
+                continue;
+            }
+
+            if (! array_key_exists($code, self::$coaCache)) {
+                self::$coaCache[$code] = ChartOfAccount::where('code', $code)->first();
+            }
+
+            if (self::$coaCache[$code]) {
+                return self::$coaCache[$code];
+            }
+        }
+
+        return null;
     }
 }

@@ -56,9 +56,12 @@ class BillOfMaterial extends Model
      */
     public function calculateTotalCost(): float
     {
-        $materialCost = $this->items()->sum(function ($item) {
-            return $item->quantity * ($item->product->cost_price ?? 0);
-        });
+        $materialCost = $this->items()
+            ->with('product')
+            ->get()
+            ->sum(function ($item) {
+                return (float) $item->quantity * (float) ($item->product->cost_price ?? 0);
+            });
 
         return $materialCost + $this->labor_cost + $this->overhead_cost;
     }

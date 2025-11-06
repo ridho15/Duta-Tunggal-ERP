@@ -11,6 +11,13 @@ use Illuminate\Support\Carbon;
 
 class DeliveryOrderService
 {
+    /**
+     * Lightweight cache so repeated COA lookups by code stay fast.
+     *
+     * @var array<string, ?ChartOfAccount>
+     */
+    protected static array $coaCache = [];
+
     public function updateStatus($deliveryOrder, $status)
     {
         $deliveryOrder->update([
@@ -61,33 +68,63 @@ class DeliveryOrderService
             return ['status' => 'skipped', 'message' => 'Delivery order already posted to ledger'];
         }
 
+        $deliveryOrder->loadMissing([
+            'deliveryOrderItem.product.inventoryCoa',
+            'deliveryOrderItem.product.cogsCoa',
+        ]);
+
         $date = $deliveryOrder->delivery_date ?? Carbon::now()->toDateString();
 
-        // Determine COAs
-        $inventoryCoa = ChartOfAccount::where('code', '1140.01')->first(); // inventory
-        $cogsCoa = ChartOfAccount::where('code', '5000')->first(); // Cost of Goods Sold
+        $defaultInventoryCoa = $this->resolveCoaByCodes(['1140.10', '1140.01']);
+        $defaultCogsCoa = $this->resolveCoaByCodes(['5000']);
 
-        // Calculate total delivered value (COGS)
-        $totalValue = 0;
+        $debitTotals = [];
+        $creditTotals = [];
+
         foreach ($deliveryOrder->deliveryOrderItem as $item) {
-            $qtyDelivered = $item->quantity ?? 0;
-            if ($qtyDelivered > 0) {
-                // Get cost from product cost_price
-                $costPerUnit = $item->product->cost_price ?? 0;
-                $totalValue += $qtyDelivered * $costPerUnit;
+            $qtyDelivered = max(0, $item->quantity ?? 0);
+            if ($qtyDelivered <= 0) {
+                continue;
             }
+
+            $product = $item->product;
+            $costPerUnit = $product?->cost_price ?? 0;
+            if ($costPerUnit <= 0) {
+                continue;
+            }
+
+            $lineAmount = round($qtyDelivered * $costPerUnit, 2);
+            if ($lineAmount <= 0) {
+                continue;
+            }
+
+            $inventoryCoa = $product?->inventoryCoa?->exists ? $product->inventoryCoa : $defaultInventoryCoa;
+            $cogsCoa = $product?->cogsCoa?->exists ? $product->cogsCoa : $defaultCogsCoa;
+
+            if (! $inventoryCoa || ! $cogsCoa) {
+                continue;
+            }
+
+            $debitTotals[$cogsCoa->id]['coa'] = $cogsCoa;
+            $debitTotals[$cogsCoa->id]['amount'] = ($debitTotals[$cogsCoa->id]['amount'] ?? 0) + $lineAmount;
+
+            $creditTotals[$inventoryCoa->id]['coa'] = $inventoryCoa;
+            $creditTotals[$inventoryCoa->id]['amount'] = ($creditTotals[$inventoryCoa->id]['amount'] ?? 0) + $lineAmount;
         }
 
-        $entryData = [];
+        if (empty($debitTotals) || empty($creditTotals)) {
+            return ['status' => 'skipped', 'message' => 'No journal entries generated'];
+        }
 
-        // Debit COGS (Cost of Goods Sold)
-        if ($totalValue > 0 && $cogsCoa) {
-            $entryData[] = [
-                'coa_id' => $cogsCoa->id,
+        $plannedEntries = [];
+
+        foreach ($debitTotals as $debitData) {
+            $plannedEntries[] = [
+                'coa_id' => $debitData['coa']->id,
                 'date' => $date,
                 'reference' => $deliveryOrder->do_number,
                 'description' => 'Delivery Order - Cost of Goods Sold for ' . $deliveryOrder->do_number,
-                'debit' => $totalValue,
+                'debit' => round($debitData['amount'], 2),
                 'credit' => 0,
                 'journal_type' => 'sales',
                 'source_type' => DeliveryOrder::class,
@@ -95,29 +132,26 @@ class DeliveryOrderService
             ];
         }
 
-        // Credit Inventory
-        if ($totalValue > 0 && $inventoryCoa) {
-            $entryData[] = [
-                'coa_id' => $inventoryCoa->id,
+        foreach ($creditTotals as $creditData) {
+            $plannedEntries[] = [
+                'coa_id' => $creditData['coa']->id,
                 'date' => $date,
                 'reference' => $deliveryOrder->do_number,
                 'description' => 'Delivery Order - Inventory reduction for ' . $deliveryOrder->do_number,
                 'debit' => 0,
-                'credit' => $totalValue,
+                'credit' => round($creditData['amount'], 2),
                 'journal_type' => 'sales',
                 'source_type' => DeliveryOrder::class,
                 'source_id' => $deliveryOrder->id,
             ];
         }
 
-        // Validate balance
-        if (!$this->validateJournalBalance($entryData)) {
+        if (! $this->validateJournalBalance($plannedEntries)) {
             return ['status' => 'error', 'message' => 'Journal entries are not balanced'];
         }
 
-        // Create entries
         $entries = [];
-        foreach ($entryData as $data) {
+        foreach ($plannedEntries as $data) {
             $entries[] = JournalEntry::create($data);
         }
 
@@ -143,5 +177,24 @@ class DeliveryOrderService
         }
 
         return abs($totalDebit - $totalCredit) < 0.01; // allow small floating point differences
+    }
+
+    protected function resolveCoaByCodes(array $codes): ?ChartOfAccount
+    {
+        foreach ($codes as $code) {
+            if (! $code) {
+                continue;
+            }
+
+            if (! array_key_exists($code, self::$coaCache)) {
+                self::$coaCache[$code] = ChartOfAccount::where('code', $code)->first();
+            }
+
+            if (self::$coaCache[$code]) {
+                return self::$coaCache[$code];
+            }
+        }
+
+        return null;
     }
 }

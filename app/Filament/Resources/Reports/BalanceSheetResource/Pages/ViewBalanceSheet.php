@@ -91,11 +91,18 @@ class ViewBalanceSheet extends Page
         $debit = (float) (clone $query)->sum('debit');
         $credit = (float) (clone $query)->sum('credit');
 
-        return match ($coa->type) {
-            'Asset', 'Expense' => $debit - $credit,
-            'Contra Asset', 'Liability', 'Equity', 'Revenue' => -$debit + $credit,
-            default => $debit - $credit,
+        // Calculate period activity
+        $netActivity = $debit - $credit;
+
+        // Apply normal balance sign to period activity
+        $sign = match ($coa->type) {
+            'Asset', 'Expense' => 1,  // Debit normal: + (debits - credits)
+            'Contra Asset', 'Liability', 'Equity', 'Revenue' => -1, // Credit normal: - (debits - credits)
+            default => 1,
         };
+
+        // Balance = Opening Balance + (Period Activity * Sign)
+        return $coa->opening_balance + ($netActivity * $sign);
     }
 
     protected function detailByParent($accounts, Carbon $asOf, string $positiveFor): array
@@ -137,10 +144,11 @@ class ViewBalanceSheet extends Page
             foreach ($list as $coa) {
                 $balance = $this->sumBalance(collect([$coa]), $asOf);
                 
-                // If this is a Retained Earnings account, add the calculated retained earnings
-                if (str_contains(strtolower($coa->name), 'ditahan') || str_contains(strtolower($coa->name), 'retained')) {
-                    $balance += $retainedEarnings;
-                }
+                // Note: Retained earnings is calculated separately and added to equity total,
+                // so don't add it here to avoid double-counting
+                // if (str_contains(strtolower($coa->name), 'ditahan') || str_contains(strtolower($coa->name), 'retained')) {
+                //     $balance += $retainedEarnings;
+                // }
                 
                 $sign = 1; // keep positive presentation for equity
                 $items[] = [
@@ -171,7 +179,23 @@ class ViewBalanceSheet extends Page
         }
         $rev = (float) (clone $revQ)->sum('credit') - (float) (clone $revQ)->sum('debit');
         $exp = (float) (clone $expQ)->sum('debit') - (float) (clone $expQ)->sum('credit');
-        return $rev - $exp;
+        $retainedEarnings = $rev - $exp;
+        
+        // Only adjust for opening balance imbalance if there are transactions
+        // If no transactions exist, retained earnings should be 0
+        $hasTransactions = JournalEntry::count() > 0;
+        if ($hasTransactions) {
+            // Adjust for opening balance imbalance
+            // If opening assets > opening liabilities + equity, reduce retained earnings
+            $openingAssets = ChartOfAccount::whereIn('type', ['Asset', 'Contra Asset'])->sum('opening_balance');
+            $openingLiabilities = ChartOfAccount::where('type', 'Liability')->sum('opening_balance');
+            $openingEquity = ChartOfAccount::where('type', 'Equity')->sum('opening_balance');
+            $openingImbalance = $openingAssets - $openingLiabilities - $openingEquity;
+            
+            return $retainedEarnings - $openingImbalance;
+        }
+        
+        return $retainedEarnings;
     }
 
     protected function getCurrentEarnings(Carbon $asOf): float

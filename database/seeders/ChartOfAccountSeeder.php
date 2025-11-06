@@ -61,6 +61,7 @@ class ChartOfAccountSeeder extends Seeder
             '1140' => 'PERSEDIAAN',
             '1140.01' => 'PERSEDIAAN BARANG DAGANGAN',
             '1140.02' => 'PERSEDIAAN BARANG PRODUKSI',
+            '1140.10' => 'PERSEDIAAN BARANG DAGANGAN - DEFAULT PRODUK',
             '1150' => 'UANG MUKA',
             '1150.01' => 'UANG MUKA PEMBELIAN BARANG DAGANG',
             '1150.02' => 'UANG MUKA PEMBELIAN NON BARANG DAGANG',
@@ -80,6 +81,7 @@ class ChartOfAccountSeeder extends Seeder
             '1170.06' => 'PPN MASUKAN',
             '1180' => 'AKTIVA LANCAR LAINNYA',
             '1180.01' => 'BARANG DALAM PERJALANAN',
+            '1180.10' => 'BARANG TERKIRIM - DEFAULT PRODUK',
             '1200' => 'AKTIVA TETAP',
             '1210' => 'HARGA PEROLEHAN ASET TETAP',
             '1210.01' => 'PERALATAN KANTOR (OE)',
@@ -146,6 +148,8 @@ class ChartOfAccountSeeder extends Seeder
             '2200' => 'HUTANG JANGKA PANJANG',
             '2210' => 'HUTANG IMBALAN PASCA KERJA',
             '2220' => 'HUTANG JANGKA PANJANG LAINNYA',
+            '2190' => 'KEWAJIBAN PEMBELIAN LAINNYA',
+            '2190.10' => 'PEMBELIAN BELUM TERTAGIH - DEFAULT PRODUK',
         ];
 
         $equityAccounts = [
@@ -160,8 +164,10 @@ class ChartOfAccountSeeder extends Seeder
         $expenseAccounts = [
             '5000' => 'HPP',
             '5100' => 'HPP / HARGA POKOK PEMBELIAN BARANG DAGANGAN',
+            '5100.10' => 'HPP BARANG DAGANGAN - DEFAULT PRODUK',
             '5110' => 'POTONGAN PEMBELIAN BARANG DAGANGAN',
             '5120' => 'RETUR PEMBELIAN BARANG DAGANGAN',
+            '5120.10' => 'RETUR PEMBELIAN BARANG DAGANGAN - DEFAULT PRODUK',
             '5130' => 'BEA MASUK',
             '5200' => 'HPP / HARGA POKOK PEMBELIAN BARANG PRODUKSI',
             '5210' => 'POTONGAN PEMBELIAN BARANG DAGANGAN',
@@ -261,8 +267,11 @@ class ChartOfAccountSeeder extends Seeder
         $revenueAccounts = [
             '4000' => 'PENJUALAN',
             '4100' => 'PENJUALAN BARANG DAGANGAN',
+            '4100.10' => 'PENJUALAN BARANG DAGANGAN - DEFAULT PRODUK',
             '4110' => 'POTONGAN PENJUALAN BARANG DAGANGAN',
+            '4110.10' => 'POTONGAN PENJUALAN BARANG DAGANGAN - DEFAULT PRODUK',
             '4120' => 'RETUR PENJUALAN BARANG DAGANGAN',
+            '4120.10' => 'RETUR PENJUALAN BARANG DAGANGAN - DEFAULT PRODUK',
             '4200' => 'PENJUALAN BARANG PRODUKSI',
             '4210' => 'POTONGAN PENJUALAN BARANG PRODUKSI',
             '4220' => 'RETUR PENJUALAN BARANG PRODUKSI',

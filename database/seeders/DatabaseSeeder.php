@@ -38,6 +38,7 @@ class DatabaseSeeder extends Seeder
             DriverSeeder::class,
             VehicleSeeder::class,
             ProductSeeder::class,
+            BillOfMaterialSeeder::class,
             
             // Inventory & Warehouse
             WarehouseSeeder::class,

@@ -24,8 +24,8 @@ class MasterDataSeeder extends Seeder
 
         // Create currencies
         $currencies = [
-            ['code' => 'IDR', 'name' => 'Indonesian Rupiah', 'symbol' => 'Rp', 'is_default' => true],
-            ['code' => 'USD', 'name' => 'US Dollar', 'symbol' => '$', 'is_default' => false],
+            ['code' => 'IDR', 'name' => 'Indonesian Rupiah', 'symbol' => 'Rp'],
+            ['code' => 'USD', 'name' => 'US Dollar', 'symbol' => '$'],
         ];
 
         foreach ($currencies as $currencyData) {

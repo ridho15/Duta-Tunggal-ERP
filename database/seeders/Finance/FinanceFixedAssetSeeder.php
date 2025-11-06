@@ -89,8 +89,8 @@ class FinanceFixedAssetSeeder extends Seeder
                 );
 
                 $reference = 'JE-DEP-' . $asset->id . '-' . $periodDate->format('Ym');
-                $this->context->recordJournalEntry($reference . '-EXP', '6311', $periodDate, $monthly, 0, 'Beban penyusutan ' . $asset->name);
-                $this->context->recordJournalEntry($reference . '-ACC', '1220.01', $periodDate, 0, $monthly, 'Akumulasi penyusutan ' . $asset->name);
+                $this->context->recordJournalEntry($reference, '6311', $periodDate, $monthly, 0, 'Beban penyusutan ' . $asset->name);
+                $this->context->recordJournalEntry($reference, '1220.01', $periodDate, 0, $monthly, 'Akumulasi penyusutan ' . $asset->name);
             }
 
             $asset->updateAccumulatedDepreciation();
