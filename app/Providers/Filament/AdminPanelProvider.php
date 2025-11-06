@@ -10,6 +10,10 @@ use Filament\Widgets\AccountWidget;
 use App\Filament\Pages\MyDashboard;
 use App\Filament\Pages\ArApManagementPage;
 use App\Filament\Pages\DepositSummaryPage;
+use App\Filament\Pages\BalanceSheetPage;
+use App\Filament\Pages\BukuBesarPage;
+use App\Filament\Pages\IncomeStatementPage;
+use App\Filament\Pages\RekonsiliasiBankPage;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -40,11 +44,15 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Blue,
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
-            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
+            // ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages') // Commented out to avoid Livewire component conflicts
             ->pages([
                 MyDashboard::class,
                 ArApManagementPage::class,
                 DepositSummaryPage::class,
+                BalanceSheetPage::class,
+                BukuBesarPage::class,
+                IncomeStatementPage::class,
+                RekonsiliasiBankPage::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
