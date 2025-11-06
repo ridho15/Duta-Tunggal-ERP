@@ -37,7 +37,7 @@ class ReturnProductItemFactory extends Factory
                 $deliveryOrder = \App\Models\DeliveryOrder::factory()->create();
                 $deliveryOrderItem = \App\Models\DeliveryOrderItem::factory()->create([
                     'delivery_order_id' => $deliveryOrder->id,
-                    'quantity' => $this->faker->numberBetween(5, 20),
+                    // Don't specify quantity here - let DeliveryOrderItemFactory calculate it
                 ]);
             }
         }
