@@ -118,10 +118,10 @@ class OrderRequestResource extends Resource
                     ->badge(),
                 TextColumn::make('orderRequestItem')
                     ->label('Items')
-                    ->formatStateUsing(function ($state) {
-                        return "({$state->product->sku}) {$state->product->name}";
+                    ->formatStateUsing(function ($record) {
+                        $itemCount = $record->orderRequestItem()->count();
+                        return $itemCount . ' item' . ($itemCount !== 1 ? 's' : '');
                     })
-                    ->searchable()
                     ->badge(),
                 TextColumn::make('createdBy.name')
                     ->label('Created By')

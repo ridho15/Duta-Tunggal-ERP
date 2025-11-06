@@ -40,7 +40,7 @@ class MasterDataSeeder extends Seeder
             ['code' => '1-1000', 'name' => 'Kas', 'type' => 'Asset', 'parent_id' => null],
             ['code' => '1-1100', 'name' => 'Bank', 'type' => 'Asset', 'parent_id' => null],
             ['code' => '1-1200', 'name' => 'Piutang Usaha', 'type' => 'Asset', 'parent_id' => null],
-            ['code' => '1-1300', 'name' => 'Persediaan', 'type' => 'Asset', 'parent_id' => null],
+            ['code' => '1-1300', 'name' => 'Persediaan', 'type' => 'Asset', 'parent_id' => null, 'is_current' => 1],
             ['code' => '1-1400', 'name' => 'Penyesuaian Piutang', 'type' => 'Asset', 'parent_id' => null],
             
             // Liabilities
@@ -57,7 +57,7 @@ class MasterDataSeeder extends Seeder
         ];
 
         foreach ($accounts as $accountData) {
-            ChartOfAccount::firstOrCreate(['code' => $accountData['code']], $accountData);
+            ChartOfAccount::updateOrCreate(['code' => $accountData['code']], $accountData);
         }
 
         // Create warehouses

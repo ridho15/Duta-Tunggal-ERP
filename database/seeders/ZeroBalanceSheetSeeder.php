@@ -6,6 +6,8 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use App\Models\InventoryStock;
+use App\Observers\InventoryStockObserver;
 
 class ZeroBalanceSheetSeeder extends Seeder
 {
@@ -95,6 +97,17 @@ class ZeroBalanceSheetSeeder extends Seeder
     {
         $this->command?->info('Preparing zero balance sheet environment...');
 
+        // Temporarily disable InventoryStockObserver to prevent journal entries during seeding
+        InventoryStock::withoutEvents(function () {
+            $this->performSeeding();
+        });
+    }
+
+    /**
+     * Perform the actual seeding operations.
+     */
+    private function performSeeding(): void
+    {
         $cleared = $this->cleanupTransactionalData();
         $this->resetChartOfAccounts();
 

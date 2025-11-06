@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Observers\InventoryStockObserver;
 use App\Traits\LogsGlobalActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,13 @@ class InventoryStock extends Model
         'qty_min',
         'rak_id', // nullable,
     ];
+
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::observe(InventoryStockObserver::class);
+    }
 
     public function product()
     {

@@ -53,18 +53,18 @@ class InventoryFinanceImpactTest extends TestCase
         ]);
 
         // Find inventory COA (Persediaan)
-        $inventoryCoa = ChartOfAccount::where('code', 'like', '1-13%')->first();
+        $inventoryCoa = ChartOfAccount::where('code', '1140')->first();
         $this->assertNotNull($inventoryCoa, 'Inventory COA should exist');
 
         // Find cash COA
-        $cashCoa = ChartOfAccount::where('code', 'like', '1-10%')->first();
+        $cashCoa = ChartOfAccount::where('code', '1111')->first();
         $this->assertNotNull($cashCoa, 'Cash COA should exist');
 
         // Calculate total inventory value (assume cost_price from products)
         $totalInventoryValue = Product::sum('cost_price') * 10; // Assume 10 units each
 
         // Create journal entries for opening inventory balance
-        JournalEntry::create([
+        $inventoryEntry = JournalEntry::create([
             'coa_id' => $inventoryCoa->id,
             'date' => now()->format('Y-m-d'),
             'reference' => 'INV-OPEN-001',
@@ -76,7 +76,7 @@ class InventoryFinanceImpactTest extends TestCase
             'source_id' => 1,
         ]);
 
-        JournalEntry::create([
+        $cashEntry = JournalEntry::create([
             'coa_id' => $cashCoa->id,
             'date' => now()->format('Y-m-d'),
             'reference' => 'INV-OPEN-001',
@@ -87,6 +87,11 @@ class InventoryFinanceImpactTest extends TestCase
             'source_type' => 'manual',
             'source_id' => 1,
         ]);
+
+        // Debug: Check if entries were created
+        $this->assertNotNull($inventoryEntry, 'Inventory journal entry should be created');
+        $this->assertNotNull($cashEntry, 'Cash journal entry should be created');
+        $this->assertEquals(2, JournalEntry::count(), 'Should have 2 journal entries');
 
         // Get balance sheet after journal entries
         $balanceSheetService = app(BalanceSheetService::class);
@@ -116,9 +121,9 @@ class InventoryFinanceImpactTest extends TestCase
         ]);
 
         // Find relevant COAs
-        $inventoryCoa = ChartOfAccount::where('code', 'like', '1-13%')->first();
-        $cashCoa = ChartOfAccount::where('code', 'like', '1-10%')->first();
-        $accountsPayableCoa = ChartOfAccount::where('code', 'like', '2-10%')->first();
+        $inventoryCoa = ChartOfAccount::where('code', '1140')->first();
+        $cashCoa = ChartOfAccount::where('code', '1111')->first();
+        $accountsPayableCoa = ChartOfAccount::where('code', '2110')->first();
 
         $this->assertNotNull($inventoryCoa);
         $this->assertNotNull($cashCoa);
@@ -178,9 +183,9 @@ class InventoryFinanceImpactTest extends TestCase
         $this->inventory_opening_balance_affects_balance_sheet_when_journal_entries_created();
 
         // Find COAs
-        $inventoryCoa = ChartOfAccount::where('code', 'like', '1-13%')->first();
-        $cashCoa = ChartOfAccount::where('code', 'like', '1-10%')->first();
-        $salesRevenueCoa = ChartOfAccount::where('code', 'like', '4-10%')->first();
+        $inventoryCoa = ChartOfAccount::where('code', '1140')->first();
+        $cashCoa = ChartOfAccount::where('code', '1111')->first();
+        $salesRevenueCoa = ChartOfAccount::where('code', '4110')->first();
 
         $this->assertNotNull($salesRevenueCoa);
 

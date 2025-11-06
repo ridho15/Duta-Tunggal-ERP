@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Observers;
+
+use App\Models\ChartOfAccount;
+use App\Models\InventoryStock;
+use App\Models\JournalEntry;
+use Illuminate\Support\Facades\Log;
+
+class InventoryStockObserver
+{
+    /**
+     * Handle the InventoryStock "created" event.
+     */
+    public function created(InventoryStock $inventoryStock): void
+    {
+        // Calculate inventory value: qty_available * cost_price
+        $inventoryValue = $inventoryStock->qty_available * $inventoryStock->product->cost_price;
+
+        if ($inventoryValue <= 0) {
+            return; // No need to create journal entry for zero value
+        }
+
+        // Find inventory COA (Persediaan)
+        $inventoryCoa = ChartOfAccount::where('code', '1-1300')->first();
+        if (!$inventoryCoa) {
+            // Try alternative codes used in different seeders
+            $inventoryCoa = ChartOfAccount::where('code', '1140')->first();
+        }
+        if (!$inventoryCoa) {
+            return; // COA not found, skip
+        }
+
+        // Find equity COA (Modal) for credit side
+        $equityCoa = ChartOfAccount::where('code', '3100')->first();
+        if (!$equityCoa) {
+            // Try alternative codes
+            $equityCoa = ChartOfAccount::where('code', '3-1001')->first();
+        }
+        if (!$equityCoa) {
+            // Try another alternative
+            $equityCoa = ChartOfAccount::where('code', '3110')->first();
+        }
+        if (!$equityCoa) {
+            return; // No equity COA found
+        }
+
+        // Create journal entry for opening inventory balance
+        $debitEntry = JournalEntry::create([
+            'coa_id' => $inventoryCoa->id,
+            'date' => now(),
+            'reference' => 'INV-OPEN-' . $inventoryStock->id,
+            'description' => 'Opening Inventory Balance - ' . $inventoryStock->product->name,
+            'debit' => $inventoryValue,
+            'credit' => 0,
+            'journal_type' => 'opening_balance',
+            'source_type' => InventoryStock::class,
+            'source_id' => $inventoryStock->id,
+        ]);
+
+        $creditEntry = JournalEntry::create([
+            'coa_id' => $equityCoa->id,
+            'date' => now(),
+            'reference' => 'INV-OPEN-' . $inventoryStock->id,
+            'description' => 'Opening Inventory Balance - ' . $inventoryStock->product->name,
+            'debit' => 0,
+            'credit' => $inventoryValue,
+            'journal_type' => 'opening_balance',
+            'source_type' => InventoryStock::class,
+            'source_id' => $inventoryStock->id,
+        ]);
+    }
+
+    /**
+     * Handle the InventoryStock "updated" event.
+     */
+    public function updated(InventoryStock $inventoryStock): void
+    {
+        // For simplicity, we can delete old entries and create new ones
+        // In a real scenario, you might want to adjust the balance
+        $this->deleteJournalEntries($inventoryStock);
+        $this->created($inventoryStock);
+    }
+
+    /**
+     * Handle the InventoryStock "deleted" event.
+     */
+    public function deleted(InventoryStock $inventoryStock): void
+    {
+        $this->deleteJournalEntries($inventoryStock);
+    }
+
+    /**
+     * Handle the InventoryStock "restored" event.
+     */
+    public function restored(InventoryStock $inventoryStock): void
+    {
+        $this->created($inventoryStock);
+    }
+
+    /**
+     * Handle the InventoryStock "force deleted" event.
+     */
+    public function forceDeleted(InventoryStock $inventoryStock): void
+    {
+        $this->deleteJournalEntries($inventoryStock);
+    }
+
+    private function deleteJournalEntries(InventoryStock $inventoryStock): void
+    {
+        JournalEntry::where('source_type', InventoryStock::class)
+            ->where('source_id', $inventoryStock->id)
+            ->delete();
+    }
+}
