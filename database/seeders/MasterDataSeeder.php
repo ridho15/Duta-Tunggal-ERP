@@ -6,6 +6,7 @@ use Illuminate\Database\Seeder;
 use App\Models\Customer;
 use App\Models\Supplier;
 use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\ChartOfAccount;
 use App\Models\Warehouse;
 use App\Models\Rak;
@@ -104,6 +105,7 @@ class MasterDataSeeder extends Seeder
                 'code' => 'CUST001',
                 'email' => 'info@majubersama.co.id',
                 'phone' => '021-11111111',
+                'telephone' => '021-11111111',
                 'fax' => '021-11111112',
                 'nik_npwp' => '0123456789012345',
                 'address' => 'Jl. Maju No. 1, Jakarta',
@@ -118,6 +120,7 @@ class MasterDataSeeder extends Seeder
                 'code' => 'CUST002',
                 'email' => 'admin@suksesmakmur.co.id',
                 'phone' => '021-22222222',
+                'telephone' => '021-22222222',
                 'fax' => '021-22222223',
                 'nik_npwp' => '1234567890123456',
                 'address' => 'Jl. Sukses No. 2, Bekasi',
@@ -132,6 +135,7 @@ class MasterDataSeeder extends Seeder
                 'code' => 'CUST003',
                 'email' => 'budi.santoso@gmail.com',
                 'phone' => '081234567890',
+                'telephone' => '021-33333333',
                 'fax' => '021-33333334',
                 'nik_npwp' => '3171234567890001',
                 'address' => 'Jl. Budi No. 3, Tangerang',
@@ -181,52 +185,112 @@ class MasterDataSeeder extends Seeder
             Supplier::firstOrCreate(['email' => $supplierData['email']], $supplierData);
         }
 
+        // Create product categories
+        $productCategories = [
+            [
+                'name' => 'Elektronik',
+                'kode' => 'ELEC',
+                'cabang_id' => 1,
+                'kenaikan_harga' => 0.00,
+            ],
+            [
+                'name' => 'Komputer & Aksesoris',
+                'kode' => 'COMP',
+                'cabang_id' => 1,
+                'kenaikan_harga' => 0.00,
+            ],
+        ];
+
+        foreach ($productCategories as $categoryData) {
+            \App\Models\ProductCategory::firstOrCreate(['kode' => $categoryData['kode']], $categoryData);
+        }
+
         // Create products
         $products = [
             [
                 'sku' => 'PRD001',
                 'name' => 'Laptop Asus ROG',
                 'description' => 'Laptop gaming dengan spesifikasi tinggi',
+                'product_category_id' => 2, // Komputer & Aksesoris
                 'cabang_id' => 1,
                 'cost_price' => 12000000,
                 'sell_price' => 15000000,
-                'uom_id' => 1 // Assuming UOM exists
+                'uom_id' => 1, // Assuming UOM exists
+                'kode_merk' => 'ASUS',
+                'harga_batas' => 0,
+                'item_value' => 0,
+                'tipe_pajak' => 'Non Pajak',
+                'pajak' => 0.00,
+                'jumlah_kelipatan_gudang_besar' => 0,
+                'jumlah_jual_kategori_banyak' => 0,
             ],
             [
                 'sku' => 'PRD002',
                 'name' => 'Mouse Wireless Logitech',
                 'description' => 'Mouse wireless dengan sensor presisi tinggi',
+                'product_category_id' => 2, // Komputer & Aksesoris
                 'cabang_id' => 1,
                 'cost_price' => 500000,
                 'sell_price' => 750000,
-                'uom_id' => 1
+                'uom_id' => 1,
+                'kode_merk' => 'LOGITECH',
+                'harga_batas' => 0,
+                'item_value' => 0,
+                'tipe_pajak' => 'Non Pajak',
+                'pajak' => 0.00,
+                'jumlah_kelipatan_gudang_besar' => 0,
+                'jumlah_jual_kategori_banyak' => 0,
             ],
             [
                 'sku' => 'PRD003',
                 'name' => 'Keyboard Mechanical',
                 'description' => 'Keyboard mechanical dengan blue switch',
+                'product_category_id' => 2, // Komputer & Aksesoris
                 'cabang_id' => 1,
                 'cost_price' => 800000,
                 'sell_price' => 1200000,
-                'uom_id' => 1
+                'uom_id' => 1,
+                'kode_merk' => 'GENERIC',
+                'harga_batas' => 0,
+                'item_value' => 0,
+                'tipe_pajak' => 'Non Pajak',
+                'pajak' => 0.00,
+                'jumlah_kelipatan_gudang_besar' => 0,
+                'jumlah_jual_kategori_banyak' => 0,
             ],
             [
                 'sku' => 'PRD004',
                 'name' => 'Monitor LED 24 inch',
                 'description' => 'Monitor LED full HD 24 inch',
+                'product_category_id' => 2, // Komputer & Aksesoris
                 'cabang_id' => 1,
                 'cost_price' => 2000000,
                 'sell_price' => 2800000,
-                'uom_id' => 1
+                'uom_id' => 1,
+                'kode_merk' => 'GENERIC',
+                'harga_batas' => 0,
+                'item_value' => 0,
+                'tipe_pajak' => 'Non Pajak',
+                'pajak' => 0.00,
+                'jumlah_kelipatan_gudang_besar' => 0,
+                'jumlah_jual_kategori_banyak' => 0,
             ],
             [
                 'sku' => 'PRD005',
                 'name' => 'Printer Canon',
                 'description' => 'Printer inkjet Canon untuk kantor',
+                'product_category_id' => 1, // Elektronik
                 'cabang_id' => 1,
                 'cost_price' => 1500000,
                 'sell_price' => 2200000,
-                'uom_id' => 1
+                'uom_id' => 1,
+                'kode_merk' => 'CANON',
+                'harga_batas' => 0,
+                'item_value' => 0,
+                'tipe_pajak' => 'Non Pajak',
+                'pajak' => 0.00,
+                'jumlah_kelipatan_gudang_besar' => 0,
+                'jumlah_jual_kategori_banyak' => 0,
             ],
         ];
 
@@ -240,15 +304,13 @@ class MasterDataSeeder extends Seeder
             InventoryStock::firstOrCreate([
                 'product_id' => $product->id,
                 'warehouse_id' => $warehouse->id,
-                'rak_id' => $rak->id,
             ], [
                 'product_id' => $product->id,
                 'warehouse_id' => $warehouse->id,
                 'rak_id' => $rak->id,
                 'qty_available' => rand(50, 200),
                 'qty_reserved' => 0,
-                'qty_sold' => 0,
-                'last_updated' => now(),
+                'qty_min' => 10,
             ]);
         }
 
