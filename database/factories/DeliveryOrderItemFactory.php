@@ -58,11 +58,21 @@ class DeliveryOrderItemFactory extends Factory
             }
         }
 
+        // Calculate remaining quantity available for delivery
+        $alreadyDeliveredQty = $saleOrderItem->deliveryOrderItems()
+            ->whereHas('deliveryOrder', function ($query) {
+                $query->whereNotIn('status', ['cancelled', 'rejected']);
+            })
+            ->sum('quantity');
+
+        $remainingQty = max(0, $saleOrderItem->quantity - $alreadyDeliveredQty);
+        $deliveryQty = $remainingQty > 0 ? $this->faker->numberBetween(1, $remainingQty) : 1;
+
         return [
             'delivery_order_id' => $deliveryOrder->id,
             'sale_order_item_id' => $saleOrderItem->id,
             'product_id' => $saleOrderItem->product_id,
-            'quantity' => $saleOrderItem->quantity,
+            'quantity' => $deliveryQty,
             'reason' => $this->faker->sentence()
         ];
     }
