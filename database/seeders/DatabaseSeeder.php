@@ -19,21 +19,49 @@ class DatabaseSeeder extends Seeder
         // User::factory(10)->create();
 
         $this->call([
+            // Core System Setup
             PermissionSeeder::class,
             RoleSeeder::class,
             UserSeeder::class,
+            
+            // Master Data
             CurrencySeeder::class,
             UnitOfMeasureSeeder::class,
+            CabangSeeder::class, // ✅ TAMBAHKAN: Data cabang untuk multi-cabang
+            ChartOfAccountSeeder::class, // ✅ TAMBAHKAN: COA lengkap
+            MasterDataSeeder::class, // ✅ TAMBAHKAN: Data master lengkap
+            
+            // Business Entities
             ProductCategorySeeder::class,
             CustomerSeeder::class,
             SupplierSeeder::class,
             DriverSeeder::class,
             VehicleSeeder::class,
             ProductSeeder::class,
+            
+            // Inventory & Warehouse
             WarehouseSeeder::class,
             RakSeeder::class,
+            InventoryStockSeeder::class, // ✅ TAMBAHKAN: Stok inventory
+            
+            // Sales & Purchase Flow
+            OrderRequestSeeder::class, // ✅ TAMBAHKAN: Purchase requests
+            OrderRequestItemSeeder::class, // ✅ TAMBAHKAN: Purchase request items
+            QuotationSeeder::class, // ✅ TAMBAHKAN: Quotations
+            QuotationItemSeeder::class, // ✅ TAMBAHKAN: Quotation items
+            PurchaseOrderSeeder::class, // ✅ TAMBAHKAN: Purchase orders
+            PurchaseOrderItemSeeder::class, // ✅ TAMBAHKAN: Purchase order items
+            SaleOrderSeeder::class, // ✅ TAMBAHKAN: Sales orders
+            SaleOrderItemSeeder::class, // ✅ TAMBAHKAN: Sales order items
+            
+            // Operations
             DeliveryOrderSeeder::class,
             SuratJalanSeeder::class,
+            ReturnProductSeeder::class, // ✅ TAMBAHKAN: Product returns
+            ReturnProductItemSeeder::class, // ✅ TAMBAHKAN: Return items
+            StockMovementSeeder::class, // ✅ TAMBAHKAN: Stock movements
+            
+            // Finance
             CashBankDemoSeeder::class,
             BankReconciliationDemoSeeder::class,
             FinanceSeeder::class,
