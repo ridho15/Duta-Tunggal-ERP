@@ -459,7 +459,14 @@ class InvoiceResource extends Resource
                         };
                     })
                     ->formatStateUsing(function ($state) {
-                        return Str::upper($state);
+                        return match ($state) {
+                            'draft' => 'DRAF',
+                            'sent' => 'TERKIRIM',
+                            'paid' => 'DIBAYAR',
+                            'partially_paid' => 'DIBAYAR SEBAGIAN',
+                            'overdue' => 'TERLAMBAT',
+                            default => '-'
+                        };
                     }),
                 TextColumn::make('created_at')
                     ->dateTime()
