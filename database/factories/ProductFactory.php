@@ -6,6 +6,7 @@ use App\Models\Cabang;
 use App\Models\ChartOfAccount;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\Supplier;
 use App\Models\UnitOfMeasure;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -29,6 +30,7 @@ class ProductFactory extends Factory
             'sku' => 'SKU-' . $this->faker->unique()->numerify('###'),
             'name' => 'Produk ' . $this->faker->word,
             'cabang_id' => $cabang->id,
+            'supplier_id' => Supplier::inRandomOrder()->first()->id ?? Supplier::factory()->create()->id,
             'product_category_id' => $category->id,
             'uom_id' => optional(UnitOfMeasure::inRandomOrder()->first())->id ?? UnitOfMeasure::factory()->create()->id,
             'cost_price' => $this->faker->randomFloat(2, 5000, 100000),

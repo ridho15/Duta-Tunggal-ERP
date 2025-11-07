@@ -264,6 +264,61 @@ class VoucherRequestService
     }
 
     /**
+     * Validate voucher usage for cash/bank transaction
+     */
+    public function validateVoucherUsage(VoucherRequest $voucherRequest, float $amount, string $usageType = 'single_use'): bool
+    {
+        if (!$voucherRequest->isApproved()) {
+            throw new \Exception('Voucher belum disetujui');
+        }
+
+        if ($usageType === 'single_use') {
+            // Single use: check if voucher has been used at all
+            $hasBeenUsed = CashBankTransaction::where('voucher_request_id', $voucherRequest->id)->exists();
+            if ($hasBeenUsed) {
+                throw new \Exception('Voucher ini sudah digunakan sebelumnya (single use)');
+            }
+
+            // Check if amount matches voucher amount
+            if ($amount != $voucherRequest->amount) {
+                throw new \Exception('Untuk voucher single use, jumlah transaksi harus sama dengan nominal voucher');
+            }
+        } else {
+            // Multi use: check remaining amount
+            $remainingAmount = $voucherRequest->getRemainingAmount();
+            if ($amount > $remainingAmount) {
+                throw new \Exception("Jumlah transaksi melebihi sisa voucher. Sisa voucher: " . formatCurrency($remainingAmount));
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Get available vouchers for selection
+     */
+    public function getAvailableVouchers(array $filters = []): \Illuminate\Database\Eloquent\Collection
+    {
+        $query = VoucherRequest::approved();
+
+        // Apply filters
+        if (isset($filters['cabang_id'])) {
+            $query->where('cabang_id', $filters['cabang_id']);
+        }
+
+        if (isset($filters['amount'])) {
+            $query->where('amount', '>=', $filters['amount']);
+        }
+
+        $vouchers = $query->orderBy('voucher_date', 'desc')->get();
+
+        // Filter vouchers that can still be used
+        return $vouchers->filter(function ($voucher) {
+            return $voucher->canBeUsed();
+        });
+    }
+
+    /**
      * Get statistics untuk dashboard
      */
     public function getStatistics(array $filters = []): array

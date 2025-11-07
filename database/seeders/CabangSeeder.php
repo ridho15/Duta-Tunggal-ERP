@@ -13,59 +13,101 @@ class CabangSeeder extends Seeder
      */
     public function run(): void
     {
-        // Create cabangs with unique kode values using updateOrCreate
+        $this->command->info('Seeding cabang data...');
+
+        // Define static cabang data for consistent seeding
+        $staticCabangs = [
+            [
+                'kode' => 'CBG-001',
+                'nama' => 'Cabang Pusat Jakarta',
+                'alamat' => 'Jl. Sudirman No. 1, Jakarta Pusat',
+                'telepon' => '021-1234567',
+                'kenaikan_harga' => 0,
+                'status' => true,
+                'warna_background' => '#007bff',
+                'tipe_penjualan' => 'Semua',
+                'kode_invoice_pajak' => 'INV-PJK-001',
+                'kode_invoice_non_pajak' => 'INV-NPJK-001',
+                'kode_invoice_pajak_walkin' => 'INV-WPJK-001',
+                'nama_kwitansi' => 'Kwitansi Cabang Pusat',
+                'label_invoice_pajak' => 'Faktur Pajak',
+                'label_invoice_non_pajak' => 'Faktur Non Pajak',
+                'lihat_stok_cabang_lain' => true,
+            ],
+            [
+                'kode' => 'CBG-002',
+                'nama' => 'Cabang Surabaya',
+                'alamat' => 'Jl. Tunjungan No. 45, Surabaya',
+                'telepon' => '031-7654321',
+                'kenaikan_harga' => 5.0,
+                'status' => true,
+                'warna_background' => '#28a745',
+                'tipe_penjualan' => 'Semua',
+                'kode_invoice_pajak' => 'INV-PJK-002',
+                'kode_invoice_non_pajak' => 'INV-NPJK-002',
+                'kode_invoice_pajak_walkin' => 'INV-WPJK-002',
+                'nama_kwitansi' => 'Kwitansi Cabang Surabaya',
+                'label_invoice_pajak' => 'Faktur Pajak',
+                'label_invoice_non_pajak' => 'Faktur Non Pajak',
+                'lihat_stok_cabang_lain' => false,
+            ],
+        ];
+
+        // Seed static cabangs first
         $created = 0;
-        $attempts = 0;
-        $maxAttempts = 100; // Prevent infinite loops
-
-        while ($created < 20 && $attempts < $maxAttempts) {
-            $attempts++;
-
-            // Generate fake data
-            $kode = 'CBG-' . fake()->unique()->numerify('###');
-            $nama = 'Cabang ' . fake()->city;
-            $alamat = fake()->address;
-            $telepon = fake()->phoneNumber;
-            $kenaikan_harga = fake()->randomFloat(2, 0, 20);
-            $status = fake()->boolean(50);
-            $warna_background = fake()->safeHexColor;
-            $tipe_penjualan = fake()->randomElement(['Semua', 'Pajak', 'Non Pajak']);
-            $kode_invoice_pajak = 'INV-PJK-' . fake()->unique()->numerify('###');
-            $kode_invoice_non_pajak = 'INV-NPJK-' . fake()->unique()->numerify('###');
-            $kode_invoice_pajak_walkin = 'INV-WPJK-' . fake()->unique()->numerify('###');
-            $nama_kwitansi = 'Kwitansi ' . fake()->company;
-            $label_invoice_pajak = 'Pajak ' . fake()->word;
-            $label_invoice_non_pajak = 'Non Pajak ' . fake()->word;
-            $lihat_stok_cabang_lain = fake()->boolean;
-
-            // Try to create or update cabang
+        foreach ($staticCabangs as $cabangData) {
             $cabang = \App\Models\Cabang::updateOrCreate(
-                ['kode' => $kode],
-                [
-                    'nama' => $nama,
-                    'alamat' => $alamat,
-                    'telepon' => $telepon,
-                    'kenaikan_harga' => $kenaikan_harga,
-                    'status' => $status,
-                    'warna_background' => $warna_background,
-                    'tipe_penjualan' => $tipe_penjualan,
-                    'kode_invoice_pajak' => $kode_invoice_pajak,
-                    'kode_invoice_non_pajak' => $kode_invoice_non_pajak,
-                    'kode_invoice_pajak_walkin' => $kode_invoice_pajak_walkin,
-                    'nama_kwitansi' => $nama_kwitansi,
-                    'label_invoice_pajak' => $label_invoice_pajak,
-                    'label_invoice_non_pajak' => $label_invoice_non_pajak,
-                    'logo_invoice_non_pajak' => null,
-                    'lihat_stok_cabang_lain' => $lihat_stok_cabang_lain,
-                ]
+                ['kode' => $cabangData['kode']],
+                $cabangData
             );
 
-            // If this is a new record (not updated), count it
             if ($cabang->wasRecentlyCreated) {
                 $created++;
             }
         }
 
-        $this->command->info("Created/updated {$created} cabang records after {$attempts} attempts.");
+        // Generate additional random cabangs if needed
+        $targetTotal = 20;
+        $currentTotal = \App\Models\Cabang::count();
+
+        if ($currentTotal < $targetTotal) {
+            $remaining = $targetTotal - $currentTotal;
+            $additionalCreated = 0;
+            $attempts = 0;
+            $maxAttempts = $remaining * 2; // Allow some retries for unique kode
+
+            while ($additionalCreated < $remaining && $attempts < $maxAttempts) {
+                $attempts++;
+
+                $cabang = \App\Models\Cabang::updateOrCreate(
+                    ['kode' => 'CBG-' . fake()->unique()->numerify('###')],
+                    [
+                        'nama' => 'Cabang ' . fake()->city,
+                        'alamat' => fake()->address,
+                        'telepon' => fake()->phoneNumber,
+                        'kenaikan_harga' => fake()->randomFloat(2, 0, 20),
+                        'status' => fake()->boolean(80), // 80% active
+                        'warna_background' => fake()->safeHexColor,
+                        'tipe_penjualan' => fake()->randomElement(['Semua', 'Pajak', 'Non Pajak']),
+                        'kode_invoice_pajak' => 'INV-PJK-' . fake()->unique()->numerify('###'),
+                        'kode_invoice_non_pajak' => 'INV-NPJK-' . fake()->unique()->numerify('###'),
+                        'kode_invoice_pajak_walkin' => 'INV-WPJK-' . fake()->unique()->numerify('###'),
+                        'nama_kwitansi' => 'Kwitansi ' . fake()->company,
+                        'label_invoice_pajak' => 'Pajak ' . fake()->word,
+                        'label_invoice_non_pajak' => 'Non Pajak ' . fake()->word,
+                        'logo_invoice_non_pajak' => null,
+                        'lihat_stok_cabang_lain' => fake()->boolean(30), // 30% can see other branch stock
+                    ]
+                );
+
+                if ($cabang->wasRecentlyCreated) {
+                    $additionalCreated++;
+                }
+            }
+
+            $created += $additionalCreated;
+        }
+
+        $this->command->info("Successfully seeded cabang data. Created/updated {$created} records. Total cabang: " . \App\Models\Cabang::count());
     }
 }

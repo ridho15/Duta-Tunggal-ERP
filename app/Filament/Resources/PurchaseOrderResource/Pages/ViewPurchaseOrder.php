@@ -83,7 +83,7 @@ class ViewPurchaseOrder extends ViewRecord
                                     'completed_by' => Auth::user()->id,
                                 ]);
                                 foreach ($record->purchaseOrderItem as $item) {
-                                    $total = \App\Http\Controllers\HelperController::hitungSubtotal((int)$item->quantity, (int)$item->unit_price, (int)$item->discount, (int)$item->tax);
+                                    $total = \App\Http\Controllers\HelperController::hitungSubtotal((int)$item->quantity, (int)$item->unit_price, (int)$item->discount, (int)$item->tax, $item->tipe_pajak);
 
                                     $asset = Asset::create([
                                         'name' => $item->product->name,

@@ -138,7 +138,7 @@ class BillOfMaterialResource extends Resource
                                     ->label('Biaya Tenaga Kerja Langsung (TKL)')
                                     ->helperText('Biaya tenaga kerja untuk memproduksi produk ini')
                                     ->numeric()
-                                    ->prefix('Rp')
+                                    ->indonesianMoney()
                                     ->default(0)
                                     ->reactive()
                                     ->afterStateUpdated(fn ($set, $get) => self::updateTotalCost($set, $get)),
@@ -146,7 +146,7 @@ class BillOfMaterialResource extends Resource
                                     ->label('Biaya Overhead')
                                     ->numeric()
                                     ->default(0)
-                                    ->prefix('Rp')
+                                    ->indonesianMoney()
                                     ->afterStateUpdated(fn ($state, $set, $get) => self::updateTotalCost($set, $get)),
                                 Placeholder::make('material_cost_display')
                                     ->label('Biaya Material')
@@ -308,7 +308,7 @@ class BillOfMaterialResource extends Resource
                                 TextInput::make('unit_price')
                                     ->label('Harga per Satuan')
                                     ->numeric()
-                                    ->prefix('Rp')
+                                    ->indonesianMoney()
                                     ->disabled()
                                     ->dehydrated()
                                     ->reactive()
@@ -321,7 +321,7 @@ class BillOfMaterialResource extends Resource
                                 TextInput::make('subtotal')
                                     ->label('Subtotal')
                                     ->numeric()
-                                    ->prefix('Rp')
+                                    ->indonesianMoney()
                                     ->disabled()
                                     ->dehydrated()
                                     ->reactive(),

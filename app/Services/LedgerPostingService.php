@@ -45,8 +45,12 @@ class LedgerPostingService
 
         $entries = [];
 
-        // Debit Inventory or Fixed Asset
-        if ($subtotal > 0 && $debitCoa) {
+        // For purchase invoices, inventory recognition now happens through QC approval
+        // So we skip creating inventory debit entries here
+        $isPurchaseInvoice = $invoice->from_model_type === 'App\\Models\\PurchaseOrder';
+        
+        // Debit Inventory or Fixed Asset (skip for purchase invoices - inventory recognized via QC)
+        if (!$isPurchaseInvoice && $subtotal > 0 && $debitCoa) {
             $description = $isAssetPurchase ? 'Purchase - Fixed Asset for ' . $invoice->invoice_number : 'Purchase - Inventory for ' . $invoice->invoice_number;
             $entries[] = JournalEntry::create([
                 'coa_id' => $debitCoa->id,
@@ -61,8 +65,8 @@ class LedgerPostingService
             ]);
         }
 
-        // Debit PPN Masukan
-        if ($tax > 0 && $ppnMasukanCoa) {
+        // Debit PPN Masukan (skip for purchase invoices - tax recognized via QC)
+        if (!$isPurchaseInvoice && $tax > 0 && $ppnMasukanCoa) {
             $entries[] = JournalEntry::create([
                 'coa_id' => $ppnMasukanCoa->id,
                 'date' => $date,
@@ -77,18 +81,58 @@ class LedgerPostingService
         }
 
         // Credit Accounts Payable
-        if ($total > 0 && $utangCoa) {
+        $accountsPayableCredit = $subtotal + $tax;
+        if ($accountsPayableCredit > 0 && $utangCoa) {
             $entries[] = JournalEntry::create([
                 'coa_id' => $utangCoa->id,
                 'date' => $date,
                 'reference' => $invoice->invoice_number,
                 'description' => 'Accounts Payable for ' . $invoice->invoice_number,
                 'debit' => 0,
-                'credit' => $total,
+                'credit' => $accountsPayableCredit,
                 'journal_type' => 'purchase',
                 'source_type' => Invoice::class,
                 'source_id' => $invoice->id,
             ]);
+        }
+
+        // Handle other fees (biaya lain) from purchase order
+        if ($invoice->from_model_type === 'App\\Models\\PurchaseOrder') {
+            $purchaseOrder = $invoice->fromModel;
+            if ($purchaseOrder && $purchaseOrder->exists) {
+                foreach ($purchaseOrder->purchaseOrderBiaya as $biaya) {
+                    if ($biaya->masuk_invoice == 1 && $biaya->coa) {
+                        $biayaAmount = ($biaya->total * $biaya->currency->to_rupiah);
+                        if ($biayaAmount > 0) {
+                            // Debit expense account for the cost
+                            $entries[] = JournalEntry::create([
+                                'coa_id' => $biaya->coa_id,
+                                'date' => $date,
+                                'reference' => $invoice->invoice_number,
+                                'description' => 'Purchase cost - ' . $biaya->nama_biaya . ' for ' . $invoice->invoice_number,
+                                'debit' => $biayaAmount,
+                                'credit' => 0,
+                                'journal_type' => 'purchase',
+                                'source_type' => Invoice::class,
+                                'source_id' => $invoice->id,
+                            ]);
+
+                            // Credit Accounts Payable for the cost
+                            $entries[] = JournalEntry::create([
+                                'coa_id' => $utangCoa->id,
+                                'date' => $date,
+                                'reference' => $invoice->invoice_number,
+                                'description' => 'Accounts Payable for ' . $biaya->nama_biaya . ' - ' . $invoice->invoice_number,
+                                'debit' => 0,
+                                'credit' => $biayaAmount,
+                                'journal_type' => 'purchase',
+                                'source_type' => Invoice::class,
+                                'source_id' => $invoice->id,
+                            ]);
+                        }
+                    }
+                }
+            }
         }
 
         return ['status' => 'posted', 'entries' => $entries];
@@ -109,7 +153,7 @@ class LedgerPostingService
 
         // Determine COAs
         $utangCoa = ChartOfAccount::where('code', '2110')->first();
-        $bankCoa = $payment->coa ?? ChartOfAccount::where('code', '1112.01')->first();
+        $bankCoa = $payment->coa_id ? $payment->coa : ChartOfAccount::where('code', '1112.01')->first();
 
         $entries = [];
 

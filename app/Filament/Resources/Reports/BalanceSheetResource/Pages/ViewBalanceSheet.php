@@ -50,6 +50,9 @@ class ViewBalanceSheet extends Page
     {
         $asOf = $this->asOfDate ? Carbon::parse($this->asOfDate)->endOfDay() : now()->endOfDay();
 
+        // Check for unbalanced journal entries
+        $unbalancedEntries = $this->getUnbalancedJournalEntries($asOf);
+
         // Group COA types for Balance Sheet
         $assets = ChartOfAccount::whereIn('type', ['Asset', 'Contra Asset'])->get();
         $liabilities = ChartOfAccount::where('type', 'Liability')->get();
@@ -73,6 +76,8 @@ class ViewBalanceSheet extends Page
             'liab_total' => $liabTotal,
             'equity_total' => $equityTotal,
             'balanced' => abs(($assetTotal) - ($liabTotal + $equityTotal)) < 0.01,
+            'unbalanced_entries' => $unbalancedEntries,
+            'has_unbalanced_entries' => !empty($unbalancedEntries),
         ];
     }
 
@@ -278,5 +283,98 @@ class ViewBalanceSheet extends Page
             'equity_total' => $equityTotal,
             'balanced' => abs(($assetTotal) - ($liabTotal + $equityTotal)) < 0.01,
         ];
+    }
+
+    protected function getUnbalancedJournalEntries(Carbon $asOf): array
+    {
+        // Get all unique transaction_ids that have journal entries up to the asOf date
+        $transactionIds = JournalEntry::where('date', '<=', $asOf)
+            ->whereNotNull('transaction_id')
+            ->distinct()
+            ->pluck('transaction_id')
+            ->toArray();
+
+        $unbalancedEntries = [];
+
+        foreach ($transactionIds as $transactionId) {
+            $entries = JournalEntry::where('transaction_id', $transactionId)
+                ->where('date', '<=', $asOf)
+                ->get();
+
+            $totalDebit = $entries->sum('debit');
+            $totalCredit = $entries->sum('credit');
+
+            // Check if transaction is not balanced (debit != credit)
+            if (abs($totalDebit - $totalCredit) > 0.01) {
+                $unbalancedEntries[] = [
+                    'transaction_id' => $transactionId,
+                    'entries' => $entries,
+                    'total_debit' => $totalDebit,
+                    'total_credit' => $totalCredit,
+                    'difference' => $totalDebit - $totalCredit,
+                ];
+            }
+        }
+
+        return $unbalancedEntries;
+    }
+
+    public function fixUnbalancedEntry($transactionId, $action = 'delete')
+    {
+        $entries = JournalEntry::where('transaction_id', $transactionId)->get();
+
+        if ($entries->isEmpty()) {
+            $this->notify('error', 'Transaction not found');
+            return;
+        }
+
+        $totalDebit = $entries->sum('debit');
+        $totalCredit = $entries->sum('credit');
+        $difference = $totalDebit - $totalCredit;
+
+        if (abs($difference) < 0.01) {
+            $this->notify('info', 'Transaction is already balanced');
+            return;
+        }
+
+        if ($action === 'delete') {
+            // Delete all entries in the unbalanced transaction
+            JournalEntry::where('transaction_id', $transactionId)->delete();
+            $this->notify('success', 'Unbalanced transaction deleted successfully');
+        } elseif ($action === 'correct') {
+            // Create a correcting entry
+            $correctingCoa = ChartOfAccount::where('code', '3100')->first(); // Retained Earnings as default
+
+            if ($difference > 0) {
+                // Debit > Credit, need credit entry
+                JournalEntry::create([
+                    'coa_id' => $correctingCoa->id,
+                    'date' => now(),
+                    'reference' => 'CORRECTION-' . $transactionId,
+                    'description' => 'Correcting entry for unbalanced transaction ' . $transactionId,
+                    'debit' => 0,
+                    'credit' => abs($difference),
+                    'journal_type' => 'correction',
+                    'transaction_id' => $transactionId,
+                ]);
+            } else {
+                // Credit > Debit, need debit entry
+                JournalEntry::create([
+                    'coa_id' => $correctingCoa->id,
+                    'date' => now(),
+                    'reference' => 'CORRECTION-' . $transactionId,
+                    'description' => 'Correcting entry for unbalanced transaction ' . $transactionId,
+                    'debit' => abs($difference),
+                    'credit' => 0,
+                    'journal_type' => 'correction',
+                    'transaction_id' => $transactionId,
+                ]);
+            }
+
+            $this->notify('success', 'Correcting entry created successfully');
+        }
+
+        // Refresh the page data
+        $this->reset();
     }
 }

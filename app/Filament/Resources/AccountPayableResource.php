@@ -33,7 +33,7 @@ class AccountPayableResource extends Resource
 
     protected static ?string $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 1;
 
     public static function form(Form $form): Form
     {
@@ -74,16 +74,16 @@ class AccountPayableResource extends Resource
                             ->relationship('supplier', 'name'),
                         TextInput::make('total')
                             ->required()
-                            ->prefix('Rp')
+                            ->indonesianMoney()
                             ->numeric(),
                         TextInput::make('paid')
                             ->required()
-                            ->prefix('Rp')
+                            ->indonesianMoney()
                             ->numeric()
                             ->default(0.00),
                         TextInput::make('remaining')
                             ->required()
-                            ->prefix('Rp')
+                            ->indonesianMoney()
                             ->numeric(),
                         Checkbox::make('status')
                             ->label('Lunas / Belum Lunas')
@@ -138,33 +138,33 @@ class AccountPayableResource extends Resource
                     ->label('Total Amount')
                     ->sortable()
                     ->searchable()
-                    ->money('idr')
+                    ->money('IDR')
                     ->summarize([
                         Tables\Columns\Summarizers\Sum::make()
-                            ->money('idr')
+                            ->money('IDR')
                             ->label('Total AP')
                     ]),
                     
                 TextColumn::make('paid')
                     ->label('Paid Amount')
                     ->sortable()
-                    ->money('idr')
+                    ->money('IDR')
                     ->color('success')
                     ->summarize([
                         Tables\Columns\Summarizers\Sum::make()
-                            ->money('idr')
+                            ->money('IDR')
                             ->label('Total Paid')
                     ]),
                     
                 TextColumn::make('remaining')
                     ->label('Outstanding')
                     ->sortable()
-                    ->money('idr')
+                    ->money('IDR')
                     ->color(fn ($state) => $state > 0 ? 'warning' : 'success')
                     ->weight('bold')
                     ->summarize([
                         Tables\Columns\Summarizers\Sum::make()
-                            ->money('idr')
+                            ->money('IDR')
                             ->label('Total Outstanding')
                     ]),
                     
@@ -291,11 +291,11 @@ class AccountPayableResource extends Resource
                                 Forms\Components\TextInput::make('amount_from')
                                     ->label('Amount From')
                                     ->numeric()
-                                    ->prefix('Rp'),
+                                    ->indonesianMoney(),
                                 Forms\Components\TextInput::make('amount_to')
                                     ->label('Amount To')
                                     ->numeric()
-                                    ->prefix('Rp'),
+                                    ->indonesianMoney(),
                             ])
                     ])
                     ->query(function (Builder $query, array $data): Builder {

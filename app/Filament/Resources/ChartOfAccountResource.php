@@ -33,10 +33,10 @@ class ChartOfAccountResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-chart-pie';
 
-    protected static ?string $navigationGroup = 'Finance';
+    protected static ?string $navigationGroup = 'Master Data';
 
     // Position Finance group as the 6th group
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 11;
 
     public static function form(Form $form): Form
     {
@@ -94,25 +94,25 @@ class ChartOfAccountResource extends Resource
                     ->label('Saldo Awal')
                     ->numeric()
                     ->default(0)
-                    ->prefix('Rp')
+                    ->indonesianMoney()
                     ->maxLength(255),
                 TextInput::make('debit')
                     ->label('Debit')
                     ->numeric()
                     ->default(0)
-                    ->prefix('Rp')
+                    ->indonesianMoney()
                     ->maxLength(255),
                 TextInput::make('credit')
                     ->label('Kredit')
                     ->numeric()
                     ->default(0)
-                    ->prefix('Rp')
+                    ->indonesianMoney()
                     ->maxLength(255),
                 TextInput::make('ending_balance')
                     ->label('Saldo Akhir')
                     ->numeric()
                     ->default(0)
-                    ->prefix('Rp')
+                    ->indonesianMoney()
                     ->disabled()
                     ->dehydrated(false)
                     ->helperText('Otomatis dihitung berdasarkan jenis akun'),

@@ -24,6 +24,7 @@ class JournalEntry extends Model
         'project_id',
         'source_type',
         'source_id',
+        'transaction_id',
         // Bank reconciliation fields
         'bank_recon_id', // reference to reconciliation batch
         'bank_recon_status', // null|matched|cleared

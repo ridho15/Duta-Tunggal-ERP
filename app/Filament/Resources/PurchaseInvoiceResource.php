@@ -39,7 +39,7 @@ class PurchaseInvoiceResource extends Resource
     protected static ?string $modelLabel = 'Invoice Pembelian';
     protected static ?string $pluralModelLabel = 'Invoice Pembelian';
     protected static ?string $navigationGroup = 'Finance';
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 9;
 
     public static function form(Form $form): Form
     {
@@ -265,7 +265,7 @@ class PurchaseInvoiceResource extends Resource
                                             ->default('Biaya Lain'),
                                         TextInput::make('amount')
                                             ->label('Jumlah')
-                                            ->prefix('Rp.')
+                                            ->indonesianMoney()
                                             ->numeric()
                                             ->required()
                                             ->default(0)
@@ -292,7 +292,7 @@ class PurchaseInvoiceResource extends Resource
                             ->schema([
                                 TextInput::make('dpp')
                                     ->label('DPP')
-                                    ->prefix('Rp.')
+                                    ->indonesianMoney()
                                     ->numeric()
                                     ->readonly(),
                                     
@@ -341,7 +341,7 @@ class PurchaseInvoiceResource extends Resource
                             ->schema([
                                 TextInput::make('total')
                                     ->label('')
-                                    ->prefix('Rp.')
+                                    ->indonesianMoney()
                                     ->numeric()
                                     ->readonly()
                                     ->extraAttributes(['class' => 'text-lg font-bold']),

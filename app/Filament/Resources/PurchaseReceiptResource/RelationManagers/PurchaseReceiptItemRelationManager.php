@@ -5,15 +5,17 @@ namespace App\Filament\Resources\PurchaseReceiptResource\RelationManagers;
 use App\Models\Currency;
 use App\Models\QualityControl;
 use App\Services\QualityControlService;
+use App\Services\PurchaseReceiptService;
 use Filament\Forms;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
-use Filament\Notifications\Notification;
+use App\Notifications\FilamentDatabaseNotification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
+use Filament\Facades\Filament;
 use Filament\Tables\Actions\Action;
 use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Actions\BulkActionGroup;
@@ -191,12 +193,41 @@ class PurchaseReceiptItemRelationManager extends RelationManager
                         ->requiresConfirmation()
                         ->action(function ($record) {
                             $qualityControlService = app(QualityControlService::class);
+                            $purchaseReceiptService = app(PurchaseReceiptService::class);
+                            
                             $record->update([
                                 'is_sent' => 1
                             ]);
 
-                            $qualityControlService->createQCFromPurchaseReceiptItem($record);
-                            Notification::make()
+                            // Create temporary procurement journal entry
+                            $result = $purchaseReceiptService->sendItemToQualityControl($record);
+                            
+                            // Send journal entry notification if entries were created
+                            if (isset($result['status']) && $result['status'] === 'posted') {
+                                Filament::auth()->user()->notify(new FilamentDatabaseNotification(
+                                    title: 'Journal Entry Dibuat',
+                                    body: 'Journal entry baru: ' . $record->product->name . ' dikirim ke QC',
+                                    icon: 'heroicon-o-document-text',
+                                    color: 'success',
+                                    actions: [
+                                        [
+                                            'label' => 'Lihat Detail',
+                                            'url' => '/admin/resources/journal-entries?tableSearch=' . urlencode($record->purchaseReceipt->receipt_number),
+                                            'markAsRead' => true,
+                                        ]
+                                    ]
+                                ));
+                            }
+                            
+                            // Create QC record
+                            $qualityControlService->createQCFromPurchaseReceiptItem($record, [
+                                'inspected_by' => Filament::auth()->id(),
+                            ]);
+
+                            // Update purchase receipt status based on QC items
+                            $record->purchaseReceipt->updateStatusBasedOnQCItems();
+                            
+                            \Filament\Notifications\Notification::make()
                                 ->title("Success")
                                 ->color('success')
                                 ->body('Berhasil mengirimkan data ke quality control')

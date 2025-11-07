@@ -16,7 +16,7 @@ class InventoryCardResource extends Resource
 
     protected static ?string $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 21;
 
     protected static ?string $slug = 'reports/inventory-card';
 

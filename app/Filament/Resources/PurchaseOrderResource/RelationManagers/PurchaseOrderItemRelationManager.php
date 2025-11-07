@@ -95,7 +95,7 @@ class PurchaseOrderItemRelationManager extends RelationManager
                                 ]);
                                 $set('subtotal', $subtotal);
                             })
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->default(0),
                         TextInput::make('discount')
                             ->label('Discount')
@@ -109,7 +109,7 @@ class PurchaseOrderItemRelationManager extends RelationManager
                                 ]);
                                 $set('subtotal', $subtotal);
                             })
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->default(0),
                         TextInput::make('tax')
                             ->label('Tax')
@@ -123,12 +123,12 @@ class PurchaseOrderItemRelationManager extends RelationManager
                                 ]);
                                 $set('subtotal', $subtotal);
                             })
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->default(0),
                         TextInput::make('subtotal')
                             ->label('Sub Total')
                             ->reactive()
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->default(0)
                             ->readOnly(),
                         Radio::make('tipe_pajak')
@@ -173,7 +173,7 @@ class PurchaseOrderItemRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('unit_price')
                     ->label('Unit Price')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable(),
                 TextColumn::make('discount')
                     ->label('Discount')

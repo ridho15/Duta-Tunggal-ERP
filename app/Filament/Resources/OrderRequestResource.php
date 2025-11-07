@@ -9,8 +9,10 @@ use App\Models\OrderRequest;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
+use App\Models\Warehouse;
 use App\Services\OrderRequestService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Filament\Forms\Components\Actions\Action as FormAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Fieldset;
 use Filament\Forms\Components\Repeater;
@@ -52,12 +54,31 @@ class OrderRequestResource extends Resource
                         TextInput::make('request_number')
                             ->required()
                             ->unique(ignoreRecord: true)
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->suffixAction(
+                                FormAction::make('generateRequestNumber')
+                                    ->icon('heroicon-o-arrow-path')
+                                    ->action(function ($set) {
+                                        $set('request_number', HelperController::generateRequestNumber());
+                                    })
+                            ),
                         Select::make('warehouse_id')
                             ->label('Warehouse')
                             ->preload()
                             ->searchable()
                             ->relationship('warehouse', 'name')
+                            ->getOptionLabelFromRecordUsing(function ($record) {
+                                return "({$record->kode}) {$record->name}";
+                            })
+                            ->getSearchResultsUsing(function (string $search) {
+                                return Warehouse::where('name', 'like', "%{$search}%")
+                                    ->orWhere('kode', 'like', "%{$search}%")
+                                    ->limit(50)
+                                    ->get()
+                                    ->mapWithKeys(function ($warehouse) {
+                                        return [$warehouse->id => "({$warehouse->kode}) {$warehouse->name}"];
+                                    });
+                            })
                             ->required(),
                         DatePicker::make('request_date')
                             ->required(),
@@ -76,6 +97,15 @@ class OrderRequestResource extends Resource
                                     ->relationship('product', 'id')
                                     ->getOptionLabelFromRecordUsing(function (Product $product) {
                                         return "({$product->sku}) {$product->name}";
+                                    })
+                                    ->getSearchResultsUsing(function (string $search) {
+                                        return Product::where('name', 'like', "%{$search}%")
+                                            ->orWhere('sku', 'like', "%{$search}%")
+                                            ->limit(50)
+                                            ->get()
+                                            ->mapWithKeys(function ($product) {
+                                                return [$product->id => "({$product->sku}) {$product->name}"];
+                                            });
                                     })
                                     ->required(),
                                 TextInput::make('quantity')
@@ -185,17 +215,36 @@ class OrderRequestResource extends Resource
                         ->requiresConfirmation()
                         ->form([
                             Select::make('supplier_id')
-                                ->label('Supplier')
-                                ->preload()
-                                ->searchable()
-                                ->options(function () {
-                                    return Supplier::select(['id', 'name'])->get()->pluck('name', 'id');
-                                })->required(),
-                            TextInput::make('po_number')
-                                ->label('PO Number')
-                                ->string()
-                                ->maxLength(255)
-                                ->required(),
+                        ->label('Supplier')
+                        ->preload()
+                        ->searchable()
+                        ->options(function () {
+                            return Supplier::select(['id', 'name', 'code'])->get()->mapWithKeys(function ($supplier) {
+                                return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
+                            });
+                        })
+                        ->getSearchResultsUsing(function (string $search) {
+                            return Supplier::where('name', 'like', "%{$search}%")
+                                ->orWhere('code', 'like', "%{$search}%")
+                                ->limit(50)
+                                ->get()
+                                ->mapWithKeys(function ($supplier) {
+                                    return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
+                                });
+                        })
+                        ->required(),
+                    TextInput::make('po_number')
+                        ->label('PO Number')
+                        ->string()
+                        ->maxLength(255)
+                        ->required()
+                        ->suffixAction(
+                            FormAction::make('generatePoNumber')
+                                ->icon('heroicon-o-arrow-path')
+                                ->action(function ($set) {
+                                    $set('po_number', HelperController::generatePoNumber());
+                                })
+                        ),
                             DatePicker::make('order_date')
                                 ->label('Order Date')
                                 ->required(),

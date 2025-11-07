@@ -19,9 +19,10 @@ class BukuBesarPage extends Page
 
     protected static ?int $navigationSort = 6;
 
-    public ?int $coa_id = null;
-    public ?string $start_date = null;
-    public ?string $end_date = null;
+    public $coa_id = null;
+    public $start_date = null;
+    public $end_date = null;
+    public $view_mode = 'by_coa'; // 'by_coa', 'all'
 
     public function mount(Request $request): void
     {
@@ -53,29 +54,20 @@ class BukuBesarPage extends Page
     }
 
     /**
-     * Helper to quickly select a COA that has journal entries so users can
-     * preview the Buku Besar when no account is chosen yet.
-     */
-    public function showSample(): void
-    {
-        Log::info('[BukuBesarPage] showSample() called');
-        
-        $sample = ChartOfAccount::whereHas('journalEntry')->first();
-        if ($sample) {
-            Log::info('[BukuBesarPage] Sample found: ' . $sample->code . ' - ' . $sample->name);
-            $this->coa_id = $sample->id;
-        } else {
-            Log::warning('[BukuBesarPage] No sample COA with transactions found');
-        }
-    }
-
-    /**
      * Livewire hook when coa_id is updated from the frontend.
      * We log it to help debugging whether Livewire receives the change.
      */
     public function updatedCoaId($value): void
     {
         Log::info('[BukuBesarPage] updatedCoaId called with value: ' . var_export($value, true));
+        $this->view_mode = 'by_coa';
+    }
+
+    public function showAll(): void
+    {
+        Log::info('[BukuBesarPage] showAll() called');
+        $this->coa_id = null;
+        $this->view_mode = 'all';
     }
 
     public function safeText(?string $value, ?string $context = null): string

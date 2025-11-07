@@ -49,7 +49,7 @@ class CustomerReceiptResource extends Resource
 
     protected static ?string $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 3;
 
     public static function form(Form $form): Form
     {
@@ -260,7 +260,7 @@ class CustomerReceiptResource extends Resource
                                 TextInput::make('total_payment')
                                     ->label('Total Pembayaran')
                                     ->required()
-                                    ->prefix('Rp.')
+                                    ->indonesianMoney()
                                     ->numeric()
                                     ->reactive()
                                     ->disabled(false) // Allow JavaScript to update this field

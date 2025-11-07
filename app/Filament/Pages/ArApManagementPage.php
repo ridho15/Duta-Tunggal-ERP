@@ -296,18 +296,18 @@ class ArApManagementPage extends Page implements HasTable
                 
             TextColumn::make('total')
                 ->label('Total')
-                ->money('idr')
+                ->money('IDR')
                 ->sortable(),
                 
             TextColumn::make('paid')
                 ->label('Paid')
-                ->money('idr')
+                ->money('IDR')
                 ->sortable()
                 ->color('success'),
                 
             TextColumn::make('remaining')
                 ->label('Outstanding')
-                ->money('idr')
+                ->money('IDR')
                 ->sortable()
                 ->color(fn ($state) => $state > 0 ? 'warning' : 'success')
                 ->weight('bold'),

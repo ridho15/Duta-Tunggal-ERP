@@ -63,9 +63,9 @@ class IncomeStatementService
         // OPERATING PROFIT (Laba Operasional) = Gross Profit - Operating Expenses
         $operatingProfit = $grossProfit - $totalOperatingExpenses;
 
-        // 4. OTHER INCOME/EXPENSE (Pendapatan/Beban Lain-lain) - prefix: 7xxxx
+        // 4. OTHER INCOME/EXPENSE (Pendapatan/Beban Lain-lain) - prefix: 7xxxx & 8xxxx
     $otherIncome = $this->getAccountsByCodePrefix('7', 'Revenue', $startDate, $endDate, $cabangId, $totalSalesRevenue);
-    $otherExpense = $this->getAccountsByCodePrefix('7', 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
+    $otherExpense = $this->getAccountsByCodePrefixes(['7', '8'], 'Expense', $startDate, $endDate, $cabangId, $totalSalesRevenue);
     $totalOtherIncome = (float) $otherIncome->sum('balance');
     $totalOtherExpense = (float) $otherExpense->sum('balance');
         $netOtherIncomeExpense = $totalOtherIncome - $totalOtherExpense;
@@ -231,6 +231,35 @@ class IncomeStatementService
                 'percentage_of_revenue' => $percentageOfRevenue,
             ];
         })->filter(fn($acc) => $acc['balance'] != 0); // Only show accounts with activity
+    }
+
+    /**
+     * Get accounts by multiple code prefixes and type with calculated balances
+     * 
+     * @param array $codePrefixes e.g., ['7', '8']
+     * @param string $type 'Revenue' or 'Expense'
+     * @param string $startDate
+     * @param string $endDate
+     * @param int|null $cabangId
+     * @param float $totalRevenue Total revenue untuk perhitungan persentase
+     * @return Collection
+     */
+    protected function getAccountsByCodePrefixes(
+        array $codePrefixes, 
+        string $type, 
+        string $startDate, 
+        string $endDate, 
+        ?int $cabangId = null,
+        float $totalRevenue = 0
+    ): Collection {
+        $allAccounts = collect();
+
+        foreach ($codePrefixes as $prefix) {
+            $accounts = $this->getAccountsByCodePrefix($prefix, $type, $startDate, $endDate, $cabangId, $totalRevenue);
+            $allAccounts = $allAccounts->merge($accounts);
+        }
+
+        return $allAccounts;
     }
 
     /**

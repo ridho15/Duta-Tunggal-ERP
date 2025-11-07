@@ -76,6 +76,11 @@ class VoucherRequest extends Model
         return $this->belongsTo(CashBankTransaction::class, 'cash_bank_transaction_id');
     }
 
+    public function cashBankTransactions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CashBankTransaction::class, 'voucher_request_id');
+    }
+
     public function cabang(): BelongsTo
     {
         return $this->belongsTo(Cabang::class, 'cabang_id');
@@ -182,17 +187,35 @@ class VoucherRequest extends Model
         };
     }
 
-    protected static function booted()
+    /**
+     * Get total amount used from this voucher across all transactions
+     */
+    public function getTotalAmountUsed(): float
     {
-        static::creating(function ($model) {
-            try {
-                if (auth()->check()) {
-                    $model->created_by = $model->created_by ?? auth()->id();
-                    $model->cabang_id = $model->cabang_id ?? auth()->user()?->cabang_id;
-                }
-            } catch (\Throwable $e) {
-                // swallow: in non-http contexts (seeders/console) auth may not be available
-            }
-        });
+        return $this->cashBankTransactions()->sum('voucher_amount_used') ?? 0;
+    }
+
+    /**
+     * Get remaining voucher amount
+     */
+    public function getRemainingAmount(): float
+    {
+        return $this->amount - $this->getTotalAmountUsed();
+    }
+
+    /**
+     * Check if voucher can still be used (has remaining amount)
+     */
+    public function canBeUsed(): bool
+    {
+        return $this->isApproved() && $this->getRemainingAmount() > 0;
+    }
+
+    /**
+     * Check if voucher is fully used
+     */
+    public function isFullyUsed(): bool
+    {
+        return $this->getRemainingAmount() <= 0;
     }
 }

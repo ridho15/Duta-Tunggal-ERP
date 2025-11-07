@@ -22,7 +22,7 @@ class BankReconciliationResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
     protected static ?string $navigationGroup = 'Finance';
     protected static ?string $modelLabel = 'Rekonsiliasi Bank';
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 13;
 
     public static function form(Form $form): Form
     {
@@ -49,7 +49,7 @@ class BankReconciliationResource extends Resource
                             ->searchable()->required()->columnSpan(6),
                         Forms\Components\DatePicker::make('period_start')->label('Periode Dari')->required()->columnSpan(3),
                         Forms\Components\DatePicker::make('period_end')->label('Sampai')->required()->columnSpan(3),
-                        Forms\Components\TextInput::make('statement_ending_balance')->numeric()->prefix('Rp')->label('Saldo Akhir Rekening Koran')->required()->columnSpan(4),
+                        Forms\Components\TextInput::make('statement_ending_balance')->numeric()->indonesianMoney()->label('Saldo Akhir Rekening Koran')->required()->columnSpan(4),
                         Forms\Components\Textarea::make('notes')->label('Catatan')->columnSpan(8),
                     ]),
                     Forms\Components\Section::make('Transaksi yang Belum Direkonsiliasi')

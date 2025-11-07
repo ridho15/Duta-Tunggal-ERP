@@ -74,7 +74,7 @@ class VoucherRequestResource extends Resource
                                     ->label('Nominal')
                                     ->required()
                                     ->numeric()
-                                    ->prefix('Rp')
+                                    ->indonesianMoney()
                                     ->minValue(0)
                                     ->step(0.01)
                                     ->live(onBlur: true)
@@ -218,6 +218,31 @@ class VoucherRequestResource extends Resource
                             ->label('Total'),
                     ]),
 
+                Tables\Columns\TextColumn::make('total_amount_used')
+                    ->label('Sudah Digunakan')
+                    ->money('IDR')
+                    ->getStateUsing(fn ($record) => $record->getTotalAmountUsed())
+                    ->sortable()
+                    ->toggleable()
+                    ->summarize([
+                        Tables\Columns\Summarizers\Sum::make()
+                            ->money('IDR')
+                            ->label('Total Digunakan'),
+                    ]),
+
+                Tables\Columns\TextColumn::make('remaining_amount')
+                    ->label('Sisa')
+                    ->money('IDR')
+                    ->getStateUsing(fn ($record) => $record->getRemainingAmount())
+                    ->sortable()
+                    ->toggleable()
+                    ->color(fn ($record) => $record->getRemainingAmount() > 0 ? 'success' : 'gray')
+                    ->summarize([
+                        Tables\Columns\Summarizers\Sum::make()
+                            ->money('IDR')
+                            ->label('Total Sisa'),
+                    ]),
+
                 Tables\Columns\BadgeColumn::make('status')
                     ->label('Status')
                     ->colors([
@@ -242,6 +267,13 @@ class VoucherRequestResource extends Resource
                         'cancelled' => 'Cancelled',
                         default => ucfirst($state),
                     }),
+
+                Tables\Columns\TextColumn::make('cash_bank_transactions_count')
+                    ->label('Jml Transaksi')
+                    ->getStateUsing(fn ($record) => $record->cashBankTransactions()->count())
+                    ->badge()
+                    ->color('info')
+                    ->alignCenter(),
 
                 Tables\Columns\TextColumn::make('cabang.nama')
                     ->label('Cabang')
@@ -486,6 +518,15 @@ class VoucherRequestResource extends Resource
                     }),
 
                 Tables\Actions\ViewAction::make(),
+                
+                Tables\Actions\Action::make('view_cash_bank_transactions')
+                    ->label('Lihat Transaksi Kas/Bank')
+                    ->icon('heroicon-o-banknotes')
+                    ->color('info')
+                    ->url(fn (VoucherRequest $record) => route('filament.admin.resources.cash-bank-transactions.index', [
+                        'tableFilters[voucher_request_id][value]' => $record->id
+                    ]))
+                    ->visible(fn (VoucherRequest $record) => $record->cashBankTransactions()->count() > 0),
                 
                 Tables\Actions\EditAction::make()
                     ->visible(fn(VoucherRequest $record) => $record->canBeEdited()),

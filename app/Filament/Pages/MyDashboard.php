@@ -32,7 +32,7 @@ use Filament\Forms\Components\Section;
 use Filament\Forms\Form;
 use Filament\Pages\Dashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
-use Filament\Widgets\AccountWidget;
+// use Filament\Widgets\AccountWidget; // Commented out - widget doesn't exist
 use Illuminate\Support\Facades\Auth;
 
 class MyDashboard extends Dashboard
@@ -42,7 +42,7 @@ class MyDashboard extends Dashboard
     public function getWidgets(): array
     {
         $listWidgets = [];
-        $listWidgets[] = AccountWidget::class;
+        // $listWidgets[] = AccountWidget::class; // Commented out - widget doesn't exist
         if (Auth::user()->hasRole(['Owner', 'Super Admin'])) {
             $listWidgets[] = SaldoStatsOverview::class;
             $listWidgets[] = PenjualanOverview::class;

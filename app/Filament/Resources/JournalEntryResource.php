@@ -27,7 +27,7 @@ class JournalEntryResource extends Resource
 
     protected static ?string $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 8;
 
     public static function form(Form $form): Form
     {
@@ -62,14 +62,14 @@ class JournalEntryResource extends Resource
                             ->numeric()
                             ->default(0)
                             ->required()
-                            ->prefix('Rp'),
+                            ->indonesianMoney(),
                         
                         Forms\Components\TextInput::make('credit')
                             ->label('Credit')
                             ->numeric()
                             ->default(0)
                             ->required()
-                            ->prefix('Rp'),
+                            ->indonesianMoney(),
                         
                         Forms\Components\TextInput::make('journal_type')
                             ->label('Journal Type')

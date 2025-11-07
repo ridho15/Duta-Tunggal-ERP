@@ -247,4 +247,121 @@ class InventoryFinanceImpactTest extends TestCase
         $inventoryAccount = $currentAssets->firstWhere('kode', $inventoryCoa->code);
         $this->assertLessThan(0, $inventoryAccount->balance, 'Inventory should be reduced (credit balance)');
     }
+
+    /** @test */
+    public function purchase_receipt_item_sent_to_qc_creates_temporary_procurement_journal_entries()
+    {
+        // Seed master data
+        $this->seed([
+            \Database\Seeders\ChartOfAccountSeeder::class,
+            \Database\Seeders\ProductSeeder::class,
+            \Database\Seeders\UserSeeder::class,
+            \Database\Seeders\WarehouseSeeder::class,
+            \Database\Seeders\CurrencySeeder::class,
+        ]);
+
+        // Create test data
+        $user = \App\Models\User::first();
+        $product = Product::first();
+        $warehouse = \App\Models\Warehouse::first();
+        $currency = \App\Models\Currency::first();
+
+        // Create purchase order
+        $purchaseOrder = \App\Models\PurchaseOrder::factory()->create([
+            'po_number' => 'PO-QC-TEST-001',
+            'supplier_id' => \App\Models\Supplier::factory()->create()->id,
+            'order_date' => now(),
+            'status' => 'approved',
+        ]);
+
+        $poItem = \App\Models\PurchaseOrderItem::factory()->create([
+            'purchase_order_id' => $purchaseOrder->id,
+            'product_id' => $product->id,
+            'quantity' => 10,
+            'unit_price' => 100000,
+            'discount' => 0,
+            'tax' => 0,
+        ]);
+
+        // Create purchase receipt
+        $purchaseReceipt = \App\Models\PurchaseReceipt::factory()->create([
+            'receipt_number' => 'RN-QC-TEST-001',
+            'purchase_order_id' => $purchaseOrder->id,
+            'receipt_date' => now(),
+            'received_by' => $user->id,
+            'status' => 'draft',
+            'currency_id' => $currency->id,
+            'other_cost' => 0,
+        ]);
+
+        $receiptItem = \App\Models\PurchaseReceiptItem::factory()->create([
+            'purchase_receipt_id' => $purchaseReceipt->id,
+            'purchase_order_item_id' => $poItem->id,
+            'product_id' => $product->id,
+            'qty_received' => 10,
+            'qty_accepted' => 10,
+            'qty_rejected' => 0,
+            'warehouse_id' => $warehouse->id,
+            'is_sent' => false, // Initially not sent to QC
+        ]);
+
+        // Verify no journal entries exist initially
+        $this->assertDatabaseCount('journal_entries', 0);
+
+        // Ensure product has temporary procurement COA configured
+        $product->update([
+            'temporary_procurement_coa_id' => ChartOfAccount::where('code', '1400.01')->first()->id
+        ]);
+
+        // Send item to QC using the service
+        $purchaseReceiptService = app(\App\Services\PurchaseReceiptService::class);
+        $journalResult = $purchaseReceiptService->sendItemToQualityControl($receiptItem);
+
+        // Verify journal entries were created
+        $this->assertEquals('posted', $journalResult['status']);
+        $this->assertCount(2, $journalResult['entries']); // Debit temporary procurement + Credit unbilled purchase
+
+        // Update receipt item to mark as sent to QC (this is done in the UI)
+        $receiptItem->update(['is_sent' => true]);
+
+        // Verify journal entries in database
+        $this->assertDatabaseCount('journal_entries', 2);
+
+        // Find debit entry (temporary procurement expense)
+        $debitEntry = JournalEntry::where('description', 'like', '%Temporary Procurement%')
+            ->where('debit', '>', 0)
+            ->first();
+
+        $this->assertNotNull($debitEntry, 'Should have a debit entry for temporary procurement');
+        $this->assertEquals(1000000.0, (float) $debitEntry->debit); // 10 * 100000
+        $this->assertEquals(0.0, (float) $debitEntry->credit);
+        $this->assertEquals('1400.01', $debitEntry->coa->code); // Temporary Procurement COA
+        $this->assertEquals(\App\Models\PurchaseReceiptItem::class, $debitEntry->source_type);
+        $this->assertEquals($receiptItem->id, $debitEntry->source_id);
+        $this->assertStringStartsWith('Temporary Procurement - Item sent to QC', $debitEntry->description);
+
+        // Find credit entry (unbilled purchase liability)
+        $creditEntry = JournalEntry::where('description', 'like', '%Temporary Procurement%')
+            ->where('credit', '>', 0)
+            ->first();
+
+        $this->assertNotNull($creditEntry, 'Should have a credit entry for unbilled purchase');
+        $this->assertEquals(0.0, (float) $creditEntry->debit);
+        $this->assertEquals(1000000.0, (float) $creditEntry->credit); // 10 * 100000
+        $this->assertEquals('1180.01', $creditEntry->coa->code); // Unbilled Purchase COA
+        $this->assertEquals(\App\Models\PurchaseReceiptItem::class, $creditEntry->source_type);
+        $this->assertEquals($receiptItem->id, $creditEntry->source_id);
+
+        // Verify both entries reference the same transaction
+        $this->assertEquals($debitEntry->transaction_id, $creditEntry->transaction_id);
+
+        // Verify journal entries are balanced
+        $totalDebit = JournalEntry::where('transaction_id', $debitEntry->transaction_id)->sum('debit');
+        $totalCredit = JournalEntry::where('transaction_id', $debitEntry->transaction_id)->sum('credit');
+        $this->assertEquals($totalDebit, $totalCredit, 'Journal entries should be balanced');
+
+        // Verify receipt item is marked as sent to QC
+        $receiptItem->refresh();
+        $this->assertEquals(1, $receiptItem->is_sent, 'Receipt item should be marked as sent to QC');
+    }
 }

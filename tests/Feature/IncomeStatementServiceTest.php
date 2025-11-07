@@ -528,10 +528,10 @@ test('service generates complete 5-level income statement structure', function (
         'name' => 'Pendapatan Bunga',
     ]);
     
-    // 5. Tax Expense (8-xxxx)
+    // 5. Tax Expense (9-xxxx)
     $tax = ChartOfAccount::factory()->create([
         'type' => 'Expense',
-        'code' => '8-1000',
+        'code' => '9-1000',
         'name' => 'Pajak Penghasilan',
     ]);
 
@@ -633,7 +633,7 @@ test('service handles other income and expenses correctly', function () {
 test('service calculates tax expense and net profit correctly', function () {
     $salesRevenue = ChartOfAccount::factory()->create(['type' => 'Revenue', 'code' => '4-1000']);
     $cogs = ChartOfAccount::factory()->create(['type' => 'Expense', 'code' => '5-1000']);
-    $tax = ChartOfAccount::factory()->create(['type' => 'Expense', 'code' => '8-1000', 'name' => 'Pajak Penghasilan']);
+    $tax = ChartOfAccount::factory()->create(['type' => 'Expense', 'code' => '9-1000', 'name' => 'Pajak Penghasilan']);
 
     JournalEntry::factory()->create(['coa_id' => $salesRevenue->id, 'date' => now(), 'credit' => 10000000, 'debit' => 0]);
     JournalEntry::factory()->create(['coa_id' => $cogs->id, 'date' => now(), 'debit' => 6000000, 'credit' => 0]);

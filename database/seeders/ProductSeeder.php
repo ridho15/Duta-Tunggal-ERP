@@ -6,6 +6,7 @@ use App\Models\ChartOfAccount;
 use App\Models\Product;
 use App\Models\Cabang;
 use App\Models\ProductCategory;
+use App\Models\Supplier;
 use App\Models\UnitOfMeasure;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -47,6 +48,7 @@ class ProductSeeder extends Seeder
             [
                 'name' => 'Produk ' . fake()->word . ' ' . $index,
                 'cabang_id' => $cabang->id,
+                'supplier_id' => Supplier::inRandomOrder()->first()->id ?? Supplier::factory()->create()->id,
                 'product_category_id' => $category->id,
                 'uom_id' => UnitOfMeasure::inRandomOrder()->first()->id ?? UnitOfMeasure::factory()->create()->id,
                 'cost_price' => fake()->randomFloat(2, 5000, 100000),
@@ -67,6 +69,7 @@ class ProductSeeder extends Seeder
                 'cogs_coa_id' => $this->defaultAccountIds['cogs_coa_id'] ?? null,
                 'purchase_return_coa_id' => $this->defaultAccountIds['purchase_return_coa_id'] ?? null,
                 'unbilled_purchase_coa_id' => $this->defaultAccountIds['unbilled_purchase_coa_id'] ?? null,
+                'temporary_procurement_coa_id' => $this->defaultAccountIds['temporary_procurement_coa_id'] ?? null,
             ]
         );
     }
@@ -87,6 +90,7 @@ class ProductSeeder extends Seeder
             'cogs_coa_id' => '5100.10',
             'purchase_return_coa_id' => '5120.10',
             'unbilled_purchase_coa_id' => '2190.10',
+            'temporary_procurement_coa_id' => '1400.01',
         ];
 
         $results = [];

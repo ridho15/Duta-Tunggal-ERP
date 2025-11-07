@@ -31,22 +31,31 @@ class BukuBesarPageFrontendTest extends TestCase
     }
 
     /** @test */
-    public function it_shows_sample_button_when_no_coa_selected()
+    public function it_shows_dynamic_buttons_when_no_coa_selected()
     {
         Livewire::test(\App\Filament\pages\BukuBesarPage::class)
-            ->assertSee('Tampilkan Contoh Buku Besar');
+            ->assertSee('Tampilkan Semua')
+            ->assertSee('Buku Besar berdasarkan Journal Entry');
     }
 
     /** @test */
-    public function show_sample_button_loads_a_coa_with_transactions()
+    public function show_all_button_clears_coa_selection()
     {
         Livewire::test(\App\Filament\pages\BukuBesarPage::class)
             ->assertSet('coa_id', null)
-            ->call('showSample')
-            ->assertSet('coa_id', fn($value) => $value !== null)
-            ->assertSee('Tanggal') // Ledger column header
-            ->assertSee('Debit')
-            ->assertSee('Kredit');
+            ->call('showAll')
+            ->assertSet('view_mode', 'all')
+            ->assertSet('coa_id', null);
+    }
+
+    /** @test */
+    public function show_by_journal_entry_button_clears_coa_selection()
+    {
+        Livewire::test(\App\Filament\pages\BukuBesarPage::class)
+            ->assertSet('coa_id', null)
+            ->call('showByJournalEntry')
+            ->assertSet('view_mode', 'by_journal_entry')
+            ->assertSet('coa_id', null);
     }
 
     /** @test */

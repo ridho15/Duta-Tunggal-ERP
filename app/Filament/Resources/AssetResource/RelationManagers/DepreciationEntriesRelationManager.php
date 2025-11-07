@@ -39,7 +39,7 @@ class DepreciationEntriesRelationManager extends RelationManager
                 Forms\Components\TextInput::make('amount')
                     ->label('Nilai Penyusutan')
                     ->numeric()
-                    ->prefix('Rp')
+                    ->indonesianMoney()
                     ->required(),
                 
                 Forms\Components\Select::make('status')

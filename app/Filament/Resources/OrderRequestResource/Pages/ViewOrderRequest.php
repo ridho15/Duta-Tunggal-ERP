@@ -11,6 +11,7 @@ use Filament\Actions;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Actions\Action as FormAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -52,13 +53,32 @@ class ViewOrderRequest extends ViewRecord
                         ->preload()
                         ->searchable()
                         ->options(function () {
-                            return Supplier::select(['id', 'name'])->get()->pluck('name', 'id');
-                        })->required(),
+                            return Supplier::select(['id', 'name', 'code'])->get()->mapWithKeys(function ($supplier) {
+                                return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
+                            });
+                        })
+                        ->getSearchResultsUsing(function (string $search) {
+                            return Supplier::where('name', 'like', "%{$search}%")
+                                ->orWhere('code', 'like', "%{$search}%")
+                                ->limit(50)
+                                ->get()
+                                ->mapWithKeys(function ($supplier) {
+                                    return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
+                                });
+                        })
+                        ->required(),
                     TextInput::make('po_number')
                         ->label('PO Number')
                         ->string()
                         ->maxLength(255)
-                        ->required(),
+                        ->required()
+                        ->suffixAction(
+                            FormAction::make('generatePoNumber')
+                                ->icon('heroicon-o-arrow-path')
+                                ->action(function ($set) {
+                                    $set('po_number', HelperController::generatePoNumber());
+                                })
+                        ),
                     DatePicker::make('order_date')
                         ->label('Order Date')
                         ->required(),

@@ -108,7 +108,7 @@ class FinishedGoodsCompletionResource extends Resource
                             ->label('Total Biaya (dari WIP)')
                             ->required()
                             ->numeric()
-                            ->prefix('Rp')
+                            ->indonesianMoney()
                             ->disabled()
                             ->dehydrated()
                             ->helperText('Otomatis dihitung dari total biaya material yang diambil'),

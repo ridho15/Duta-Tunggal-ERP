@@ -79,6 +79,7 @@ class ProductResource extends Resource
         'cogs' => '5100.10',
         'purchase_return' => '5120.10',
         'unbilled_purchase' => '2190.10',
+        'temporary_procurement' => '1400.01',
     ];
 
     public static function form(Form $form): Form
@@ -142,18 +143,18 @@ class ProductResource extends Resource
                             ->label('Harga Beli Asli (Rp)')
                             ->required()
                             ->numeric()
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->default(0),
                         TextInput::make('sell_price')
                             ->label('Harga Jual (Rp)')
                             ->required()
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->numeric()
                             ->default(0),
                         TextInput::make('biaya')
                             ->label('Biaya (Rp)')
                             ->required()
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->numeric()
                             ->default(0),
                         TextInput::make('harga_batas')
@@ -163,7 +164,7 @@ class ProductResource extends Resource
                         TextInput::make('item_value')
                             ->label('Item Value (Rp)')
                             ->numeric()
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->default(0),
                         Radio::make('tipe_pajak')
                             ->inlineLabel()
@@ -333,6 +334,14 @@ class ProductResource extends Resource
                             ->searchable()
                             ->preload()
                             ->nullable(),
+                        Select::make('temporary_procurement_coa_id')
+                            ->label('Pos Sementara Pengadaan')
+                            ->helperText('Akun posisi sementara untuk produk selama proses pengadaan. Akan di-zero ketika pengadaan selesai.')
+                            ->options(fn () => self::getCoaOptions('Asset'))
+                            ->default(fn () => self::getCoaIdByCode(self::$defaultProductAccountCodes['temporary_procurement'] ?? null))
+                            ->searchable()
+                            ->preload()
+                            ->nullable(),
                     ])
                     ->columnSpanFull()
             ]);
@@ -429,7 +438,7 @@ class ProductResource extends Resource
                 TextColumn::make('sell_price')
                     ->sortable()
                     ->searchable()
-                    ->money('idr')
+                    ->money('IDR')
                     ->label('Harga Jual (Rp)'),
                 TextColumn::make('harga_batas')
                     ->label('Harga Batas (%)')
@@ -437,16 +446,16 @@ class ProductResource extends Resource
                     ->searchable(),
                 TextColumn::make('cost_price')
                     ->label('Cost Price (Rp)')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('biaya')
-                    ->money('idr')
+                    ->money('IDR')
                     ->label('Biaya (Rp)')
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('item_value')->label('Item Value (Rp)')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('pajak')
@@ -524,11 +533,11 @@ class ProductResource extends Resource
                             TextInput::make('harga_jual_min')
                                 ->label('Harga Jual Minimum')
                                 ->numeric()
-                                ->prefix('Rp'),
+                                ->indonesianMoney(),
                             TextInput::make('harga_jual_max')
                                 ->label('Harga Jual Maximum')
                                 ->numeric()
-                                ->prefix('Rp'),
+                                ->indonesianMoney(),
                         ])
                     ])
                     ->query(function (Builder $query, array $data): Builder {
@@ -550,11 +559,11 @@ class ProductResource extends Resource
                             TextInput::make('cost_price_min')
                                 ->label('Harga Beli Minimum')
                                 ->numeric()
-                                ->prefix('Rp'),
+                                ->indonesianMoney(),
                             TextInput::make('cost_price_max')
                                 ->label('Harga Beli Maximum')
                                 ->numeric()
-                                ->prefix('Rp'),
+                                ->indonesianMoney(),
                         ])
                     ])
                     ->query(function (Builder $query, array $data): Builder {
@@ -576,11 +585,11 @@ class ProductResource extends Resource
                             TextInput::make('biaya_min')
                                 ->label('Biaya Minimum')
                                 ->numeric()
-                                ->prefix('Rp'),
+                                ->indonesianMoney(),
                             TextInput::make('biaya_max')
                                 ->label('Biaya Maximum')
                                 ->numeric()
-                                ->prefix('Rp'),
+                                ->indonesianMoney(),
                         ])
                     ])
                     ->query(function (Builder $query, array $data): Builder {
@@ -780,7 +789,7 @@ class ProductResource extends Resource
                                             ->required(),
                                         TextInput::make('biaya')
                                             ->label('Biaya (Rp)')
-                                            ->prefix('Rp')
+                                            ->indonesianMoney()
                                             ->numeric()
                                             ->required()
                                             ->disabled()
@@ -821,7 +830,7 @@ class ProductResource extends Resource
                                             })
                                             ->default(0)
                                             ->reactive()
-                                            ->prefix('Rp'),
+                                            ->indonesianMoney(),
                                     ])
                             ];
                         }),

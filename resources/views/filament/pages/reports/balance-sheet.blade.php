@@ -80,6 +80,17 @@
                         </div>
                     </div>
                 @endforeach
+                @if($data['retained_earnings'] != 0)
+                <div class="mb-2">
+                    <div class="text-sm font-medium text-gray-600">Laba Ditahan</div>
+                    <div class="mt-1 space-y-1">
+                        <div class="flex justify-between">
+                            <span>3400 - Laba Ditahan</span>
+                            <span>Rp {{ number_format($data['retained_earnings']) }}</span>
+                        </div>
+                    </div>
+                </div>
+                @endif
                 <div class="flex justify-between font-bold border-t pt-2">
                     <span>Total Modal</span>
                     <span>Rp {{ number_format($data['equity_total']) }}</span>
@@ -99,6 +110,52 @@
                 <div>Total Kewajiban + Modal: <span class="font-semibold">Rp {{ number_format($data['liab_total'] + $data['equity_total']) }}</span></div>
             </div>
         </div>
+
+        @if($data['has_unbalanced_entries'])
+        <div class="mt-6 p-4 border rounded bg-red-50 border-red-200">
+            <div class="font-semibold text-red-800 mb-3">⚠️ Journal Entries Tidak Seimbang</div>
+            <div class="text-sm text-red-700 mb-3">
+                Ditemukan {{ count($data['unbalanced_entries']) }} transaksi journal yang tidak seimbang. Hal ini dapat menyebabkan balance sheet tidak balance.
+            </div>
+            <div class="space-y-3">
+                @foreach($data['unbalanced_entries'] as $unbalanced)
+                <div class="bg-white p-3 rounded border">
+                    <div class="font-medium text-gray-800">Transaction ID: {{ $unbalanced['transaction_id'] }}</div>
+                    <div class="text-sm text-gray-600 mt-1">
+                        Total Debit: Rp {{ number_format($unbalanced['total_debit']) }} |
+                        Total Credit: Rp {{ number_format($unbalanced['total_credit']) }} |
+                        Selisih: Rp {{ number_format($unbalanced['difference']) }}
+                    </div>
+                    <div class="mt-2 space-y-1">
+                        @foreach($unbalanced['entries'] as $entry)
+                        <div class="text-xs bg-gray-50 p-2 rounded">
+                            <span class="font-medium">{{ $entry->coa->code }} - {{ $entry->coa->name }}</span><br>
+                            <span>{{ $entry->description }}</span><br>
+                            <span>Debit: Rp {{ number_format($entry->debit) }} | Credit: Rp {{ number_format($entry->credit) }}</span>
+                        </div>
+                        @endforeach
+                    </div>
+                    <div class="mt-3 flex gap-2">
+                        <x-filament::button
+                            wire:click="fixUnbalancedEntry('{{ $unbalanced['transaction_id'] }}', 'delete')"
+                            color="danger"
+                            size="sm"
+                            wire:confirm="Are you sure you want to delete this unbalanced transaction?">
+                            Delete Transaction
+                        </x-filament::button>
+                        <x-filament::button
+                            wire:click="fixUnbalancedEntry('{{ $unbalanced['transaction_id'] }}', 'correct')"
+                            color="warning"
+                            size="sm"
+                            wire:confirm="Are you sure you want to create a correcting entry for this transaction?">
+                            Create Correcting Entry
+                        </x-filament::button>
+                    </div>
+                </div>
+                @endforeach
+            </div>
+        </div>
+        @endif
 
         @php($compareData = $this->getCompareData())
         @if($compareData)

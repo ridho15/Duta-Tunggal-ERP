@@ -30,7 +30,7 @@ class CustomerReceiptItemRelationManager extends RelationManager
                 Forms\Components\TextInput::make('amount')
                     ->label('Jumlah Pembayaran')
                     ->numeric()
-                    ->prefix('Rp')
+                    ->indonesianMoney()
                     ->required(),
                 Forms\Components\Select::make('method')
                     ->label('Metode Pembayaran')

@@ -224,7 +224,7 @@ class PurchaseOrderResource extends Resource
                             ->columns(3)
                             ->reactive()
                             ->mutateRelationshipDataBeforeFillUsing(function (array $data, $get) {
-                                $data['subtotal'] = HelperController::hitungSubtotal($data['quantity'], $data['unit_price'], $data['discount'], $data['tax']);
+                                $data['subtotal'] = HelperController::hitungSubtotal($data['quantity'], HelperController::parseIndonesianMoney($data['unit_price']), $data['discount'], $data['tax'], $data['tipe_pajak'] ?? null);
                                 return $data;
                             })
                             ->addAction(function (ActionsAction $action) {
@@ -255,7 +255,7 @@ class PurchaseOrderResource extends Resource
                                             $set('tax', $product->pajak ?? 0);
                                             $set('tipe_pajak', $product->tipe_pajak ?? 'Inklusif');
                                         }
-                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax'), $get('tipe_pajak') ?? null));
+                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), (int)$get('discount'), (int)$get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->required(),
                                 Select::make('currency_id')
@@ -268,6 +268,26 @@ class PurchaseOrderResource extends Resource
                                     ->getOptionLabelFromRecordUsing(function (Currency $currency) {
                                         return "{$currency->name} ({$currency->symbol})";
                                     })
+                                    ->afterStateUpdated(function (Set $set, Get $get, $state) {
+                                        // Ensure this currency is added to purchaseOrderCurrency if not already present
+                                        $currencies = $get('../../purchaseOrderCurrency') ?? [];
+                                        $currencyExists = false;
+                                        
+                                        foreach ($currencies as $currency) {
+                                            if (($currency['currency_id'] ?? null) == $state) {
+                                                $currencyExists = true;
+                                                break;
+                                            }
+                                        }
+                                        
+                                        if (!$currencyExists && $state) {
+                                            $currencies[] = [
+                                                'currency_id' => $state,
+                                                'nominal' => 0
+                                            ];
+                                            $set('../../purchaseOrderCurrency', $currencies);
+                                        }
+                                    })
                                     ->validationMessages([
                                         'required' => 'Mata uang belum dipilih',
                                         'exists' => 'Mata uang tidak tersedia'
@@ -277,18 +297,19 @@ class PurchaseOrderResource extends Resource
                                     ->default(0)
                                     ->reactive()
                                     ->afterStateUpdated(function (Set $set, Get $get) {
-                                        $set('subtotal', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
+                                        $set('subtotal', HelperController::hitungSubtotal($get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->numeric(),
                                 TextInput::make('unit_price')
                                     ->label('Unit Price')
                                     ->reactive()
                                     ->required()
+                                    ->indonesianMoney()
                                     ->validationMessages([
                                         'required' => 'Unit price tidak boleh kosong',
                                     ])
                                     ->afterStateUpdated(function (Set $set, Get $get) {
-                                        $set('subtotal', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax')));
+                                        $set('subtotal', HelperController::hitungSubtotal($get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->prefix(function ($get) {
                                         $currency = Currency::find($get('currency_id'));
@@ -309,7 +330,7 @@ class PurchaseOrderResource extends Resource
                                         'required' => 'Discount tidak boleh kosong. Minimal 0'
                                     ])
                                     ->afterStateUpdated(function (Set $set, Get $get) {
-                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax'), $get('tipe_pajak') ?? null));
+                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), (int)$get('discount'), (int)$get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->suffix('%')
                                     ->default(0),
@@ -323,7 +344,7 @@ class PurchaseOrderResource extends Resource
                                         'required' => 'Tax tidak boleh kosong, Minimal 0'
                                     ])
                                     ->afterStateUpdated(function (Set $set, Get $get) {
-                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), (int)$get('unit_price'), (int)$get('discount'), (int)$get('tax'), $get('tipe_pajak') ?? null));
+                                        $set('subtotal', HelperController::hitungSubtotal((int)$get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), (int)$get('discount'), (int)$get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->suffix('%')
                                     ->default(0),
@@ -364,7 +385,7 @@ class PurchaseOrderResource extends Resource
                                     ->label('Tambah Biaya');
                             })
                             ->label('Biaya Lain')
-                            ->columns(5)
+                            ->columns(3)
                             ->schema([
                                 TextInput::make('nama_biaya')
                                     ->label('Nama Biaya')
@@ -385,14 +406,53 @@ class PurchaseOrderResource extends Resource
                                     ->getOptionLabelFromRecordUsing(function (Currency $currency) {
                                         return "{$currency->name} ({$currency->symbol})";
                                     })
+                                    ->afterStateUpdated(function (Set $set, Get $get, $state) {
+                                        // Ensure this currency is added to purchaseOrderCurrency if not already present
+                                        $currencies = $get('../../../purchaseOrderCurrency') ?? [];
+                                        $currencyExists = false;
+                                        
+                                        foreach ($currencies as $currency) {
+                                            if (($currency['currency_id'] ?? null) == $state) {
+                                                $currencyExists = true;
+                                                break;
+                                            }
+                                        }
+                                        
+                                        if (!$currencyExists && $state) {
+                                            $currencies[] = [
+                                                'currency_id' => $state,
+                                                'nominal' => 0
+                                            ];
+                                            $set('../../../purchaseOrderCurrency', $currencies);
+                                        }
+                                    })
                                     ->validationMessages([
                                         'required' => 'Mata uang belum dipilih',
                                         'exists' => 'Mata uang tidak tersedia'
+                                    ]),
+                                Select::make('coa_id')
+                                    ->label('COA Biaya')
+                                    ->preload()
+                                    ->searchable()
+                                    ->relationship('coa', 'name')
+                                    ->required()
+                                    ->getOptionLabelFromRecordUsing(function (ChartOfAccount $coa) {
+                                        return "({$coa->code}) {$coa->name}";
+                                    })
+                                    ->options(function () {
+                                        return ChartOfAccount::where('type', 'Expense')->orderBy('code')->get()->mapWithKeys(function ($coa) {
+                                            return [$coa->id => "({$coa->code}) {$coa->name}"];
+                                        });
+                                    })
+                                    ->validationMessages([
+                                        'required' => 'COA biaya belum dipilih',
+                                        'exists' => 'COA biaya tidak tersedia'
                                     ]),
                                 TextInput::make('total')
                                     ->label('Total')
                                     ->numeric()
                                     ->reactive()
+                                    ->indonesianMoney()
                                     ->prefix(function ($get) {
                                         $currency = Currency::find($get('currency_id'));
                                         if ($currency) {
@@ -430,6 +490,11 @@ class PurchaseOrderResource extends Resource
                             })
                             ->columnSpanFull()
                             ->columns(2)
+                            ->defaultItems(1)
+                            ->required()
+                            ->validationMessages([
+                                'required' => 'Minimal satu mata uang harus dipilih'
+                            ])
                             ->schema([
                                 Select::make('currency_id')
                                     ->label('Mata uang')
@@ -448,6 +513,7 @@ class PurchaseOrderResource extends Resource
                                 TextInput::make('nominal')
                                     ->label('Nominal')
                                     ->reactive()
+                                    ->indonesianMoney()
                                     ->prefix(function ($get) {
                                         $currency = Currency::find($get('currency_id'));
                                         if ($currency) {
@@ -460,7 +526,7 @@ class PurchaseOrderResource extends Resource
                             ]),
                         TextInput::make('total_amount')
                             ->required()
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->numeric()
                             ->reactive()
                             ->readOnly()
@@ -543,7 +609,7 @@ class PurchaseOrderResource extends Resource
                     ->sortable(),
                 TextColumn::make('total_amount')
                     ->label('Total Amount')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable(),
                 TextColumn::make('purchaseOrderItem.product.name')
                     ->label('Product')
@@ -635,7 +701,7 @@ class PurchaseOrderResource extends Resource
                                     Fieldset::make('Asset Parameters')->schema([
                                         DatePicker::make('usage_date')->label('Tanggal Pakai')->required()->default($record->order_date),
                                         TextInput::make('useful_life_years')->label('Umur Manfaat (Tahun)')->numeric()->required()->default(5),
-                                        TextInput::make('salvage_value')->label('Nilai Sisa')->numeric()->default(0),
+                                        TextInput::make('salvage_value')->label('Nilai Sisa')->indonesianMoney()->numeric()->default(0),
                                         Select::make('asset_coa_id')->label('COA Aset')->options(function () {
                                             return ChartOfAccount::where('type', 'Asset')->orderBy('code')->get()->mapWithKeys(fn($coa) => [$coa->id => "({$coa->code}) {$coa->name}"]);
                                         })->searchable()->required(),
@@ -667,7 +733,7 @@ class PurchaseOrderResource extends Resource
                                             'completed_by' => Auth::user()->id,
                                         ]);
                                         foreach ($record->purchaseOrderItem as $item) {
-                                            $total = \App\Http\Controllers\HelperController::hitungSubtotal((int)$item->quantity, (int)$item->unit_price, (int)$item->discount, (int)$item->tax);
+                                            $total = \App\Http\Controllers\HelperController::hitungSubtotal((int)$item->quantity, (int)$item->unit_price, (int)$item->discount, (int)$item->tax, $item->tipe_pajak);
 
                                             $asset = Asset::create([
                                                 'name' => $item->product->name,
@@ -812,7 +878,7 @@ class PurchaseOrderResource extends Resource
                             TextInput::make('other_fee')
                                 ->required()
                                 ->numeric()
-                                ->prefix('Rp.')
+                                ->indonesianMoney()
                                 ->default(function ($record) {
                                     $otherFee = 0;
                                     foreach ($record->purchaseOrderBiaya as $biaya) {

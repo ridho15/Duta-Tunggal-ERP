@@ -3,7 +3,11 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\CashBankTransactionResource\Pages;
-use App\Models\CashBankTransactionDetail;
+use App\Models\CashBankTransaction;
+use App\Models\ChartOfAccount;
+use App\Models\VoucherRequest;
+use App\Services\CashBankService;
+use App\Services\VoucherRequestService;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms;
@@ -52,7 +56,7 @@ class CashBankTransactionResource extends Resource
                             'bank_in' => 'Bank Masuk',
                             'bank_out' => 'Bank Keluar',
                         ])->required()->columnSpan(3),
-                        TextInput::make('amount')->numeric()->minValue(0.01)->required()->prefix('Rp')->columnSpan(3),
+                        TextInput::make('amount')->numeric()->minValue(0.01)->required()->indonesianMoney()->columnSpan(3),
                         Select::make('account_coa_id')->label('Kas/Bank (COA)')->searchable()
                             ->options(fn() => ChartOfAccount::where(function ($q) {
                                 $q->where('code', 'like', '1111%')
@@ -71,6 +75,97 @@ class CashBankTransactionResource extends Resource
                         FileUpload::make('attachment_path')->label('Lampiran')->directory('cashbank')->columnSpan(12),
                     ]),
                 ]),
+            Fieldset::make('Voucher (Opsional)')
+                ->schema([
+                    Grid::make(12)->schema([
+                        Select::make('voucher_request_id')
+                            ->label('Pilih Voucher')
+                            ->options(function () {
+                                $voucherService = app(VoucherRequestService::class);
+                                return $voucherService->getAvailableVouchers()->mapWithKeys(function ($voucher) {
+                                    $remaining = $voucher->getRemainingAmount();
+                                    return [$voucher->id => $voucher->voucher_number . ' - ' . $voucher->related_party . ' (' . formatCurrency($remaining) . ' tersisa)'];
+                                });
+                            })
+                            ->searchable()
+                            ->preload()
+                            ->columnSpan(6)
+                            ->reactive()
+                            ->afterStateUpdated(function ($state, callable $set) {
+                                if ($state) {
+                                    $voucher = VoucherRequest::find($state);
+                                    if ($voucher) {
+                                        $set('voucher_number', $voucher->voucher_number);
+                                        $set('amount', $voucher->getRemainingAmount());
+                                        $set('description', 'Pembayaran Voucher: ' . $voucher->voucher_number . ' - ' . $voucher->related_party);
+                                        $set('counterparty', $voucher->related_party);
+                                    }
+                                }
+                            }),
+                        TextInput::make('voucher_number')
+                            ->label('Nomor Voucher Manual')
+                            ->helperText('Masukkan nomor voucher jika tidak memilih dari daftar')
+                            ->columnSpan(6)
+                            ->reactive()
+                            ->afterStateUpdated(function ($state, callable $set, callable $get) {
+                                if ($state && !$get('voucher_request_id')) {
+                                    $voucher = VoucherRequest::where('voucher_number', $state)->approved()->first();
+                                    if ($voucher) {
+                                        $set('voucher_request_id', $voucher->id);
+                                        $set('amount', $voucher->getRemainingAmount());
+                                        $set('description', 'Pembayaran Voucher: ' . $voucher->voucher_number . ' - ' . $voucher->related_party);
+                                        $set('counterparty', $voucher->related_party);
+                                    }
+                                }
+                            }),
+                        Select::make('voucher_usage_type')
+                            ->label('Tipe Penggunaan Voucher')
+                            ->options([
+                                'single_use' => 'Single Use (gunakan sekali)',
+                                'multi_use' => 'Multi Use (bisa digunakan berkali-kali)',
+                            ])
+                            ->default('single_use')
+                            ->required()
+                            ->visible(fn (callable $get) => $get('voucher_request_id') || $get('voucher_number'))
+                            ->columnSpan(6),
+                        TextInput::make('voucher_amount_used')
+                            ->label('Jumlah Voucher yang Digunakan')
+                            ->numeric()
+                            ->minValue(0.01)
+                            ->visible(fn (callable $get) => $get('voucher_request_id') || $get('voucher_number'))
+                            ->columnSpan(6)
+                            ->default(fn (callable $get) => $get('amount'))
+                            ->rules([
+                                function (callable $get) {
+                                    return function (string $attribute, $value, \Closure $fail) use ($get) {
+                                        $voucherId = $get('voucher_request_id');
+                                        $voucherNumber = $get('voucher_number');
+                                        $usageType = $get('voucher_usage_type');
+
+                                        if (!$voucherId && !$voucherNumber) {
+                                            return; // Skip validation if no voucher selected
+                                        }
+
+                                        $voucher = $voucherId ? VoucherRequest::find($voucherId) : VoucherRequest::where('voucher_number', $voucherNumber)->approved()->first();
+
+                                        if (!$voucher) {
+                                            $fail('Voucher tidak ditemukan atau belum disetujui.');
+                                            return;
+                                        }
+
+                                        $voucherService = app(VoucherRequestService::class);
+                                        try {
+                                            $voucherService->validateVoucherUsage($voucher, $value, $usageType);
+                                        } catch (\Exception $e) {
+                                            $fail($e->getMessage());
+                                        }
+                                    };
+                                },
+                            ]),
+                    ]),
+                ])
+                ->visible(fn (callable $get) => true) // Always show but fields inside are conditionally visible
+                ->collapsible(),
             Fieldset::make('Rincian Pembayaran ke Akun Anak')
                 ->schema([
                     Placeholder::make('breakdown_info')
@@ -101,7 +196,7 @@ class CashBankTransactionResource extends Resource
                                 ->numeric()
                                 ->minValue(0.01)
                                 ->required()
-                                ->prefix('Rp')
+                                ->indonesianMoney()
                                 ->columnSpan(3),
                             TextInput::make('description')
                                 ->label('Keterangan')
@@ -128,6 +223,10 @@ class CashBankTransactionResource extends Resource
                 TextColumn::make('number')->label('No.'),
                 TextColumn::make('date')->date('d/m/Y')->label('Tanggal'),
                 TextColumn::make('type')->badge()->label('Tipe'),
+                TextColumn::make('voucherRequest.number')
+                    ->label('No. Voucher')
+                    ->placeholder('-')
+                    ->formatStateUsing(fn ($state, $record) => $record->voucherRequest ? $record->voucherRequest->number : '-'),
                 TextColumn::make('accountCoa.code')->label('Akun Kas/Bank')->formatStateUsing(fn ($state, $record) => $record->accountCoa->code . ' - ' . $record->accountCoa->name),
                 TextColumn::make('offsetCoa.code')->label('Lawan Akun')->formatStateUsing(fn ($state, $record) => $record->offsetCoa->code . ' - ' . $record->offsetCoa->name),
                 TextColumn::make('amount')->money('IDR')->label('Jumlah'),
@@ -139,7 +238,7 @@ class CashBankTransactionResource extends Resource
                         }
 
                         return $record->transactionDetails->map(function ($detail) {
-                            return $detail->chartOfAccount->code . ' - ' . $detail->chartOfAccount->name . ': Rp ' . number_format($detail->amount, 0, ',', '.');
+                            return $detail->chartOfAccount->code . ' - ' . $detail->chartOfAccount->name . ': ' . formatCurrency($detail->amount);
                         })->join('; ');
                     })
                     ->wrap()
@@ -148,6 +247,12 @@ class CashBankTransactionResource extends Resource
             ->filters([])
             ->actions([
                 EditAction::make(),
+                Action::make('view_voucher_request')
+                    ->label('Lihat Voucher Request')
+                    ->icon('heroicon-o-document-text')
+                    ->color('info')
+                    ->url(fn (CashBankTransaction $record) => route('filament.admin.resources.voucher-requests.view', $record->voucher_request_id))
+                    ->visible(fn (CashBankTransaction $record) => !is_null($record->voucher_request_id)),
                 Action::make('view_reconciliation')->label('Lihat Rekonsiliasi Bank')->icon('heroicon-o-eye')
                     ->url(fn ($record) => '/bank-reconciliations?tableFilters[coa_id][value]=' . ($record->accountCoa && str_starts_with($record->accountCoa->code, '111') ? $record->accountCoa->id : ''))
                     ->visible(fn ($record) => $record->status === 'posted' && $record->accountCoa && str_starts_with($record->accountCoa->code, '111')),

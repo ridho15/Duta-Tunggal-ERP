@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withProviders([
         EventServiceProvider::class,
         \App\Providers\AuthServiceProvider::class,
+        \App\Providers\FilamentServiceProvider::class,
     ])
     ->withExceptions(function (Exceptions $exceptions) {
         //

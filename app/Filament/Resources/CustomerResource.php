@@ -128,7 +128,7 @@ class CustomerResource extends Resource
                             ->default(0)
                             ->required()
                             ->numeric()
-                            ->prefix('Rp.'),
+                            ->indonesianMoney(),
                         Radio::make('tipe_pembayaran')
                             ->label('Tipe Bayar Customer')
                             ->inlineLabel()
@@ -197,7 +197,7 @@ class CustomerResource extends Resource
                     }),
                 TextColumn::make('kredit_limit')
                     ->label('Kredit Limit')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable()
                     ->visible(fn () => true),
                 TextColumn::make('current_credit_usage')
@@ -207,7 +207,7 @@ class CustomerResource extends Resource
                         $creditService = app(CreditValidationService::class);
                         return $creditService->getCurrentCreditUsage($record);
                     })
-                    ->money('idr')
+                    ->money('IDR')
                     ->color(function (Customer $record): string {
                         if ($record->tipe_pembayaran !== 'Kredit') return 'gray';
                         $creditService = app(CreditValidationService::class);

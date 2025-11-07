@@ -47,21 +47,53 @@ class PurchaseReceipt extends Model
         return $this->belongsTo(Currency::class, 'currency_id')->withDefault();
     }
 
+    public function purchaseReceiptBiaya()
+    {
+        return $this->hasMany(PurchaseReceiptBiaya::class, 'purchase_receipt_id');
+    }
+
+    /**
+     * Update purchase receipt status based on QC items sent status
+     * - completed: all items sent to QC
+     * - partial: some items sent to QC
+     * - draft: no items sent to QC
+     */
+    public function updateStatusBasedOnQCItems()
+    {
+        $totalItems = $this->purchaseReceiptItem()->count();
+        $sentItems = $this->purchaseReceiptItem()->where('is_sent', true)->count();
+
+        if ($totalItems === 0) {
+            $this->status = 'draft';
+        } elseif ($sentItems === $totalItems) {
+            $this->status = 'completed';
+        } elseif ($sentItems > 0) {
+            $this->status = 'partial';
+        } else {
+            $this->status = 'draft';
+        }
+
+        $this->save();
+    }
+
     protected static function booted()
     {
         static::deleting(function ($purchaseReceipt) {
             if ($purchaseReceipt->isForceDeleting()) {
                 $purchaseReceipt->purchaseReceiptItem()->forceDelete();
                 $purchaseReceipt->purchaseReceiptPhoto()->forceDelete();
+                $purchaseReceipt->purchaseReceiptBiaya()->forceDelete();
             } else {
                 $purchaseReceipt->purchaseReceiptItem()->delete();
                 $purchaseReceipt->purchaseReceiptPhoto()->delete();
+                $purchaseReceipt->purchaseReceiptBiaya()->delete();
             }
         });
 
         static::restoring(function ($purchaseReceipt) {
             $purchaseReceipt->purchaseReceiptItem()->withTrashed()->restore();
             $purchaseReceipt->purchaseReceiptPhoto()->withTrashed()->restore();
+            $purchaseReceipt->purchaseReceiptBiaya()->withTrashed()->restore();
         });
     }
 }

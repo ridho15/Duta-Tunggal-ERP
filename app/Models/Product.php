@@ -38,6 +38,7 @@ class Product extends Model
         'cogs_coa_id',
         'purchase_return_coa_id',
         'unbilled_purchase_coa_id',
+        'temporary_procurement_coa_id',
         'is_active',
     ];
 
@@ -124,6 +125,11 @@ class Product extends Model
     public function unbilledPurchaseCoa()
     {
         return $this->belongsTo(ChartOfAccount::class, 'unbilled_purchase_coa_id')->withDefault();
+    }
+
+    public function temporaryProcurementCoa()
+    {
+        return $this->belongsTo(ChartOfAccount::class, 'temporary_procurement_coa_id')->withDefault();
     }
 
     public function stockMovement()

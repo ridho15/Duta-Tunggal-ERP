@@ -96,6 +96,13 @@ class ChartOfAccountSeeder extends Seeder
             '1300.01' => 'AYAT SILANG KAS DAN KAS',
             '1300.02' => 'AYAT SILANG KAS DAN BANK',
             '1300.03' => 'AYAT SILANG BANK DAN BANK',
+            '1400' => 'AKUN SEMENTARA',
+            '1400.01' => 'POS SEMENTARA PENGADAAN',
+            '1400.02' => 'POS SEMENTARA PENJUALAN',
+            '1400.03' => 'POS SEMENTARA PEMBELIAN',
+            '1400.04' => 'POS SEMENTARA PRODUKSI',
+            '1400.05' => 'POS SEMENTARA INVENTORI',
+            '1400.06' => 'POS SEMENTARA LAINNYA',
         ];
 
         $contraAssetAccounts = [

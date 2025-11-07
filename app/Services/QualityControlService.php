@@ -118,6 +118,12 @@ class QualityControlService
             'status' => 1,
             'date_send_stock' => Carbon::now()
         ]);
+
+        // Post inventory journal entries for purchase receipt items
+        if ($qualityControl->from_model_type === \App\Models\PurchaseReceiptItem::class) {
+            $purchaseReceiptService = app(\App\Services\PurchaseReceiptService::class);
+            $purchaseReceiptService->postItemInventoryAfterQC($qualityControl->fromModel);
+        }
     }
 
     public function checkPenerimaanBarang($qualityControl)

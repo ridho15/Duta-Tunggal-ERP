@@ -290,7 +290,7 @@ class SaleOrderResource extends Resource
                                             ->default(0)
                                             ->required()
                                             ->numeric()
-                                            ->prefix('Rp.'),
+                                            ->indonesianMoney(),
                                         Radio::make('tipe_pembayaran')
                                             ->label('Tipe Bayar Customer')
                                             ->inlineLabel()
@@ -340,7 +340,7 @@ class SaleOrderResource extends Resource
                             ->nullable(),
                         TextInput::make('total_amount')
                             ->label('Total Amount')
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->required()
                             ->disabled()
                             ->reactive()
@@ -393,7 +393,7 @@ class SaleOrderResource extends Resource
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $product = Product::find($state);
                                         $set('unit_price', $product->sell_price);
-                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
+                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->validationMessages([
                                         'required' => 'Produk belum dipilih'
@@ -502,7 +502,7 @@ class SaleOrderResource extends Resource
                                         'numeric' => 'Quantity tidak valid !'
                                     ])
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $state, $get('tax'), $get('tipe_pajak') ?? null));
+                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), $state, $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->helperText(function ($get) {
                                         if (!$get('product_id')) {
@@ -552,16 +552,16 @@ class SaleOrderResource extends Resource
                                     ])
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $state, $get('tipe_pajak') ?? null));
+                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), $get('discount'), $state, $get('tipe_pajak') ?? null));
                                     })
-                                    ->prefix('Rp.'),
+                                    ->indonesianMoney(),
                                 TextInput::make('discount')
                                     ->label('Discount')
                                     ->numeric()
                                     ->default(0)
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
+                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->suffix('%'),
                                 TextInput::make('tax')
@@ -569,7 +569,7 @@ class SaleOrderResource extends Resource
                                     ->numeric()
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax')));
+                                        $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->default(0)
                                     ->suffix('%'),
@@ -585,7 +585,7 @@ class SaleOrderResource extends Resource
                                     })
                                     ->afterStateUpdated(function ($component, $state, $livewire) {
                                         $quantity = $livewire->data['quantity'] ?? 0;
-                                        $unit_price = $livewire->data['unit_price'] ?? 0;
+                                        $unit_price = HelperController::parseIndonesianMoney($livewire->data['unit_price'] ?? 0);
                                         $discount = $livewire->data['discount'] ?? 0;
                                         $tax = $livewire->data['tax'] ?? 0;
                                         $component->state(HelperController::hitungSubtotal($quantity, $unit_price, $discount, $tax, $livewire->data['tipe_pajak'] ?? null));
@@ -596,7 +596,7 @@ class SaleOrderResource extends Resource
                                         foreach ($items as $item) {
                                             $totalAmount += HelperController::hitungSubtotal(
                                                 $item['quantity'] ?? 0,
-                                                $item['unit_price'] ?? 0,
+                                                HelperController::parseIndonesianMoney($item['unit_price'] ?? 0),
                                                 $item['discount'] ?? 0,
                                                 $item['tax'] ?? 0,
                                                 $item['tipe_pajak'] ?? null
@@ -629,7 +629,7 @@ class SaleOrderResource extends Resource
                                             }
                                         }
                                     })
-                                    ->prefix('Rp.')
+                                    ->indonesianMoney()
                             ])
                     ])
             ]);
@@ -687,7 +687,7 @@ class SaleOrderResource extends Resource
                     ->sortable(),
                 TextColumn::make('total_amount')
                     ->numeric()
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable(),
                 TextColumn::make('stock_status')
                     ->label('Status Stok')
@@ -939,7 +939,7 @@ class SaleOrderResource extends Resource
                                 return [
                                     TextInput::make('titip_saldo')
                                         ->numeric()
-                                        ->prefix('Rp.')
+                                        ->indonesianMoney()
                                         ->required()
                                         ->default(0),
                                     Select::make('coa_id')
@@ -956,7 +956,7 @@ class SaleOrderResource extends Resource
                                 return [
                                     TextInput::make('titip_saldo')
                                         ->numeric()
-                                        ->prefix('Rp.')
+                                        ->indonesianMoney()
                                         ->required()
                                         ->default(0),
                                     Textarea::make('note')

@@ -620,6 +620,53 @@ class HelperController extends Controller
         return $pdf->stream('PO-' . $purchaseOrder->po_number . '.pdf');
     }
 
+    public static function parseIndonesianMoney($formattedValue)
+    {
+        if (!$formattedValue) {
+            return 0;
+        }
+
+        // Convert to string to ensure we're working with formatted input
+        $formattedValue = (string)$formattedValue;
+
+        // Check if it contains formatting characters (dots or commas)
+        if (!preg_match('/[.,]/', $formattedValue)) {
+            // No formatting characters, treat as regular number
+            return (float)$formattedValue;
+        }
+
+        // Remove any non-numeric characters except dots and commas
+        $cleaned = preg_replace('/[^\d.,]/', '', $formattedValue);
+
+        // In Indonesian format, dots are thousand separators, commas are decimal separators
+        // Handle multiple dots by treating them as thousand separators
+
+        // First, split by comma to separate integer and decimal parts
+        $parts = explode(',', $cleaned);
+
+        if (count($parts) > 2) {
+            // Multiple commas, take only the last one as decimal separator
+            $decimal = array_pop($parts);
+            $integer = implode('', $parts);
+        } elseif (count($parts) === 2) {
+            // One comma, treat as decimal separator
+            $integer = $parts[0];
+            $decimal = $parts[1];
+        } else {
+            // No comma, just integer part
+            $integer = $parts[0];
+            $decimal = '0';
+        }
+
+        // Remove all dots from integer part and combine
+        $integer = str_replace('.', '', $integer);
+
+        // Combine back
+        $numeric = (float)($integer . '.' . $decimal);
+
+        return $numeric;
+    }
+
     public static function hitungSubtotal($quantity, $unit_price, $discount, $tax, $taxType = null)
     {
         // Calculate base after discount
@@ -761,5 +808,57 @@ class HelperController extends Controller
     public static function formatCurrencyNoDecimal($amount): string
     {
         return 'Rp ' . self::formatAmountNoDecimal($amount);
+    }
+
+    /**
+     * Generate request number for Order Request
+     * Format: OR-YYYYMMDD-XXXX
+     *
+     * @return string
+     */
+    public static function generateRequestNumber(): string
+    {
+        $date = now()->format('Ymd');
+        $prefix = 'OR-' . $date . '-';
+
+        // Find the latest request number for today
+        $latest = \App\Models\OrderRequest::where('request_number', 'like', $prefix . '%')
+            ->orderBy('request_number', 'desc')
+            ->first();
+
+        if ($latest) {
+            $lastNumber = (int) substr($latest->request_number, -4);
+            $nextNumber = $lastNumber + 1;
+        } else {
+            $nextNumber = 1;
+        }
+
+        return $prefix . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Generate PO number for Purchase Order
+     * Format: PO-YYYYMMDD-XXXX
+     *
+     * @return string
+     */
+    public static function generatePoNumber(): string
+    {
+        $date = now()->format('Ymd');
+        $prefix = 'PO-' . $date . '-';
+
+        // Find the latest PO number for today
+        $latest = \App\Models\PurchaseOrder::where('po_number', 'like', $prefix . '%')
+            ->orderBy('po_number', 'desc')
+            ->first();
+
+        if ($latest) {
+            $lastNumber = (int) substr($latest->po_number, -4);
+            $nextNumber = $lastNumber + 1;
+        } else {
+            $nextNumber = 1;
+        }
+
+        return $prefix . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
     }
 }

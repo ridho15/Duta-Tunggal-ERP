@@ -48,7 +48,7 @@ class VendorPaymentResource extends Resource
 
     protected static ?string $navigationGroup = 'Finance';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 4;
 
     public static function form(Form $form): Form
     {
@@ -151,7 +151,7 @@ class VendorPaymentResource extends Resource
                                 TextInput::make('total_payment')
                                     ->label('Total Pembayaran')
                                     ->required()
-                                    ->prefix('Rp.')
+                                    ->indonesianMoney()
                                     ->numeric()
                                     ->reactive()
                                     ->readOnly() // Make it read-only since it's calculated automatically
@@ -237,7 +237,7 @@ class VendorPaymentResource extends Resource
                                     ->schema([
                                         TextInput::make('amount')
                                             ->label('Pembayaran')
-                                            ->numeric()
+                                            ->indonesianMoney()
                                             ->reactive()
                                             ->validationMessages([
                                                 'numeric' => 'Pembayaran tidak valid !'
@@ -264,7 +264,7 @@ class VendorPaymentResource extends Resource
                                                     $set('amount', 0);
                                                 }
                                             })
-                                            ->prefix('Rp')
+                                            ->indonesianMoney()
                                             ->default(0),
 
                                         Select::make('coa_id')

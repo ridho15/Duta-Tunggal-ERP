@@ -22,7 +22,7 @@ class ProfitAndLossResource extends Resource
 {
     protected static ?string $navigationIcon = 'heroicon-o-chart-bar';
     protected static ?string $navigationGroup = 'Finance';
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 22;
     protected static ?string $model = JournalEntry::class;
 
     public static function form(Form $form): Form

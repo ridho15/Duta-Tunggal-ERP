@@ -39,7 +39,7 @@ class DepositAdjustmentResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Deposit Adjustments';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 14;
 
     // Only accessible by Finance role
     public static function canAccess(): bool
@@ -92,20 +92,20 @@ class DepositAdjustmentResource extends Resource
                             ->schema([
                                 TextInput::make('amount')
                                     ->label('Deposit Amount')
-                                    ->prefix('Rp')
+                                    ->indonesianMoney()
                                     ->required()
                                     ->numeric()
                                     ->default(0),
                                     
                                 TextInput::make('used_amount')
                                     ->label('Used Amount')
-                                    ->prefix('Rp')
+                                    ->indonesianMoney()
                                     ->numeric()
                                     ->default(0),
                                     
                                 TextInput::make('remaining_amount')
                                     ->label('Remaining Amount')
-                                    ->prefix('Rp')
+                                    ->indonesianMoney()
                                     ->numeric()
                                     ->default(0),
                             ]),
@@ -146,17 +146,17 @@ class DepositAdjustmentResource extends Resource
                     
                 TextColumn::make('amount')
                     ->label('Total Deposit')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable(),
                     
                 TextColumn::make('used_amount')
                     ->label('Used Amount')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable(),
                     
                 TextColumn::make('remaining_amount')
                     ->label('Remaining')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable(),
                     
                 TextColumn::make('coa.code')
@@ -196,7 +196,7 @@ class DepositAdjustmentResource extends Resource
                                 ->schema([
                                     TextInput::make('adjustment_amount')
                                         ->label('Adjustment Amount')
-                                        ->prefix('Rp')
+                                        ->indonesianMoney()
                                         ->numeric()
                                         ->required()
                                         ->helperText('Positive to add, negative to subtract'),

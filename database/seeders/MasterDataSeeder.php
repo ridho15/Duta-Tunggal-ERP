@@ -22,15 +22,17 @@ class MasterDataSeeder extends Seeder
     {
         $this->command->info('Creating master data...');
 
-        // Create currencies
-        $currencies = [
-            ['code' => 'IDR', 'name' => 'Indonesian Rupiah', 'symbol' => 'Rp'],
-            ['code' => 'USD', 'name' => 'US Dollar', 'symbol' => '$'],
-        ];
+        // Create currencies - MOVED TO FinanceSeeder
+        // $currencies = [
+        //     ['code' => 'IDR', 'name' => 'Indonesian Rupiah', 'symbol' => 'Rp', 'to_rupiah' => 1],
+        //     ['code' => 'USD', 'name' => 'US Dollar', 'symbol' => '$', 'to_rupiah' => 15000],
+        //     ['code' => 'EUR', 'name' => 'Euro', 'symbol' => '€', 'to_rupiah' => 16250],
+        //     ['code' => 'JPY', 'name' => 'Japanese Yen', 'symbol' => '¥', 'to_rupiah' => 100],
+        // ];
 
-        foreach ($currencies as $currencyData) {
-            Currency::firstOrCreate(['code' => $currencyData['code']], $currencyData);
-        }
+        // foreach ($currencies as $currencyData) {
+        //     Currency::updateOrCreate(['code' => $currencyData['code']], $currencyData);
+        // }
 
         $idr = Currency::where('code', 'IDR')->first();
 

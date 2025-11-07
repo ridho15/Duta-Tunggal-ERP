@@ -35,7 +35,7 @@ class ChartOfAccount extends Model
         return $this->hasMany(ChartOfAccount::class, 'parent_id');
     }
 
-    public function journalEntry()
+    public function journalEntries()
     {
         return $this->hasMany(JournalEntry::class, 'coa_id');
     }
@@ -61,11 +61,23 @@ class ChartOfAccount extends Model
      */
     public function calculateEndingBalance()
     {
-        return match ($this->type) {
-            'Asset', 'Expense' => $this->opening_balance + $this->debit - $this->credit,
-            'Liability', 'Equity', 'Revenue', 'Contra Asset' => $this->opening_balance - $this->debit + $this->credit,
-            default => $this->opening_balance + $this->debit - $this->credit,
+        // Get all journal entries for this account
+        $entries = $this->journalEntries;
+
+        $totalDebit = $entries->sum('debit');
+        $totalCredit = $entries->sum('credit');
+
+        // Calculate balance based on account type (normal balance)
+        // Asset: Debit increases, Credit decreases
+        // Contra Asset: Credit increases, Debit decreases (contra to asset)
+        // Liability & Equity: Credit increases, Debit decreases
+        $balance = match ($this->type) {
+            'Asset', 'Expense' => $this->opening_balance + $totalDebit - $totalCredit,
+            'Liability', 'Equity', 'Revenue', 'Contra Asset' => $this->opening_balance - $totalDebit + $totalCredit,
+            default => $this->opening_balance + $totalDebit - $totalCredit,
         };
+
+        return $balance;
     }
 
     /**

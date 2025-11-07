@@ -117,7 +117,7 @@ class PurchaseReturnResource extends Resource
                                 TextInput::make('unit_price')
                                     ->label('Unit Price (Rp.)')
                                     ->numeric()
-                                    ->prefix('Rp.')
+                                    ->indonesianMoney()
                                     ->default(0)
                                     ->required(),
                                 Textarea::make('reason')

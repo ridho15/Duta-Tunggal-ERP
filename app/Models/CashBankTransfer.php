@@ -41,9 +41,6 @@ class CashBankTransfer extends Model
         return $this->belongsTo(ChartOfAccount::class, 'to_coa_id');
     }
 
-    /**
-     * COA untuk biaya lain-lain (biaya admin bank)
-     */
     public function otherCostsCoa()
     {
         return $this->belongsTo(ChartOfAccount::class, 'other_costs_coa_id');

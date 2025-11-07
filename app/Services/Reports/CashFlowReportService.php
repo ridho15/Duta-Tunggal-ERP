@@ -138,13 +138,18 @@ class CashFlowReportService
             return 0.0;
         }
 
-        return match ($item->type) {
+        $cashBankAmount = match ($item->type) {
             'inflow' => $this->sumCashBankByPrefixes($prefixes, $start, $end, self::CASH_IN_TYPES),
             'outflow' => -1 * $this->sumCashBankByPrefixes($prefixes, $start, $end, self::CASH_OUT_TYPES),
             'net' => $this->sumCashBankByPrefixes($prefixes, $start, $end, self::CASH_IN_TYPES)
                 - $this->sumCashBankByPrefixes($prefixes, $start, $end, self::CASH_OUT_TYPES),
             default => 0.0,
         };
+
+        // Also include journal entries from transfers for cash flow
+        $journalAmount = $this->sumJournalByPrefixes($prefixes, $start, $end, $item->type);
+
+        return $cashBankAmount + $journalAmount;
     }
 
     private function sumCashBankByPrefixes(array $prefixes, Carbon $start, Carbon $end, array $types): float
@@ -344,7 +349,26 @@ class CashFlowReportService
         $inflow = (clone $baseQuery)->whereIn('type', self::CASH_IN_TYPES)->sum('amount');
         $outflow = (clone $baseQuery)->whereIn('type', self::CASH_OUT_TYPES)->sum('amount');
 
-        return (float) $inflow - (float) $outflow;
+        $cashBankBalance = (float) $inflow - (float) $outflow;
+
+        // Also include journal entries from transfers for opening balance
+        $journalQuery = \App\Models\JournalEntry::query()
+            ->where('date', '<', $start->toDateString())
+            ->where('source_type', \App\Models\CashBankTransfer::class)
+            ->where('journal_type', 'transfer')
+            ->whereHas('coa', function (\Illuminate\Database\Eloquent\Builder $query) use ($prefixes) {
+                $query->where(function (\Illuminate\Database\Eloquent\Builder $inner) use ($prefixes) {
+                    foreach ($prefixes as $prefix) {
+                        $inner->orWhere('code', 'like', $prefix . '%');
+                    }
+                });
+            });
+
+        $journalDebit = (clone $journalQuery)->sum('debit');
+        $journalCredit = (clone $journalQuery)->sum('credit');
+        $journalBalance = $journalDebit - $journalCredit;
+
+        return $cashBankBalance + $journalBalance;
     }
 
     private function getCashAccountPrefixes(): array
@@ -366,6 +390,75 @@ class CashFlowReportService
         $this->cashAccountPrefixes = $prefixes;
 
         return $prefixes;
+    }
+
+    private function sumJournalByPrefixes(array $prefixes, Carbon $start, Carbon $end, string $type): float
+    {
+        if (empty($prefixes)) {
+            return 0.0;
+        }
+
+        // Sum journal entries for transfers (source_type = CashBankTransfer)
+        $query = \App\Models\JournalEntry::query()
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->where('source_type', \App\Models\CashBankTransfer::class)
+            ->where('journal_type', 'transfer')
+            ->whereHas('coa', function (\Illuminate\Database\Eloquent\Builder $query) use ($prefixes) {
+                $query->where(function (\Illuminate\Database\Eloquent\Builder $inner) use ($prefixes) {
+                    foreach ($prefixes as $prefix) {
+                        $inner->orWhere('code', 'like', $prefix . '%');
+                    }
+                });
+            });
+
+        $debit = (clone $query)->sum('debit');
+        $credit = (clone $query)->sum('credit');
+
+        // For cash flow, we need to determine if this is inflow or outflow based on account type
+        // Expense accounts (debit balances) represent outflows
+        // Revenue accounts (credit balances) represent inflows
+        $accounts = \App\Models\ChartOfAccount::where(function ($q) use ($prefixes) {
+            foreach ($prefixes as $prefix) {
+                $q->orWhere('code', 'like', $prefix . '%');
+            }
+        })->get();
+
+        $isExpenseAccount = $accounts->contains(function ($coa) {
+            return in_array($coa->type, ['Expense']);
+        });
+
+        $isRevenueAccount = $accounts->contains(function ($coa) {
+            return in_array($coa->type, ['Revenue']);
+        });
+
+        if ($isExpenseAccount) {
+            // Expense accounts: debits represent cash outflows
+            $amount = $debit;
+            return match ($type) {
+                'inflow' => 0,
+                'outflow' => -$amount,  // negative for cash outflow
+                'net' => -$amount,      // negative for net cash flow
+                default => 0.0,
+            };
+        } elseif ($isRevenueAccount) {
+            // Revenue accounts: credits represent cash inflows
+            $amount = $credit;
+            return match ($type) {
+                'inflow' => $amount,   // positive for cash inflow
+                'outflow' => 0,
+                'net' => $amount,      // positive for net cash flow
+                default => 0.0,
+            };
+        }
+
+        // For other account types, use net calculation
+        $netAmount = $debit - $credit;
+        return match ($type) {
+            'inflow' => $netAmount > 0 ? $netAmount : 0,
+            'outflow' => $netAmount < 0 ? abs($netAmount) : 0,
+            'net' => $netAmount,
+            default => 0.0,
+        };
     }
 }
 

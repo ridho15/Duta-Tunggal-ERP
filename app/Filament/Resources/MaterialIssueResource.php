@@ -174,7 +174,7 @@ class MaterialIssueResource extends Resource
                                 Forms\Components\TextInput::make('cost_per_unit')
                                     ->label('Harga per Unit')
                                     ->numeric()
-                                    ->prefix('Rp')
+                                    ->indonesianMoney()
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get) {
                                         $qty = (float) $get('quantity');
@@ -184,7 +184,7 @@ class MaterialIssueResource extends Resource
                                 Forms\Components\TextInput::make('total_cost')
                                     ->label('Total')
                                     ->numeric()
-                                    ->prefix('Rp')
+                                    ->indonesianMoney()
                                     ->disabled()
                                     ->dehydrated(),
                                 Forms\Components\Select::make('warehouse_id')

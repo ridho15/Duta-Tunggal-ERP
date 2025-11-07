@@ -216,7 +216,7 @@ class InvoiceResource extends Resource
                             ->afterStateUpdated(function ($set, $get) {
                                 $set('total', static::hitungTotal($get));
                             })
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->default(0),
                         TextInput::make('dpp')
                             ->label('DPP')
@@ -231,7 +231,7 @@ class InvoiceResource extends Resource
                             ->afterStateUpdated(function ($set, $get) {
                                 $set('total', static::hitungTotal($get));
                             })
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->default(0),
                         Repeater::make('other_fee')
                             ->label('Other Fees')
@@ -244,7 +244,7 @@ class InvoiceResource extends Resource
                                     ->label('Jumlah')
                                     ->numeric()
                                     ->minValue(0)
-                                    ->prefix('Rp.')
+                                    ->indonesianMoney()
                                     ->reactive()
                             ])
                             ->default([])
@@ -298,7 +298,7 @@ class InvoiceResource extends Resource
                             }),
                         TextInput::make('total')
                             ->required()
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->reactive()
                             ->numeric(),
                         Repeater::make('invoiceItem')
@@ -324,7 +324,7 @@ class InvoiceResource extends Resource
                                     ->required(),
                                 TextInput::make('price')
                                     ->label('Price (Rp)')
-                                    ->prefix('Rp.')
+                                    ->indonesianMoney()
                                     ->default(0)
                                     ->required()
                                     ->numeric(),
@@ -333,7 +333,7 @@ class InvoiceResource extends Resource
                                     ->numeric()
                                     ->default(0)
                                     ->required()
-                                    ->prefix('Rp.')
+                                    ->indonesianMoney()
                             ])
                     ])
             ]);
@@ -430,7 +430,7 @@ class InvoiceResource extends Resource
                     }),
                 TextColumn::make('subtotal')
                     ->numeric()
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable(),
                 TextColumn::make('tax')
                     ->numeric()
@@ -440,11 +440,11 @@ class InvoiceResource extends Resource
                     ->label('Other Fee')
                     ->getStateUsing(fn ($record) => $record->other_fee_total ?? 0)
                     ->numeric()
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable(),
                 TextColumn::make('total')
                     ->numeric()
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable(),
                 TextColumn::make('status')
                     ->badge()

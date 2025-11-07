@@ -185,7 +185,7 @@ class QuotationResource extends Resource
                                             ->default(0)
                                             ->required()
                                             ->numeric()
-                                            ->prefix('Rp.'),
+                                            ->indonesianMoney(),
                                         Radio::make('tipe_pembayaran')
                                             ->label('Tipe Bayar Customer')
                                             ->inlineLabel()
@@ -220,7 +220,7 @@ class QuotationResource extends Resource
                         TextInput::make('total_amount')
                             ->numeric()
                             ->readOnly()
-                            ->prefix('Rp.')
+                            ->indonesianMoney()
                             ->default(0),
                         FileUpload::make('po_file_path')
                             ->label('File')
@@ -253,7 +253,7 @@ class QuotationResource extends Resource
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $product = Product::find($state);
                                         $set('unit_price', $product->sell_price);
-                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
+                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->relationship('product', 'id')
                                     ->getOptionLabelFromRecordUsing(function (Product $product) {
@@ -271,7 +271,7 @@ class QuotationResource extends Resource
                                         $set('total_price', HelperController::hitungSubtotal($get('quantity'), $state, $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->default(0)
-                                    ->prefix('Rp.'),
+                                    ->indonesianMoney(),
                                 TextInput::make('quantity')
                                     ->label('Quantity')
                                     ->numeric()
@@ -280,7 +280,7 @@ class QuotationResource extends Resource
                                         'required' => 'Quantity wajib diisi'
                                     ])
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('total_price', HelperController::hitungSubtotal($state, $get('unit_price'), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
+                                        $set('total_price', HelperController::hitungSubtotal($state, HelperController::parseIndonesianMoney($get('unit_price')), $get('discount'), $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->reactive()
                                     ->default(0),
@@ -288,7 +288,7 @@ class QuotationResource extends Resource
                                     ->label('Discount')
                                     ->numeric()
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $state, $get('tax'), $get('tipe_pajak') ?? null));
+                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), $state, $get('tax'), $get('tipe_pajak') ?? null));
                                     })
                                     ->reactive()
                                     ->maxValue(100)
@@ -304,7 +304,7 @@ class QuotationResource extends Resource
                                     ])
                                     ->maxValue(100)
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), $get('unit_price'), $get('discount'), $state));
+                                        $set('total_price', HelperController::hitungSubtotal($get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), $get('discount'), $state, $get('tipe_pajak') ?? null));
                                     })
                                     ->default(0)
                                     ->suffix('%'),
@@ -314,7 +314,7 @@ class QuotationResource extends Resource
                                     ->reactive()
                                     ->required()
                                     ->default(0)
-                                    ->prefix('Rp.'),
+                                    ->indonesianMoney(),
                                 Textarea::make('notes')
                                     ->label('Notes')
                                     ->nullable(),
@@ -342,7 +342,7 @@ class QuotationResource extends Resource
                     ->sortable(),
                 TextColumn::make('total_amount')
                     ->numeric()
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable(),
                 TextColumn::make('status')
                     ->badge()

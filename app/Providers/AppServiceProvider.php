@@ -15,6 +15,9 @@ use App\Models\VendorPaymentDetail;
 use App\Models\VendorPayment;
 use App\Models\VoucherRequest;
 use App\Models\Asset;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseReceipt;
+use App\Models\JournalEntry;
 use App\Observers\CustomerReceiptItemObserver;
 use App\Observers\DepositLogObserser;
 use App\Observers\DepositObserver;
@@ -29,6 +32,8 @@ use App\Observers\VendorPaymentDetailObserver;
 use App\Observers\VoucherRequestObserver;
 use App\Observers\AssetObserver;
 use App\Observers\VendorPaymentObserver;
+use App\Observers\PurchaseOrderObserver;
+use App\Observers\PurchaseReceiptObserver;
 use App\Services\CabangService;
 use App\Services\ChartOfAccountService;
 use App\Services\CustomerService;
@@ -53,6 +58,8 @@ use Barryvdh\Debugbar\Facades\Debugbar;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\AliasLoader;
 use Illuminate\Support\ServiceProvider;
+use Filament\Tables\Table;
+use Filament\Forms\Components\TextInput;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -64,66 +71,48 @@ class AppServiceProvider extends ServiceProvider
         $loader = AliasLoader::getInstance();
         $loader->alias('Debugbar', Debugbar::class);
 
-        $this->app->bind(QualityControlService::class, function ($app) {
-            return new QualityControlService;
+        // Ensure Filament classes are loaded before registering macros
+        class_exists(\Filament\Forms\Components\TextInput::class);
+        class_exists(\Filament\Tables\Table::class);
+
+        // Register Filament macros
+        $this->registerFilamentMacros();
+    }
+
+    protected function registerFilamentMacros(): void
+    {
+        // Log that we're registering macros
+        \Illuminate\Support\Facades\Log::info('Registering Filament macros in AppServiceProvider');
+
+        // Pastikan tampilan angka uang di Table menggunakan format Indonesia
+        Table::$defaultCurrency = 'IDR';
+        Table::$defaultNumberLocale = 'id';
+
+        // Deklarasi mask global untuk input uang menggunakan format Indonesia
+        TextInput::macro('indonesianMoney', function (): TextInput {
+            /** @var TextInput $this */
+            return $this
+                ->prefix('Rp')
+                ->placeholder('500.000')
+                ->mask('999.999.999.999')
+                ->formatStateUsing(function ($state) {
+                    if ($state && is_numeric($state)) {
+                        return number_format((int)$state, 0, ',', '.');
+                    }
+                    return $state;
+                })
+                ->dehydrateStateUsing(function ($state) {
+                    // Remove formatting before saving to database
+                    if ($state && is_string($state)) {
+                        return preg_replace('/[^\d]/', '', $state);
+                    }
+                    return $state;
+                })
+                ->stripCharacters(['Rp', '.', ' '])
+                ->helperText('Format: 500.000 (gunakan titik sebagai pemisah ribuan)');
         });
-        $this->app->bind(ManufacturingService::class, function ($app) {
-            return new ManufacturingService;
-        });
-        $this->app->bind(SalesOrderService::class, function ($app) {
-            return new SalesOrderService;
-        });
-        $this->app->bind(QuotationService::class, function ($app) {
-            return new QuotationService;
-        });
-        $this->app->bind(DeliveryOrderService::class, function ($app) {
-            return new DeliveryOrderService;
-        });
-        $this->app->bind(ReturnProductService::class, function ($app) {
-            return new ReturnProductService;
-        });
-        $this->app->bind(DeliveryOrderItemService::class, function ($app) {
-            return new DeliveryOrderItemService;
-        });
-        $this->app->bind(OrderRequestService::class, function ($app) {
-            return new OrderRequestService;
-        });
-        $this->app->bind(PurchaseOrderService::class, function ($app) {
-            return new PurchaseOrderService;
-        });
-        $this->app->bind(PurchaseReceiptService::class, function ($app) {
-            return new PurchaseReceiptService;
-        });
-        $this->app->bind(ProductService::class, function ($app) {
-            return new ProductService;
-        });
-        $this->app->bind(PurchaseReturnService::class, function ($app) {
-            return new PurchaseReturnService;
-        });
-        $this->app->bind(InvoiceService::class, function ($app) {
-            return new InvoiceService;
-        });
-        $this->app->bind(ProductionService::class, function ($app) {
-            return new ProductionService;
-        });
-        $this->app->bind(ChartOfAccountService::class, function ($app) {
-            return new ChartOfAccountService;
-        });
-        $this->app->bind(WarehouseService::class, function ($app) {
-            return new WarehouseService;
-        });
-        $this->app->bind(SupplierService::class, function ($app) {
-            return new SupplierService;
-        });
-        $this->app->bind(CustomerService::class, function ($app) {
-            return new CustomerService;
-        });
-        $this->app->bind(CabangService::class, function ($app) {
-            return new CabangService;
-        });
-        $this->app->bind(SuratJalanService::class, function ($app) {
-            return new SuratJalanService;
-        });
+
+        \Illuminate\Support\Facades\Log::info('indonesianMoney macro registered in AppServiceProvider');
     }
 
     /**
@@ -137,12 +126,14 @@ class AppServiceProvider extends ServiceProvider
         Production::observe(ProductionObserver::class);
         FinishedGoodsCompletion::observe(FinishedGoodsCompletionObserver::class);
         Invoice::observe(InvoiceObserver::class);
-    VendorPayment::observe(VendorPaymentObserver::class);
+        VendorPayment::observe(VendorPaymentObserver::class);
         VendorPaymentDetail::observe(VendorPaymentDetailObserver::class);
         CustomerReceiptItem::observe(CustomerReceiptItemObserver::class);
         Deposit::observe(DepositObserver::class);
         DepositLog::observe(DepositLogObserser::class);
         VoucherRequest::observe(VoucherRequestObserver::class);
         Asset::observe(AssetObserver::class);
+        PurchaseReceipt::observe(PurchaseReceiptObserver::class);
+        PurchaseOrder::observe(PurchaseOrderObserver::class);
     }
 }

@@ -62,7 +62,7 @@ class DepositLogRelationManager extends RelationManager
                 TextColumn::make('amount')
                     ->label('Amount')
                     ->sortable()
-                    ->money('idr')
+                    ->money('IDR')
                     ->color(function ($state, $record) {
                         return match ($record->type) {
                             'create', 'add', 'return' => 'success',
@@ -109,7 +109,7 @@ class DepositLogRelationManager extends RelationManager
                     
                 TextColumn::make('remaining_balance')
                     ->label('Balance After')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable()
                     ->color('success'),
             ])
@@ -155,11 +155,11 @@ class DepositLogRelationManager extends RelationManager
                                 Forms\Components\TextInput::make('min_amount')
                                     ->label('Min Amount')
                                     ->numeric()
-                                    ->prefix('Rp'),
+                                    ->indonesianMoney(),
                                 Forms\Components\TextInput::make('max_amount')
                                     ->label('Max Amount')
                                     ->numeric()
-                                    ->prefix('Rp'),
+                                    ->indonesianMoney(),
                             ]),
                     ])
                     ->query(function (Builder $query, array $data): Builder {

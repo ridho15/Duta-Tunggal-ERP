@@ -85,19 +85,22 @@ class CashBankService
             $otherCosts = (float) ($trf->other_costs ?? 0);
             $total = $amount + $otherCosts;
             
-            // Direct transfer: Cr From, Dr To
+            // Direct transfer: Cr From (total), Dr To (amount)
             $this->createEntry($trf->from_coa_id, $trf, debit: 0, credit: $total, type: 'transfer');
             $this->createEntry($trf->to_coa_id, $trf, debit: $amount, credit: 0, type: 'transfer');
             
-            // Jika ada biaya lain-lain dan COA biaya ditentukan, posting ke COA Biaya Admin Bank
-            if ($otherCosts > 0 && $trf->other_costs_coa_id) {
-                $this->createEntry(
-                    $trf->other_costs_coa_id, 
-                    $trf, 
-                    debit: $otherCosts, 
-                    credit: 0, 
-                    type: 'transfer'
-                );
+            // Jika ada biaya lain-lain, posting otomatis ke COA Biaya Admin Bank (8000.01) sebagai credit
+            if ($otherCosts > 0) {
+                $biayaAdminCoaId = \App\Models\ChartOfAccount::where('code', '8000.01')->first()->id ?? null;
+                if ($biayaAdminCoaId) {
+                    $this->createEntry(
+                        $biayaAdminCoaId, 
+                        $trf, 
+                        debit: 0, 
+                        credit: $otherCosts, 
+                        type: 'transfer'
+                    );
+                }
             }
             
             $trf->status = 'posted';

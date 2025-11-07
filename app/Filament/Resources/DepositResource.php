@@ -100,7 +100,7 @@ class DepositResource extends Resource
                             
                         TextInput::make('amount')
                             ->label('Total')
-                            ->prefix('Rp')
+                            ->indonesianMoney()
                             ->required()
                             ->default(0)
                             ->numeric()
@@ -192,34 +192,34 @@ class DepositResource extends Resource
                     
                 TextColumn::make('amount')
                     ->label('Total Deposit')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable()
                     ->summarize([
                         Tables\Columns\Summarizers\Sum::make()
-                            ->money('idr')
+                            ->money('IDR')
                             ->label('Total All Deposits')
                     ]),
                     
                 TextColumn::make('used_amount')
                     ->label('Used Amount')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable()
                     ->toggleable()
                     ->summarize([
                         Tables\Columns\Summarizers\Sum::make()
-                            ->money('idr')
+                            ->money('IDR')
                             ->label('Total Used')
                     ]),
                     
                 TextColumn::make('remaining_amount')
                     ->label('Remaining')
-                    ->money('idr')
+                    ->money('IDR')
                     ->sortable()
                     ->toggleable()
                     ->color(fn ($state) => $state > 0 ? 'success' : 'danger')
                     ->summarize([
                         Tables\Columns\Summarizers\Sum::make()
-                            ->money('idr')
+                            ->money('IDR')
                             ->label('Total Remaining')
                     ]),
                     
@@ -337,11 +337,11 @@ class DepositResource extends Resource
                                 Forms\Components\TextInput::make('amount_from')
                                     ->label('Amount From')
                                     ->numeric()
-                                    ->prefix('Rp'),
+                                    ->indonesianMoney(),
                                 Forms\Components\TextInput::make('amount_to')
                                     ->label('Amount To')  
                                     ->numeric()
-                                    ->prefix('Rp'),
+                                    ->indonesianMoney(),
                             ]),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
@@ -397,7 +397,7 @@ class DepositResource extends Resource
                                     ->schema([
                                         TextInput::make('amount')
                                             ->label('Total')
-                                            ->prefix('Rp')
+                                            ->indonesianMoney()
                                             ->numeric()
                                             ->default(0)
                                             ->required()
