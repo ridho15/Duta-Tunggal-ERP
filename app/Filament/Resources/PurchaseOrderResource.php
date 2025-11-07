@@ -264,12 +264,19 @@ class PurchaseOrderResource extends Resource
                                     ->searchable()
                                     ->required()
                                     ->reactive()
-                                    ->relationship('currency', 'name')
-                                    ->getOptionLabelFromRecordUsing(function (Currency $currency) {
-                                        return "{$currency->name} ({$currency->symbol})";
+                                    ->options(function () {
+                                        return Currency::orderBy('name')->get()->mapWithKeys(function (Currency $c) {
+                                            return [$c->id => "{$c->name} ({$c->symbol})"];
+                                        });
                                     })
                                     ->afterStateUpdated(function (Set $set, Get $get, $state) {
                                         // Ensure this currency is added to purchaseOrderCurrency if not already present
+                                        // log selection to help debug validation issue
+                                        \Illuminate\Support\Facades\Log::debug('POItem.currency afterStateUpdated', [
+                                            'state' => $state,
+                                            'purchaseOrderItem' => $get('../..purchaseOrderItem') ?? null,
+                                        ]);
+
                                         $currencies = $get('../../purchaseOrderCurrency') ?? [];
                                         $currencyExists = false;
                                         
@@ -397,34 +404,16 @@ class PurchaseOrderResource extends Resource
                                         'string' => 'Nama biaya tidak valid !',
                                         'max' => 'Nama biaya terlalu panjang'
                                     ]),
-                                Select::make('currency_id')
-                                    ->label('Mata Uang')
+                               Select::make('currency_id')
+                                    ->label('Mata uang')
                                     ->preload()
                                     ->searchable()
-                                    ->relationship('currency', 'name')
+                                    ->reactive()
                                     ->required()
-                                    ->getOptionLabelFromRecordUsing(function (Currency $currency) {
-                                        return "{$currency->name} ({$currency->symbol})";
-                                    })
-                                    ->afterStateUpdated(function (Set $set, Get $get, $state) {
-                                        // Ensure this currency is added to purchaseOrderCurrency if not already present
-                                        $currencies = $get('../../../purchaseOrderCurrency') ?? [];
-                                        $currencyExists = false;
-                                        
-                                        foreach ($currencies as $currency) {
-                                            if (($currency['currency_id'] ?? null) == $state) {
-                                                $currencyExists = true;
-                                                break;
-                                            }
-                                        }
-                                        
-                                        if (!$currencyExists && $state) {
-                                            $currencies[] = [
-                                                'currency_id' => $state,
-                                                'nominal' => 0
-                                            ];
-                                            $set('../../../purchaseOrderCurrency', $currencies);
-                                        }
+                                    ->options(function () {
+                                        return Currency::orderBy('name')->get()->mapWithKeys(function (Currency $c) {
+                                            return [$c->id => "{$c->name} ({$c->symbol})"];
+                                        });
                                     })
                                     ->validationMessages([
                                         'required' => 'Mata uang belum dipilih',
@@ -501,10 +490,11 @@ class PurchaseOrderResource extends Resource
                                     ->preload()
                                     ->searchable()
                                     ->reactive()
-                                    ->relationship('currency', 'name')
                                     ->required()
-                                    ->getOptionLabelFromRecordUsing(function (Currency $currency) {
-                                        return "{$currency->name} ({$currency->symbol})";
+                                    ->options(function () {
+                                        return Currency::orderBy('name')->get()->mapWithKeys(function (Currency $c) {
+                                            return [$c->id => "{$c->name} ({$c->symbol})"];
+                                        });
                                     })
                                     ->validationMessages([
                                         'required' => 'Mata uang belum dipilih',

@@ -28,7 +28,7 @@ beforeEach(function () {
     $this->cabang = Cabang::factory()->create();
     $this->supplier = Supplier::factory()->create();
     $this->warehouse = Warehouse::factory()->create();
-    $this->currency = Currency::factory()->create(['code' => 'IDR', 'name' => 'Rupiah', 'symbol' => 'Rp']);
+    $this->currency = Currency::factory()->create(['code' => 'IDR', 'name' => 'Rupiah', 'symbol' => 'Rp', 'to_rupiah' => 1]);
     $this->category = ProductCategory::factory()->create(['cabang_id' => $this->cabang->id]);
 
     // Create product with COA

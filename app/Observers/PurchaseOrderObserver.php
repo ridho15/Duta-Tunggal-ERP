@@ -15,19 +15,19 @@ class PurchaseOrderObserver
     }
 
     /**
-     * Handle the PurchaseOrder "saving" event.
-     * This will be triggered when purchaseOrderItem or purchaseOrderBiaya relationships are updated
+     * Handle the PurchaseOrder "saved" event.
+     * Run the total calculation after the model is persisted to avoid
+     * interfering with form validation and relation syncing (Filament nested
+     * relationship data may not be available during the "saving" event).
      */
-    public function saving(PurchaseOrder $purchaseOrder): void
+    public function saved(PurchaseOrder $purchaseOrder): void
     {
         // Skip if this is already being called from updateTotalAmount to prevent infinite loop
-        // Use the same flag as PurchaseOrderService
         if (\App\Services\PurchaseOrderService::isUpdatingTotalAmount()) {
             return;
         }
 
-        // Update total amount whenever purchase order is saved
-        // This ensures biaya lain is always included in total calculation
+        // Update total amount after the purchase order has been saved
         $this->purchaseOrderService->updateTotalAmount($purchaseOrder);
     }
 
