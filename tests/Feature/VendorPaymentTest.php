@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\VendorPayment;
 use App\Models\VendorPaymentDetail;
 use App\Models\Warehouse;
+use App\Services\LedgerPostingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -27,12 +28,22 @@ class VendorPaymentTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** @var \App\Models\User */
     protected $user;
+    /** @var \App\Models\Currency */
     protected $currency;
+    /** @var \App\Models\Supplier */
     protected $supplier;
+    /** @var \App\Models\Warehouse */
     protected $warehouse;
+    /** @var \App\Models\Product */
     protected $product;
+    /** @var \App\Models\ChartOfAccount */
     protected $chartOfAccount;
+    /** @var \App\Models\ChartOfAccount */
+    protected $accountsPayableCoa;
+    /** @var \App\Models\ChartOfAccount */
+    protected $depositCoa;
 
     protected function setUp(): void
     {
@@ -70,11 +81,17 @@ class VendorPaymentTest extends TestCase
             'is_current' => true,
         ]);
 
-        // Create COA for accounts payable
-        ChartOfAccount::factory()->create([
-            'code' => '2101',
-            'name' => 'Hutang Supplier',
+        $this->accountsPayableCoa = ChartOfAccount::factory()->create([
+            'code' => '2110',
+            'name' => 'Hutang Usaha',
             'type' => 'Liability',
+            'is_current' => true,
+        ]);
+
+        $this->depositCoa = ChartOfAccount::factory()->create([
+            'code' => '1150.01',
+            'name' => 'Uang Muka Pembelian',
+            'type' => 'Asset',
             'is_current' => true,
         ]);
     }
@@ -238,7 +255,7 @@ class VendorPaymentTest extends TestCase
             'amount' => 100000,
             'used_amount' => 0,
             'remaining_amount' => 100000,
-            'coa_id' => $this->chartOfAccount->id,
+            'coa_id' => $this->depositCoa->id,
             'status' => 'active',
             'created_by' => $this->user->id
         ]);
@@ -275,6 +292,48 @@ class VendorPaymentTest extends TestCase
         $deposit->refresh();
         $this->assertEquals(50000, $deposit->used_amount);
         $this->assertEquals(50000, $deposit->remaining_amount);
+    }
+
+    public function test_deposit_not_used_for_cash_payment()
+    {
+        $invoice = $this->createTestInvoice();
+
+        $deposit = Deposit::factory()->create([
+            'from_model_type' => Supplier::class,
+            'from_model_id' => $this->supplier->id,
+            'amount' => 100000,
+            'used_amount' => 0,
+            'remaining_amount' => 100000,
+            'coa_id' => $this->depositCoa->id,
+            'status' => 'active',
+            'created_by' => $this->user->id
+        ]);
+
+        $cashPayment = VendorPayment::factory()->create([
+            'supplier_id' => $this->supplier->id,
+            'payment_date' => now(),
+            'total_payment' => 25000,
+            'payment_method' => 'Cash',
+            'coa_id' => $this->chartOfAccount->id,
+        ]);
+
+        VendorPaymentDetail::factory()->create([
+            'vendor_payment_id' => $cashPayment->id,
+            'invoice_id' => $invoice->id,
+            'method' => 'Cash',
+            'amount' => 25000,
+            'coa_id' => $this->chartOfAccount->id,
+        ]);
+
+        $deposit->refresh();
+        $this->assertEquals(0, $deposit->used_amount);
+        $this->assertEquals(100000, $deposit->remaining_amount);
+
+        $this->assertDatabaseMissing('deposit_logs', [
+            'deposit_id' => $deposit->id,
+            'type' => 'use',
+            'amount' => '25000.00',
+        ]);
     }
 
     public function test_multiple_payment_methods_split_payment()
@@ -418,9 +477,9 @@ class VendorPaymentTest extends TestCase
 
         // Create payment
         $payment = VendorPayment::factory()->create([
-            
+            'supplier_id' => $this->supplier->id,
             'payment_date' => now(),
-            'total_payment' => 110000,
+            'total_payment' => 60000,
             'payment_method' => 'Cash',
             'coa_id' => $this->chartOfAccount->id,
         ]);
@@ -429,16 +488,29 @@ class VendorPaymentTest extends TestCase
             'vendor_payment_id' => $payment->id,
             'invoice_id' => $invoice->id,
             'method' => 'Cash',
-            'amount' => 110000,
+            'amount' => 60000,
             'coa_id' => $this->chartOfAccount->id,
         ]);
 
-        // Test journal entry is created
+        $service = new LedgerPostingService();
+        $result = $service->postVendorPayment($payment);
+
+        $this->assertEquals('posted', $result['status']);
+
         $this->assertDatabaseHas('journal_entries', [
-            'source_type' => VendorPaymentDetail::class,
-            'source_id' => $payment->vendorPaymentDetail->first()->id,
+            'source_type' => VendorPayment::class,
+            'source_id' => $payment->id,
+            'coa_id' => $this->accountsPayableCoa->id,
+            'debit' => 60000,
+            'credit' => 0,
+        ]);
+
+        $this->assertDatabaseHas('journal_entries', [
+            'source_type' => VendorPayment::class,
+            'source_id' => $payment->id,
+            'coa_id' => $this->chartOfAccount->id,
             'debit' => 0,
-            'credit' => 110000,
+            'credit' => 60000,
         ]);
     }
 
@@ -453,14 +525,14 @@ class VendorPaymentTest extends TestCase
             'amount' => 100000,
             'used_amount' => 0,
             'remaining_amount' => 100000,
-            'coa_id' => $this->chartOfAccount->id,
+            'coa_id' => $this->depositCoa->id,
             'status' => 'active',
             'created_by' => $this->user->id
         ]);
 
         // Create deposit payment
         $depositPayment = VendorPayment::factory()->create([
-            
+            'supplier_id' => $this->supplier->id,
             'payment_date' => now(),
             'total_payment' => 50000,
             'payment_method' => 'Deposit',
@@ -475,11 +547,31 @@ class VendorPaymentTest extends TestCase
             'coa_id' => $this->chartOfAccount->id,
         ]);
 
-        // Test journal entry for deposit usage
+        $service = new LedgerPostingService();
+        $result = $service->postVendorPayment($depositPayment);
+
+        $this->assertEquals('posted', $result['status']);
+
         $this->assertDatabaseHas('journal_entries', [
-            'source_type' => VendorPaymentDetail::class,
-            'source_id' => $depositPayment->vendorPaymentDetail->first()->id,
+            'source_type' => VendorPayment::class,
+            'source_id' => $depositPayment->id,
+            'coa_id' => $this->accountsPayableCoa->id,
+            'debit' => 50000,
+            'credit' => 0,
+        ]);
+
+        $this->assertDatabaseHas('journal_entries', [
+            'source_type' => VendorPayment::class,
+            'source_id' => $depositPayment->id,
+            'coa_id' => $this->depositCoa->id,
             'debit' => 0,
+            'credit' => 50000,
+        ]);
+
+        $this->assertDatabaseMissing('journal_entries', [
+            'source_type' => VendorPayment::class,
+            'source_id' => $depositPayment->id,
+            'coa_id' => $this->chartOfAccount->id,
             'credit' => 50000,
         ]);
     }

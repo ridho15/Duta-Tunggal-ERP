@@ -14,16 +14,28 @@ class LoginRedirectTest extends TestCase
     public function test_login_posts_redirects_to_filament_dashboard()
     {
         // Create a user with a known password
+        /** @var User $user */
         $user = User::factory()->create([
             'password' => Hash::make('secret-password'),
         ]);
 
-        // Post to the login route and assert it redirects to the Filament dashboard
-        $response = $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'secret-password',
+        // Give the user necessary permissions to access Filament resources
+        $user->givePermissionTo([
+            'view any account payable',
+            'view any account receivable',
+            'view any chart of account',
+            'view any user',
+            'view any role',
+            'view any permission',
         ]);
 
-        $response->assertRedirect(route('filament.admin.pages.dashboard'));
+        // Test that unauthenticated users are redirected to login
+        $response = $this->get('/admin');
+        $response->assertRedirect('/admin/login');
+
+        // Test that authenticated users can access the dashboard
+        $this->actingAs($user);
+        $response = $this->get('/admin');
+        $response->assertStatus(200);
     }
 }

@@ -79,6 +79,13 @@
 						>
 							Tampilkan Semua
 						</button>
+						<button
+							type="button"
+							wire:click="showByJournalEntry"
+							class="inline-flex items-center rounded-lg border border-secondary-100 bg-secondary-50 px-3 py-2 text-sm font-medium text-secondary-700 hover:bg-secondary-100 focus:outline-none focus:ring-2 focus:ring-secondary-400"
+						>
+							Buku Besar berdasarkan Journal Entry
+						</button>
 					</div>
 				</div>
 
@@ -144,8 +151,36 @@
 						'entries' => $entries,
 						'opening_balance' => $openingBalance
 					]]);
+				} elseif ($this->view_mode === 'by_journal_entry') {
+					$query = \App\Models\JournalEntry::query()
+						->with(['coa', 'source'])
+						->orderBy('date')
+						->orderBy('id');
+
+					if ($startDate) {
+						$query->where('date', '>=', $startDate);
+					}
+					if ($endDate) {
+						$query->where('date', '<=', $endDate);
+					}
+
+					$allEntries = $query->get();
+
+					$coaData->push([
+						'coa' => null, // No specific COA for journal entry view
+						'entries' => $allEntries,
+						'opening_balance' => 0, // No opening balance for journal entry view
+						'view_mode' => 'by_journal_entry'
+					]);
 				} elseif ($this->view_mode === 'all') {
-					$coas = \App\Models\ChartOfAccount::whereHas('journalEntries')->get();
+					// Get all COAs that have journal entries within the date range
+					$coaIds = \App\Models\JournalEntry::query()
+						->when($startDate, fn ($q) => $q->where('date', '>=', $startDate))
+						->when($endDate, fn ($q) => $q->where('date', '<=', $endDate))
+						->distinct()
+						->pluck('coa_id');
+
+					$coas = \App\Models\ChartOfAccount::whereIn('id', $coaIds)->get();
 
 					foreach ($coas as $coa) {
 						$query = \App\Models\JournalEntry::query()
@@ -160,7 +195,7 @@
 							$query->where('date', '<=', $endDate);
 						}
 
-						$coaEntries = $query->get();
+						$entries = $query->get();
 
 						$openingDebit = \App\Models\JournalEntry::where('coa_id', $coa->id)
 							->when($startDate, fn ($q) => $q->where('date', '<', $startDate))
@@ -176,7 +211,7 @@
 
 						$coaData->push([
 							'coa' => $coa,
-							'entries' => $coaEntries,
+							'entries' => $entries,
 							'opening_balance' => $openingBalance
 						]);
 					}
@@ -189,11 +224,14 @@
 						Silakan pilih akun untuk menampilkan Buku Besar.
 					@elseif ($this->view_mode === 'all')
 						Tidak ada akun dengan transaksi untuk ditampilkan.
+					@elseif ($this->view_mode === 'by_journal_entry')
+						Tidak ada journal entry untuk ditampilkan pada periode ini.
 					@endif
 				</div>
 			@else
 				@foreach ($coaData as $data)
 					@if ($this->view_mode !== 'by_coa' || $loop->first)
+						@if ($this->view_mode !== 'by_journal_entry')
 						<div class="border-b border-gray-200 dark:border-gray-800 p-6">
 							<div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
 								<div>
@@ -210,6 +248,20 @@
 								</div>
 							</div>
 						</div>
+						@else
+						<div class="border-b border-gray-200 dark:border-gray-800 p-6">
+							<div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+								<div>
+									<p class="text-sm text-gray-500 dark:text-gray-400">Tampilan</p>
+									<p class="text-xl font-semibold text-gray-900 dark:text-gray-100">Buku Besar berdasarkan Journal Entry</p>
+								</div>
+								<div class="text-sm text-gray-500 dark:text-gray-400">
+									<p>Periode</p>
+									<p class="font-medium text-gray-900 dark:text-gray-100">{{ \Carbon\Carbon::parse($startDate)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($endDate)->format('d M Y') }}</p>
+								</div>
+							</div>
+						</div>
+						@endif
 					@endif
 
 					<div class="overflow-x-auto">
@@ -218,13 +270,17 @@
 								<tr class="text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-300">
 									<th class="px-6 py-3">Tanggal</th>
 									<th class="px-6 py-3">No Transaksi</th>
+									<th class="px-6 py-3">Akun</th>
 									<th class="px-6 py-3">Deskripsi</th>
 									<th class="px-6 py-3 text-right">Debit</th>
 									<th class="px-6 py-3 text-right">Kredit</th>
+									@if ($this->view_mode !== 'by_journal_entry')
 									<th class="px-6 py-3 text-right">Saldo</th>
+									@endif
 								</tr>
 							</thead>
 							<tbody class="divide-y divide-gray-200 bg-white text-sm text-gray-700 dark:divide-gray-800 dark:bg-gray-900 dark:text-gray-100">
+								@if ($this->view_mode !== 'by_journal_entry')
 								<tr class="bg-primary-50/60 font-medium text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
 									<td colspan="3" class="px-6 py-3">Saldo Awal</td>
 									<td class="px-6 py-3 text-right">&mdash;</td>
@@ -235,8 +291,10 @@
 								@php
 									$runningBalance = $data['opening_balance'] ?? 0;
 								@endphp
+								@endif
 
 								@forelse ($data['entries'] as $entry)
+									@if ($this->view_mode !== 'by_journal_entry')
 									@php
 										if (in_array($data['coa']->type, ['Asset', 'Expense'])) {
 											$runningBalance = $runningBalance + $entry->debit - $entry->credit;
@@ -244,23 +302,31 @@
 											$runningBalance = $runningBalance - $entry->debit + $entry->credit;
 										}
 									@endphp
+									@endif
 									<tr class="hover:bg-gray-50 dark:hover:bg-gray-800/70">
 										<td class="px-6 py-3 whitespace-nowrap">{{ \Carbon\Carbon::parse($entry->date)->format('d/m/Y') }}</td>
 										<td class="px-6 py-3 whitespace-nowrap">{{ $this->safeText($entry->reference, 'entry_reference') ?: '-' }}</td>
+										@if ($this->view_mode === 'by_journal_entry')
+										<td class="px-6 py-3 whitespace-nowrap">{{ $entry->coa ? $entry->coa->code . ' - ' . $entry->coa->name : '-' }}</td>
 										<td class="px-6 py-3">{{ $this->safeText($entry->description, 'entry_description') ?: '-' }}</td>
+										@else
+										<td class="px-6 py-3">{{ $this->safeText($entry->description, 'entry_description') ?: '-' }}</td>
+										@endif
 										<td class="px-6 py-3 whitespace-nowrap text-right">
 											{{ $entry->debit > 0 ? 'Rp ' . number_format($entry->debit, 0, ',', '.') : 'Rp 0' }}
 										</td>
 										<td class="px-6 py-3 whitespace-nowrap text-right">
 											{{ $entry->credit > 0 ? 'Rp ' . number_format($entry->credit, 0, ',', '.') : 'Rp 0' }}
 										</td>
+										@if ($this->view_mode !== 'by_journal_entry')
 										<td class="px-6 py-3 whitespace-nowrap text-right font-semibold">
 											Rp {{ number_format($runningBalance, 0, ',', '.') }}
 										</td>
+										@endif
 									</tr>
 								@empty
 									<tr>
-										<td colspan="6" class="px-6 py-10 text-center text-gray-500 dark:text-gray-400">
+										<td colspan="{{ $this->view_mode === 'by_journal_entry' ? 6 : 7 }}" class="px-6 py-10 text-center text-gray-500 dark:text-gray-400">
 											Tidak ada transaksi pada periode ini.
 										</td>
 									</tr>

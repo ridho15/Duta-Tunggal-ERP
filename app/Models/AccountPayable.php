@@ -12,6 +12,12 @@ class AccountPayable extends Model
 {
     use SoftDeletes, HasFactory, LogsGlobalActivity;
     protected $table = 'account_payables';
+    protected $casts = [
+        'total' => 'float',
+        'paid' => 'float',
+        'remaining' => 'float',
+    ];
+
     protected $fillable = [
         'invoice_id',
         'supplier_id',
@@ -40,5 +46,11 @@ class AccountPayable extends Model
     public function ageingSchedule()
     {
         return $this->morphOne(AgeingSchedule::class, 'from_model')->withDefault();
+    }
+
+    public function getRemainingAttribute($value)
+    {
+        // Calculate remaining as total - paid (can be negative for overpayments)
+        return $this->total - $this->paid;
     }
 }

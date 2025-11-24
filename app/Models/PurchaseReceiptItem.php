@@ -6,6 +6,7 @@ use App\Traits\LogsGlobalActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\CssSelector\Node\FunctionNode;
 
 class PurchaseReceiptItem extends Model
@@ -74,6 +75,20 @@ class PurchaseReceiptItem extends Model
             
             // Calculate qty_rejected automatically
             $purchaseReceiptItem->qty_rejected = max(0, $qtyReceived - $qtyAccepted);
+        });
+
+        // @deprecated Auto-create QC is no longer used in main flow.
+        // Current flow is QC-before-receipt: QC is created from PurchaseOrderItem first,
+        // then PurchaseReceiptItem is created from QC results.
+        // This observer remains for backward compatibility only.
+        static::created(function ($purchaseReceiptItem) {
+            // Only create QC if qty_accepted is set and not null
+            if ($purchaseReceiptItem->qty_accepted !== null && $purchaseReceiptItem->qty_accepted >= 0) {
+                $qualityControlService = app(\App\Services\QualityControlService::class);
+                $qualityControlService->createQCFromPurchaseReceiptItem($purchaseReceiptItem, [
+                    'inspected_by' => Auth::id() ?? 1, // Default to admin if no user
+                ]);
+            }
         });
     }
 }

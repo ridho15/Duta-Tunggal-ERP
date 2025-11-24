@@ -5,6 +5,7 @@ namespace Tests\Unit\Smoke;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
@@ -13,7 +14,7 @@ class DestructivePermissionSmokeTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[Test]
     public function only_allowed_roles_have_destructive_permissions()
     {
         // Seed minimal data

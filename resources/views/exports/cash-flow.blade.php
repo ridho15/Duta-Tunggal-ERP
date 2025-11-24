@@ -34,7 +34,7 @@
 <body>
     <table>
         <tr>
-            <td colspan="3"><strong>Laporan Arus Kas (Metode Langsung)</strong></td>
+            <td colspan="3"><strong>Laporan Arus Kas ({{ $report['method'] === 'indirect' ? 'Metode Tidak Langsung' : 'Metode Langsung' }})</strong></td>
         </tr>
         <tr>
             <td>Periode</td>

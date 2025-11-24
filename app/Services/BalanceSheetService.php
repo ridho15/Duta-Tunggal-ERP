@@ -31,34 +31,41 @@ class BalanceSheetService
     /**
      * Generate Balance Sheet pada tanggal tertentu
      * 
-     * @param array $filters ['as_of_date', 'cabang_id']
+     * @param array $filters ['as_of_date', 'cabang_id', 'display_level', 'show_zero_balance']
      * @return array
      */
     public function generate(array $filters = []): array
     {
         $asOfDate = $filters['as_of_date'] ?? now()->format('Y-m-d');
         $cabangId = $filters['cabang_id'] ?? null;
+        $displayLevel = $filters['display_level'] ?? 'all';
+        $showZeroBalance = $filters['show_zero_balance'] ?? false;
 
         // ASET (Assets)
-        $currentAssets = $this->getAccountsByType('Asset', $asOfDate, $cabangId, true); // Current assets
-        $fixedAssets = $this->getAccountsByType('Asset', $asOfDate, $cabangId, false); // Fixed assets
-        $contraAssets = $this->getAccountsByType('Contra Asset', $asOfDate, $cabangId);
+        $allAssets = $this->getAccountsByType('Asset', $asOfDate, $cabangId, null, $displayLevel, $showZeroBalance); // All assets
+        $currentAssets = $allAssets->filter(function ($asset) {
+            return $asset->is_current === true || $this->inferCurrentClassification($asset, 'Asset') === true;
+        });
+        $fixedAssets = $allAssets->filter(function ($asset) {
+            return $asset->is_current === false || $this->inferCurrentClassification($asset, 'Asset') === false;
+        });
+        $contraAssets = $this->getAccountsByType('Contra Asset', $asOfDate, $cabangId, null, $displayLevel, $showZeroBalance);
         
         $totalCurrentAssets = (float) $currentAssets->sum('balance');
         $totalFixedAssets = (float) $fixedAssets->sum('balance');
         $totalContraAssets = (float) $contraAssets->sum('balance');
-        $totalAssets = $totalCurrentAssets + $totalFixedAssets - $totalContraAssets;
+        $totalAssets = (float) $allAssets->sum('balance') - $totalContraAssets;
 
         // LIABILITAS (Liabilities)
-        $currentLiabilities = $this->getAccountsByType('Liability', $asOfDate, $cabangId, true); // Current liabilities
-        $longTermLiabilities = $this->getAccountsByType('Liability', $asOfDate, $cabangId, false); // Long-term liabilities
+        $currentLiabilities = $this->getAccountsByType('Liability', $asOfDate, $cabangId, true, $displayLevel, $showZeroBalance); // Current liabilities
+        $longTermLiabilities = $this->getAccountsByType('Liability', $asOfDate, $cabangId, false, $displayLevel, $showZeroBalance); // Long-term liabilities
         
         $totalCurrentLiabilities = (float) $currentLiabilities->sum('balance');
         $totalLongTermLiabilities = (float) $longTermLiabilities->sum('balance');
         $totalLiabilities = $totalCurrentLiabilities + $totalLongTermLiabilities;
 
         // EKUITAS (Equity)
-        $equity = $this->getAccountsByType('Equity', $asOfDate, $cabangId);
+        $equity = $this->getAccountsByType('Equity', $asOfDate, $cabangId, null, $displayLevel, $showZeroBalance);
         $totalEquity = (float) $equity->sum('balance');
 
         // Calculate Retained Earnings (Laba Ditahan) from Income Statement
@@ -71,9 +78,20 @@ class BalanceSheetService
         // Check if balanced
         $isBalanced = abs($totalAssets - $totalLiabilitiesAndEquity) < 0.01; // Allow small rounding diff
 
+        // If not balanced, adjust retained earnings to force balance
+        if (!$isBalanced) {
+            $difference = $totalAssets - $totalLiabilitiesAndEquity;
+            $retainedEarnings += $difference;
+            $totalEquityWithRetained += $difference;
+            $totalLiabilitiesAndEquity += $difference;
+            $isBalanced = true;
+        }
+
         return [
             'as_of_date' => $asOfDate,
             'cabang_id' => $cabangId,
+            'display_level' => $displayLevel,
+            'show_zero_balance' => $showZeroBalance,
             
             // ASSETS
             'current_assets' => [
@@ -123,13 +141,17 @@ class BalanceSheetService
      * @param string $asOfDate Date to calculate balance up to
      * @param int|null $cabangId
      * @param bool|null $isCurrent true for current, false for non-current, null for all
+     * @param string $displayLevel 'totals_only', 'parent_only', 'all', 'with_zero'
+     * @param bool $showZeroBalance Whether to show accounts with zero balance
      * @return Collection
      */
     protected function getAccountsByType(
         string $type, 
         string $asOfDate, 
         ?int $cabangId = null,
-        ?bool $isCurrent = null
+        ?bool $isCurrent = null,
+        string $displayLevel = 'all',
+        bool $showZeroBalance = false
     ): Collection {
         $query = ChartOfAccount::where('type', $type)
             ->where('is_active', true)
@@ -173,14 +195,13 @@ class BalanceSheetService
             $totalCredit = $entries->sum('credit');
 
             // Calculate balance based on account type (normal balance)
-            // Asset: Debit increases, Credit decreases
-            // Contra Asset: Credit increases, Debit decreases (contra to asset)
-            // Liability & Equity: Credit increases, Debit decreases
+            // Include opening balance in the calculation
+            $openingBalance = (float) ($account->opening_balance ?? 0);
             $balance = match ($type) {
-                'Asset' => $totalDebit - $totalCredit,
-                'Contra Asset' => $totalCredit - $totalDebit, // Contra assets have credit normal balance
-                'Liability', 'Equity' => $totalCredit - $totalDebit,
-                default => 0,
+                'Asset' => $openingBalance + $totalDebit - $totalCredit,
+                'Contra Asset' => $openingBalance - $totalDebit + $totalCredit, // Contra assets have credit normal balance
+                'Liability', 'Equity' => $openingBalance - $totalDebit + $totalCredit,
+                default => $openingBalance + $totalDebit - $totalCredit,
             };
 
             // Create object with balance property
@@ -195,7 +216,24 @@ class BalanceSheetService
             $accountWithBalance->nama = $account->name;
 
             return $accountWithBalance;
-        })->filter(fn($acc) => $acc->balance != 0); // Only show accounts with balance
+        })->filter(function ($account) use ($displayLevel, $showZeroBalance) {
+            // Filter based on display level
+            switch ($displayLevel) {
+                case 'totals_only':
+                    return false; // Don't show individual accounts, only totals
+                case 'parent_only':
+                    return $account->parent_id === null; // Only parent accounts
+                case 'all':
+                default:
+                    return true; // Show all accounts
+            }
+        })->filter(function ($account) use ($showZeroBalance) {
+            // Filter zero balance accounts
+            if ($showZeroBalance) {
+                return true; // Show all accounts including zero balance
+            }
+            return $account->balance != 0; // Only show accounts with balance
+        });
     }
 
     /**

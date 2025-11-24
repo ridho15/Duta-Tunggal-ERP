@@ -127,4 +127,12 @@ class Asset extends Model
         
         $this->save();
     }
+
+    // Check if asset has posted journal entries
+    public function hasPostedJournals(): bool
+    {
+        return \App\Models\JournalEntry::where('source_type', 'App\Models\Asset')
+            ->where('source_id', $this->id)
+            ->exists();
+    }
 }

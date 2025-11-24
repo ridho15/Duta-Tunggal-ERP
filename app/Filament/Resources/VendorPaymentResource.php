@@ -19,6 +19,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Section;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\ViewField;
@@ -35,6 +36,7 @@ use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\DeleteBulkAction;
 use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Actions\ViewAction;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Tables\Enums\ActionsPosition;
@@ -145,6 +147,18 @@ class VendorPaymentResource extends Resource
                             ->schema([
                                 TextInput::make('ntpn')
                                     ->label('NTPN')
+                                    ->suffixAction(
+                                        Action::make('generateNTPN')
+                                            ->icon('heroicon-m-arrow-path')
+                                            ->tooltip('Generate NTPN')
+                                            ->action(function ($set, $get) {
+                                                // Generate NTPN format: NTPN + YYYYMMDD + random 6 digits
+                                                $date = now()->format('Ymd');
+                                                $random = str_pad(mt_rand(0, 999999), 6, '0', STR_PAD_LEFT);
+                                                $ntpn = 'NTPN' . $date . $random;
+                                                $set('ntpn', $ntpn);
+                                            })
+                                    )
                                     ->maxLength(255)
                                     ->required(),
 
@@ -200,6 +214,41 @@ class VendorPaymentResource extends Resource
                                         'Deposit' => 'Deposit'
                                     ])
                                     ->columnSpan(1),
+                            ]),
+
+                        Section::make('Pajak Impor (Opsional)')
+                            ->description('Isi nilai pajak impor ketika pembayaran ini mencakup PPN Impor, PPh 22, atau Bea Masuk. Nilai akan dijurnal saat pembayaran Kas/Bank.')
+                            ->columns(2)
+                            ->schema([
+                                Toggle::make('is_import_payment')
+                                    ->label('Pembayaran mencakup pajak impor?')
+                                    ->helperText('Aktifkan bila pembayaran impor melibatkan PPN/PPh/Bea. Biarkan mati jika bukan transaksi impor.')
+                                    ->reactive()
+                                    ->default(false),
+                                TextInput::make('ppn_import_amount')
+                                    ->label('PPN Impor')
+                                    ->indonesianMoney()
+                                    ->numeric()
+                                    ->default(0)
+                                    ->disabled(fn ($get) => !$get('is_import_payment'))
+                                    ->dehydrated()
+                                    ->helperText('Masukkan nilai PPN Masukan impor yang akan diakui saat pembayaran'),
+                                TextInput::make('pph22_amount')
+                                    ->label('PPh 22 Impor')
+                                    ->indonesianMoney()
+                                    ->numeric()
+                                    ->default(0)
+                                    ->disabled(fn ($get) => !$get('is_import_payment'))
+                                    ->dehydrated()
+                                    ->helperText('Opsional: Pajak PPh 22 yang dibayarkan saat impor'),
+                                TextInput::make('bea_masuk_amount')
+                                    ->label('Bea Masuk')
+                                    ->indonesianMoney()
+                                    ->numeric()
+                                    ->default(0)
+                                    ->disabled(fn ($get) => !$get('is_import_payment'))
+                                    ->dehydrated()
+                                    ->helperText('Opsional: biaya Bea Masuk yang dibayarkan di bea cukai'),
                             ]),
 
                         // Hidden fields for backward compatibility
@@ -390,6 +439,30 @@ class VendorPaymentResource extends Resource
                     ->date()
                     ->sortable(),
 
+                IconColumn::make('is_import_payment')
+                    ->label('Impor?')
+                    ->boolean()
+                    ->tooltip('Menandakan pembayaran ini mencakup pajak impor')
+                    ->toggleable(),
+
+                TextColumn::make('ppn_import_amount')
+                    ->label('PPN Impor')
+                    ->money('IDR')
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->visible(fn ($record) => $record && (float) $record->ppn_import_amount > 0),
+
+                TextColumn::make('pph22_amount')
+                    ->label('PPh 22 Impor')
+                    ->money('IDR')
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->visible(fn ($record) => $record && (float) $record->pph22_amount > 0),
+
+                TextColumn::make('bea_masuk_amount')
+                    ->label('Bea Masuk')
+                    ->money('IDR')
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->visible(fn ($record) => $record && (float) $record->bea_masuk_amount > 0),
+
                 TextColumn::make('total_payment')
                     ->label('Total Payment')
                     ->money('IDR')
@@ -539,6 +612,27 @@ class VendorPaymentResource extends Resource
                             ->weight('bold')
                             ->color('success')
                             ->icon('heroicon-o-banknotes'),
+                        TextEntry::make('is_import_payment')
+                            ->label('Termasuk Pajak Impor?')
+                            ->formatStateUsing(fn ($state) => $state ? 'Ya' : 'Tidak')
+                            ->badge()
+                            ->color(fn ($state) => $state ? 'info' : 'gray')
+                            ->icon('heroicon-o-globe-alt'),
+                        TextEntry::make('ppn_import_amount')
+                            ->label('PPN Impor Dibayar')
+                            ->money('IDR')
+                            ->visible(fn ($record) => (float) $record->ppn_import_amount > 0)
+                            ->icon('heroicon-o-receipt-refund'),
+                        TextEntry::make('pph22_amount')
+                            ->label('PPh 22 Impor')
+                            ->money('IDR')
+                            ->visible(fn ($record) => (float) $record->pph22_amount > 0)
+                            ->icon('heroicon-o-scale'),
+                        TextEntry::make('bea_masuk_amount')
+                            ->label('Bea Masuk')
+                            ->money('IDR')
+                            ->visible(fn ($record) => (float) $record->bea_masuk_amount > 0)
+                            ->icon('heroicon-o-truck'),
                         TextEntry::make('payment_adjustment')
                             ->label('Penyesuaian')
                             ->money('IDR')

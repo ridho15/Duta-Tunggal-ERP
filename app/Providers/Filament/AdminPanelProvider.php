@@ -24,7 +24,6 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Saade\FilamentFullCalendar\FilamentFullCalendarPlugin;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -60,11 +59,6 @@ class AdminPanelProvider extends PanelProvider
                 // AccountWidget::class, // Commented out - widget doesn't exist
                 // Widgets\FilamentInfoWidget::class,
             ])
-            ->plugin(FilamentFullCalendarPlugin::make()
-                ->selectable()
-                ->schedulerLicenseKey("")
-                ->config([])
-                ->editable())
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,

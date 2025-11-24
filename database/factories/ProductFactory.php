@@ -47,7 +47,7 @@ class ProductFactory extends Factory
             'sales_coa_id' => $this->resolveCoaId('4100.10'),
             'sales_return_coa_id' => $this->resolveCoaId('4120.10'),
             'sales_discount_coa_id' => $this->resolveCoaId('4110.10'),
-            'goods_delivery_coa_id' => $this->resolveCoaId('1180.10'),
+            'goods_delivery_coa_id' => $this->resolveCoaId('1140.20'),
             'cogs_coa_id' => $this->resolveCoaId('5100.10'),
             'purchase_return_coa_id' => $this->resolveCoaId('5120.10'),
             'unbilled_purchase_coa_id' => $this->resolveCoaId('2190.10'),

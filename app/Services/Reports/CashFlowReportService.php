@@ -24,14 +24,28 @@ class CashFlowReportService
     private ?array $cashAccountPrefixes = null;
 
     /**
-     * Generate cash flow data for a period using the direct method.
+     * Generate cash flow data for a period using the direct or indirect method.
      */
     public function generate(?string $startDate = null, ?string $endDate = null, array $filters = []): array
     {
+        $method = $filters['method'] ?? 'direct';
         $start = $startDate ? Carbon::parse($startDate)->startOfDay() : now()->startOfMonth();
         $end = $endDate ? Carbon::parse($endDate)->endOfDay() : now()->endOfDay();
         $this->filters = $filters;
 
+        if ($method === 'indirect') {
+            return $this->generateIndirectMethod($start, $end);
+        }
+
+        // Default to direct method
+        return $this->generateDirectMethod($start, $end);
+    }
+
+    /**
+     * Generate cash flow data using the direct method.
+     */
+    private function generateDirectMethod(Carbon $start, Carbon $end): array
+    {
         $sections = CashFlowSection::query()
             ->with(['items' => function ($query) {
                 $query->with(['prefixes', 'sources'])
@@ -53,11 +67,173 @@ class CashFlowReportService
                 'start' => $start->toDateString(),
                 'end' => $end->toDateString(),
             ],
+            'method' => 'direct',
             'sections' => $sections->toArray(),
             'net_change' => $netChange,
             'opening_balance' => round($openingBalance, 2),
             'closing_balance' => $closingBalance,
         ];
+    }
+
+    /**
+     * Generate cash flow data using the indirect method.
+     */
+    private function generateIndirectMethod(Carbon $start, Carbon $end): array
+    {
+        // Get net income from income statement
+        $incomeStatement = app(\App\Services\IncomeStatementService::class)->generate([
+            'start_date' => $start->toDateString(),
+            'end_date' => $end->toDateString(),
+            'cabang_id' => $this->filters['branches'] ?? null,
+        ]);
+
+        $netIncome = $incomeStatement['net_profit'] ?? 0;
+
+        // Operating Activities Section (Indirect Method)
+        $operatingActivities = [
+            'key' => 'operating',
+            'label' => 'Aktivitas Operasi',
+            'items' => [
+                [
+                    'key' => 'net_income',
+                    'label' => 'Laba Bersih',
+                    'amount' => round($netIncome, 2),
+                    'metadata' => [],
+                ],
+            ],
+            'total' => round($netIncome, 2),
+        ];
+
+        // Add back non-cash expenses and adjust for working capital changes
+        $adjustments = $this->calculateIndirectAdjustments($start, $end);
+        foreach ($adjustments as $adjustment) {
+            $operatingActivities['items'][] = $adjustment;
+            $operatingActivities['total'] += $adjustment['amount'];
+        }
+
+        $operatingActivities['total'] = round($operatingActivities['total'], 2);
+
+        // For now, keep investing and financing sections simple (could be enhanced later)
+        $investingActivities = [
+            'key' => 'investing',
+            'label' => 'Aktivitas Investasi',
+            'items' => [],
+            'total' => 0,
+        ];
+
+        $financingActivities = [
+            'key' => 'financing',
+            'label' => 'Aktivitas Pendanaan',
+            'items' => [],
+            'total' => 0,
+        ];
+
+        $sections = [$operatingActivities, $investingActivities, $financingActivities];
+        $netChange = round($sections[0]['total'] + $sections[1]['total'] + $sections[2]['total'], 2);
+        $openingBalance = $this->getOpeningBalance($start);
+        $closingBalance = round($openingBalance + $netChange, 2);
+
+        return [
+            'period' => [
+                'start' => $start->toDateString(),
+                'end' => $end->toDateString(),
+            ],
+            'method' => 'indirect',
+            'sections' => $sections,
+            'net_change' => $netChange,
+            'opening_balance' => round($openingBalance, 2),
+            'closing_balance' => $closingBalance,
+        ];
+    }
+
+    /**
+     * Calculate adjustments for indirect method cash flow.
+     */
+    private function calculateIndirectAdjustments(Carbon $start, Carbon $end): array
+    {
+        $adjustments = [];
+
+        // Add back depreciation expense (non-cash)
+        $depreciationExpense = $this->sumJournalByPrefixes(['6311', '6312', '6313', '6314'], $start, $end, 'debit');
+        if ($depreciationExpense > 0) {
+            $adjustments[] = [
+                'key' => 'add_depreciation',
+                'label' => 'Penambahan Beban Penyusutan',
+                'amount' => round($depreciationExpense, 2),
+                'metadata' => [],
+            ];
+        }
+
+        // Adjust for changes in accounts receivable (working capital)
+        $arChange = $this->calculateWorkingCapitalChange('1120', $start, $end); // Piutang
+        if ($arChange !== 0) {
+            $adjustments[] = [
+                'key' => 'ar_change',
+                'label' => 'Penurunan/Penambahan Piutang',
+                'amount' => round($arChange, 2),
+                'metadata' => [],
+            ];
+        }
+
+        // Adjust for changes in inventory (working capital)
+        $inventoryChange = $this->calculateWorkingCapitalChange('1140', $start, $end); // Persediaan
+        if ($inventoryChange !== 0) {
+            $adjustments[] = [
+                'key' => 'inventory_change',
+                'label' => 'Penurunan/Penambahan Persediaan',
+                'amount' => round($inventoryChange, 2),
+                'metadata' => [],
+            ];
+        }
+
+        // Adjust for changes in accounts payable (working capital)
+        $apChange = $this->calculateWorkingCapitalChange('2110', $start, $end); // Hutang
+        if ($apChange !== 0) {
+            $adjustments[] = [
+                'key' => 'ap_change',
+                'label' => 'Kenaikan/Penurunan Hutang',
+                'amount' => round($apChange, 2),
+                'metadata' => [],
+            ];
+        }
+
+        return $adjustments;
+    }
+
+    /**
+     * Calculate working capital change for a COA prefix.
+     */
+    private function calculateWorkingCapitalChange(string $prefix, Carbon $start, Carbon $end): float
+    {
+        // Get beginning balance (end of previous period)
+        $beginningBalance = $this->getAccountBalanceAtDate($prefix, $start->copy()->subDay());
+
+        // Get ending balance
+        $endingBalance = $this->getAccountBalanceAtDate($prefix, $end);
+
+        // Change = Ending - Beginning
+        // For cash flow, we want to see how this affects cash:
+        // - Decrease in AR/AP = +cash (collected more receivables, paid more payables)
+        // - Increase in AR/AP = -cash (extended more credit, received less payment)
+        return $beginningBalance - $endingBalance;
+    }
+
+    /**
+     * Get account balance at a specific date for given prefix.
+     */
+    private function getAccountBalanceAtDate(string $prefix, Carbon $date): float
+    {
+        $query = \App\Models\JournalEntry::query()
+            ->join('chart_of_accounts', 'journal_entries.coa_id', '=', 'chart_of_accounts.id')
+            ->where('chart_of_accounts.code', 'like', $prefix . '%')
+            ->where('journal_entries.date', '<=', $date);
+
+        $this->applyTransactionFilters($query);
+
+        $debits = (float) $query->sum('journal_entries.debit');
+        $credits = (float) $query->sum('journal_entries.credit');
+
+        return $debits - $credits;
     }
 
     private function buildSection(CashFlowSection $section, Carbon $start, Carbon $end): array
@@ -338,7 +514,7 @@ class CashFlowReportService
             ->when(!empty($this->filters['cash_accounts']), function (Builder $query) {
                 $query->whereIn('cash_bank_account_id', (array) $this->filters['cash_accounts']);
             })
-            ->whereHas('offsetCoa', function (Builder $query) use ($prefixes) {
+            ->whereHas('accountCoa', function (Builder $query) use ($prefixes) {
                 $query->where(function (Builder $inner) use ($prefixes) {
                     foreach ($prefixes as $prefix) {
                         $inner->orWhere('code', 'like', $prefix . '%');

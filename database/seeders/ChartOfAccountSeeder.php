@@ -62,6 +62,7 @@ class ChartOfAccountSeeder extends Seeder
             '1140.01' => 'PERSEDIAAN BARANG DAGANGAN',
             '1140.02' => 'PERSEDIAAN BARANG PRODUKSI',
             '1140.10' => 'PERSEDIAAN BARANG DAGANGAN - DEFAULT PRODUK',
+            '1140.20' => 'BARANG TERKIRIM',
             '1150' => 'UANG MUKA',
             '1150.01' => 'UANG MUKA PEMBELIAN BARANG DAGANG',
             '1150.02' => 'UANG MUKA PEMBELIAN NON BARANG DAGANG',
@@ -157,6 +158,8 @@ class ChartOfAccountSeeder extends Seeder
             '2220' => 'HUTANG JANGKA PANJANG LAINNYA',
             '2190' => 'KEWAJIBAN PEMBELIAN LAINNYA',
             '2190.10' => 'PEMBELIAN BELUM TERTAGIH - DEFAULT PRODUK',
+            // Penerimaan barang belum tertagih: liability under 2100 (Hutang Lancar)
+            '2100.10' => 'PENERIMAAN BARANG BELUM TERTAGIH',
         ];
 
         $equityAccounts = [

@@ -1,10 +1,22 @@
 <?php
 
-use Laravel\Dusk\Browser;
+namespace Tests\Browser;
 
-test('basic example', function () {
-    $this->browse(function (Browser $browser) {
-        $browser->visit('/')
-                ->assertSee('Laravel');
-    });
-});
+use Laravel\Dusk\Browser;
+use Tests\DuskTestCase;
+
+class ExampleTest extends DuskTestCase
+{
+    /**
+     * A basic browser test example.
+     *
+     * @return void
+     */
+    public function testBasicExample()
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->visit('/')
+                    ->assertSee('Laravel');
+        });
+    }
+}

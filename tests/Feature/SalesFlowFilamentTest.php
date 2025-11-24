@@ -36,6 +36,7 @@ class SalesFlowFilamentTest extends TestCase
     protected ChartOfAccount $inventoryCoa;
     protected ChartOfAccount $cogsCoa;
     protected ChartOfAccount $cashCoa;
+    protected ChartOfAccount $goodsDeliveryCoa;
     protected Currency $currency;
 
     protected function setUp(): void
@@ -60,16 +61,25 @@ class SalesFlowFilamentTest extends TestCase
         $inventoryCoa = ChartOfAccount::where('code', '1140.01')->first();
         $cogsCoa = ChartOfAccount::where('code', '5000')->first();
         $cashCoa = ChartOfAccount::where('code', '1111.01')->first(); // Kas Besar
+        $goodsDeliveryCoa = ChartOfAccount::where('code', '1140.20')->first();
+        if (! $goodsDeliveryCoa) {
+            $goodsDeliveryCoa = ChartOfAccount::factory()->create([
+                'code' => '1140.20',
+                'name' => 'Barang Terkirim',
+            ]);
+        }
 
         $this->arCoa = $arCoa;
         $this->revenueCoa = $revenueCoa;
         $this->inventoryCoa = $inventoryCoa;
         $this->cogsCoa = $cogsCoa;
         $this->cashCoa = $cashCoa;
+        $this->goodsDeliveryCoa = $goodsDeliveryCoa;
 
         $this->product->update([
             'inventory_coa_id' => $inventoryCoa?->id,
             'cogs_coa_id' => $cogsCoa?->id,
+            'goods_delivery_coa_id' => $goodsDeliveryCoa?->id,
         ]);
 
         $this->product->refresh();
@@ -165,8 +175,8 @@ class SalesFlowFilamentTest extends TestCase
 
         $this->assertEquals('posted', $postResult['status']);
 
-        // Manually reduce inventory stock (as per existing test pattern)
-        $inventoryStock->decrement('qty_available', 10);
+    // Manually reduce inventory stock (as per existing test pattern)
+    InventoryStock::whereKey($inventoryStock->id)->decrement('qty_available', 10);
 
         // Verify inventory stock reduced
         $inventoryStock->refresh();
@@ -189,7 +199,10 @@ class SalesFlowFilamentTest extends TestCase
             'tax' => 0,
             'total' => 150000,
             'status' => 'Unpaid',
+            'delivery_orders' => [$deliveryOrder->id],
         ]);
+
+        $this->assertEquals([$deliveryOrder->id], $invoice->delivery_orders);
 
         $this->assertDatabaseHas('invoices', [
             'id' => $invoice->id,
@@ -250,20 +263,28 @@ class SalesFlowFilamentTest extends TestCase
         $journalEntries = JournalEntry::all();
 
         // Expected journal entries:
-        // 1. InventoryStock opening balance: Debit Inventory, Credit Opening Balance (2 entries)
-        // 2. Delivery Order: COGS Debit, Inventory Credit (2 entries)
-        // 3. Invoice: AR Debit, Revenue Credit (2 entries)
-        // 4. Payment: Cash Debit, AR Credit (2 entries)
-        $this->assertCount(8, $journalEntries);
+    // 1. InventoryStock opening balance: Debit Inventory, Credit Opening Balance (2 entries)
+    // 2. Delivery Order: Barang Terkirim Debit, Inventory Credit (2 entries)
+    // 3. Invoice: AR Debit, Revenue Credit, COGS Debit, Barang Terkirim Credit (4 entries)
+    // 4. Payment: Cash Debit, AR Credit (2 entries)
+    $this->assertCount(10, $journalEntries);
 
-        // Check delivery order entries (COGS and Inventory)
-        $cogsDebit = $journalEntries->where('debit', 100000)->where('credit', 0)->where('journal_type', 'sales')->first();
-        $this->assertNotNull($cogsDebit);
-        $this->assertEquals($this->cogsCoa->id, $cogsDebit->coa_id);
+        // Check delivery order entries (Barang Terkirim and Inventory)
+        $goodsDeliveryDebit = $journalEntries
+            ->where('coa_id', $this->goodsDeliveryCoa->id)
+            ->where('debit', 100000)
+            ->where('credit', 0)
+            ->where('journal_type', 'sales')
+            ->first();
+        $this->assertNotNull($goodsDeliveryDebit);
 
-        $inventoryCredit = $journalEntries->where('debit', 0)->where('credit', 100000)->where('journal_type', 'sales')->first();
+        $inventoryCredit = $journalEntries
+            ->where('coa_id', $this->inventoryCoa->id)
+            ->where('debit', 0)
+            ->where('credit', 100000)
+            ->where('journal_type', 'sales')
+            ->first();
         $this->assertNotNull($inventoryCredit);
-        $this->assertEquals($this->inventoryCoa->id, $inventoryCredit->coa_id);
 
         // Check invoice entries (AR and Revenue)
         $arDebit = $journalEntries->where('debit', 150000)->where('credit', 0)->where('journal_type', 'sales')->first();
@@ -274,12 +295,37 @@ class SalesFlowFilamentTest extends TestCase
         $this->assertNotNull($revenueCredit);
         $this->assertEquals($this->revenueCoa->id, $revenueCredit->coa_id);
 
+        // Invoice should also recognize COGS and release Barang Terkirim
+        $cogsDebit = $journalEntries
+            ->where('coa_id', $this->cogsCoa->id)
+            ->where('debit', 100000)
+            ->where('credit', 0)
+            ->where('journal_type', 'sales')
+            ->first();
+        $this->assertNotNull($cogsDebit);
+
+        $goodsDeliveryCredit = $journalEntries
+            ->where('coa_id', $this->goodsDeliveryCoa->id)
+            ->where('debit', 0)
+            ->where('credit', 100000)
+            ->where('journal_type', 'sales')
+            ->first();
+        $this->assertNotNull($goodsDeliveryCredit);
+
         // Check payment entries (Cash and AR)
-        $cashDebit = $journalEntries->where('debit', 150000)->where('credit', 0)->where('journal_type', 'Sales')->first();
+        $cashDebit = $journalEntries
+            ->where('debit', 150000)
+            ->where('credit', 0)
+            ->where('journal_type', 'Sales')
+            ->first();
         $this->assertNotNull($cashDebit);
         $this->assertEquals($this->cashCoa->id, $cashDebit->coa_id);
 
-        $arCredit = $journalEntries->where('debit', 0)->where('credit', 150000)->where('journal_type', 'Sales')->first();
+        $arCredit = $journalEntries
+            ->where('debit', 0)
+            ->where('credit', 150000)
+            ->where('journal_type', 'Sales')
+            ->first();
         $this->assertNotNull($arCredit);
         $this->assertEquals($this->arCoa->id, $arCredit->coa_id);
 
@@ -294,6 +340,10 @@ class SalesFlowFilamentTest extends TestCase
         // Check Inventory balance (reduced asset)
         $this->inventoryCoa->load('journalEntries');
         $this->assertEquals(-100000, $this->inventoryCoa->calculateEndingBalance()); // Reduced by sales
+
+    // Check Barang Terkirim balance (should net to zero after invoicing)
+    $this->goodsDeliveryCoa->load('journalEntries');
+    $this->assertEquals(0, $this->goodsDeliveryCoa->calculateEndingBalance());
 
         // Check AR balance (should be zero after payment)
         $this->arCoa->load('journalEntries');
@@ -360,8 +410,8 @@ class SalesFlowFilamentTest extends TestCase
         // Verify all journal entries are balanced
         $totalDebit = $journalEntries->sum('debit');
         $totalCredit = $journalEntries->sum('credit');
-        $this->assertEquals($totalDebit, $totalCredit);
-        $this->assertEquals(500000, $totalDebit); // Opening 100k + 100k COGS + 150k AR + 150k Cash
-        $this->assertEquals(500000, $totalCredit); // Opening 100k + 100k Inventory + 150k Revenue + 150k AR
+    $this->assertEquals($totalDebit, $totalCredit);
+    $this->assertEquals(700000, $totalDebit); // Opening 200k + DO 100k + Invoice (150k AR + 100k COGS) + Payment 150k
+    $this->assertEquals(700000, $totalCredit); // Opening 200k + DO Inventory 100k + Invoice (150k Revenue + 100k Barang Terkirim) + Payment 150k
     }
 }

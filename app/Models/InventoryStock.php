@@ -42,4 +42,12 @@ class InventoryStock extends Model
     {
         return $this->belongsTo(Rak::class, 'rak_id')->withDefault();
     }
+
+    /**
+     * Get the qty_on_hand attribute (available - reserved).
+     */
+    public function getQtyOnHandAttribute()
+    {
+        return $this->qty_available - $this->qty_reserved;
+    }
 }

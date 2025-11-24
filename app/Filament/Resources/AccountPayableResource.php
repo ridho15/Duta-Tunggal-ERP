@@ -51,6 +51,8 @@ class AccountPayableResource extends Resource
                                 $invoice = Invoice::find($state);
                                 if ($invoice) {
                                     $set('supplier_id', $invoice->fromModel->supplier_id);
+                                    $set('total', (float) $invoice->total);
+                                    $set('remaining', (float) $invoice->total);
                                 }
                             })
                             ->validationMessages([
@@ -75,18 +77,59 @@ class AccountPayableResource extends Resource
                         TextInput::make('total')
                             ->required()
                             ->indonesianMoney()
-                            ->numeric(),
+                            ->numeric()
+                            ->readonly()
+                            ->reactive()
+                            ->dehydrateStateUsing(function ($state) {
+                                // Ensure total is properly processed for readonly field
+                                if (is_string($state)) {
+                                    // Remove formatting and convert to float
+                                    $cleaned = preg_replace('/[^\d.,]/', '', $state);
+                                    // Handle Indonesian format (dots as thousand separators, comma as decimal)
+                                    $parts = explode(',', $cleaned);
+                                    if (count($parts) > 1) {
+                                        $integer = str_replace('.', '', $parts[0]);
+                                        $decimal = $parts[1];
+                                        return (float)($integer . '.' . $decimal);
+                                    } else {
+                                        $integer = str_replace('.', '', $parts[0]);
+                                        return (float)$integer;
+                                    }
+                                }
+                                return (float)$state;
+                            })
+                            ->afterStateUpdated(function ($state, $set, $get) {
+                                $total = is_numeric($state) ? (float) $state : 0;
+                                $paid = is_numeric($get('paid')) ? (float) $get('paid') : 0;
+                                $set('remaining', $total - $paid);
+                            })
+                            ->helperText('Total akan terisi otomatis berdasarkan invoice yang dipilih'),
                         TextInput::make('paid')
                             ->required()
                             ->indonesianMoney()
                             ->numeric()
-                            ->default(0.00),
+                            ->default(0.00)
+                            ->reactive()
+                            ->afterStateUpdated(function ($state, $set, $get) {
+                                $total = is_numeric($get('total')) ? (float) $get('total') : 0;
+                                $paid = is_numeric($state) ? (float) $state : 0;
+                                $set('remaining', $total - $paid);
+                            }),
                         TextInput::make('remaining')
                             ->required()
                             ->indonesianMoney()
-                            ->numeric(),
-                        Checkbox::make('status')
-                            ->label('Lunas / Belum Lunas')
+                            ->numeric()
+                            ->reactive()
+                            ->helperText('Sisa pembayaran akan terisi otomatis berdasarkan total invoice'),
+                        Radio::make('status')
+                            ->label('Status Pembayaran')
+                            ->options([
+                                'Belum Lunas' => 'Belum Lunas',
+                                'Lunas' => 'Lunas',
+                            ])
+                            ->default('Belum Lunas')
+                            ->required()
+                            ->inline()
                     ])
             ]);
     }

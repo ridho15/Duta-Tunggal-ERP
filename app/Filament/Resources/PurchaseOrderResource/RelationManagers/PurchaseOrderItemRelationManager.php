@@ -18,6 +18,11 @@ use Filament\Tables\Actions\CreateAction;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\DeleteBulkAction;
 use Filament\Tables\Actions\EditAction;
+use Filament\Facades\Filament;
+use App\Services\QualityControlService;
+use App\Notifications\FilamentDatabaseNotification;
+use App\Models\QualityControl;
+use Illuminate\Support\Facades\Auth;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -194,7 +199,38 @@ class PurchaseOrderItemRelationManager extends RelationManager
                 //
             ])
             ->headerActions([])
-            ->actions([])
+            ->actions([
+                ActionGroup::make([
+                    // Send PO item to Quality Control (QC-before-receipt flow)
+                    \Filament\Tables\Actions\Action::make('kirim_qc')
+                        ->label('Kirim QC')
+                        ->color('success')
+                        ->icon('heroicon-o-paper-airplane')
+                        ->requiresConfirmation()
+                        ->action(function ($record) {
+                            $qualityControlService = app(QualityControlService::class);
+
+                            $qc = $qualityControlService->createQCFromPurchaseOrderItem($record, [
+                                'inspected_by' => Filament::auth()->id(),
+                                'passed_quantity' => 0,
+                                'rejected_quantity' => 0,
+                            ]);
+
+                            if ($qc) {
+                                // Notify current user
+                                if (Auth::user()) {
+                                    Auth::user()->notify(new FilamentDatabaseNotification(
+                                        title: 'QC Created',
+                                        body: 'Quality Control created for PO Item: ' . optional($record->product)->name,
+                                        icon: 'heroicon-o-check-badge',
+                                        color: 'success',
+                                        actions: []
+                                    ));
+                                }
+                            }
+                        }),
+                ])
+            ])
             ->bulkActions([]);
     }
 }

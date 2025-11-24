@@ -322,6 +322,48 @@ class AssetResource extends Resource
                                 ->success()
                                 ->send();
                         }),
+                    Tables\Actions\Action::make('post_asset_journal')
+                        ->color('info')
+                        ->label('Post Jurnal Akuisisi')
+                        ->icon('heroicon-o-document-plus')
+                        ->visible(fn (Asset $record) => !$record->hasPostedJournals())
+                        ->action(function (Asset $record) {
+                            $assetService = new \App\Services\AssetService();
+                            $assetService->postAssetAcquisitionJournal($record);
+                            \Filament\Notifications\Notification::make()
+                                ->title('Jurnal akuisisi aset berhasil dipost')
+                                ->success()
+                                ->send();
+                        }),
+                    Tables\Actions\Action::make('post_depreciation_journal')
+                        ->color('purple')
+                        ->label('Post Jurnal Penyusutan')
+                        ->icon('heroicon-o-chart-bar')
+                        ->action(function (Asset $record) {
+                            $currentMonth = now()->format('Y-m');
+                            $depreciationAmount = $record->monthlyDepreciation ?? 0;
+                            
+                            if ($depreciationAmount <= 0) {
+                                \Filament\Notifications\Notification::make()
+                                    ->title('Tidak ada penyusutan untuk dipost')
+                                    ->warning()
+                                    ->send();
+                                return;
+                            }
+                            
+                            $assetService = new \App\Services\AssetService();
+                            $assetService->postAssetDepreciationJournal($record, $depreciationAmount, $currentMonth);
+                            \Filament\Notifications\Notification::make()
+                                ->title('Jurnal penyusutan berhasil dipost')
+                                ->success()
+                                ->send();
+                        }),
+                    Tables\Actions\Action::make('view_asset_journals')
+                        ->color('gray')
+                        ->label('Lihat Jurnal')
+                        ->icon('heroicon-o-eye')
+                        ->url(fn (Asset $record) => route('filament.admin.resources.assets.view', $record))
+                        ->openUrlInNewTab(),
                     Tables\Actions\DeleteAction::make(),
                 ]),
             ], position: ActionsPosition::BeforeCells)

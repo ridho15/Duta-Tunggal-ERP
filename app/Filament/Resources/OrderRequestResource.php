@@ -31,6 +31,8 @@ use Filament\Tables\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Str;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Enums\ActionsPosition;
 use Illuminate\Support\Facades\Auth;
 
@@ -55,6 +57,11 @@ class OrderRequestResource extends Resource
                             ->required()
                             ->unique(ignoreRecord: true)
                             ->maxLength(255)
+                            ->validationMessages([
+                                'required' => 'Nomor request wajib diisi.',
+                                'unique' => 'Nomor request sudah digunakan, silakan gunakan nomor yang berbeda.',
+                                'max' => 'Nomor request maksimal 255 karakter.',
+                            ])
                             ->suffixAction(
                                 FormAction::make('generateRequestNumber')
                                     ->icon('heroicon-o-arrow-path')
@@ -80,6 +87,30 @@ class OrderRequestResource extends Resource
                                     });
                             })
                             ->required(),
+                        Select::make('supplier_id')
+                            ->label('Supplier')
+                            ->reactive()
+                            ->live()
+                            ->afterStateUpdated(function ($state, callable $set) {
+                                // If supplier changes, clear existing items so product selection stays consistent
+                                $set('orderRequestItem', []);
+                            })
+                            ->searchable()
+                            ->options(function () {
+                                return Supplier::select(['id', 'name', 'code'])->get()->mapWithKeys(function ($supplier) {
+                                    return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
+                                });
+                            })
+                            ->getSearchResultsUsing(function (string $search) {
+                                return Supplier::where('name', 'like', "%{$search}%")
+                                    ->orWhere('code', 'like', "%{$search}%")
+                                    ->limit(50)
+                                    ->get()
+                                    ->mapWithKeys(function ($supplier) {
+                                        return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
+                                    });
+                            })
+                            ->required(),
                         DatePicker::make('request_date')
                             ->required(),
                         Textarea::make('note')
@@ -89,19 +120,35 @@ class OrderRequestResource extends Resource
                             ->relationship()
                             ->columnSpanFull()
                             ->columns(3)
+                            ->hint('Pilih supplier terlebih dahulu sebelum menambah item')
+                            ->disabled(fn(callable $get) => !$get('supplier_id'))
                             ->schema([
                                 Select::make('product_id')
                                     ->label('Product')
-                                    ->preload()
+                                    ->reactive()
                                     ->searchable()
-                                    ->relationship('product', 'id')
-                                    ->getOptionLabelFromRecordUsing(function (Product $product) {
-                                        return "({$product->sku}) {$product->name}";
+                                    ->options(function (callable $get) {
+                                        $supplierId = $get('../../supplier_id'); // Mengakses supplier_id dari parent form
+                                        if ($supplierId) {
+                                            return Product::where('supplier_id', $supplierId)
+                                                ->select(['id', 'name', 'sku'])
+                                                ->get()
+                                                ->mapWithKeys(function ($product) {
+                                                    return [$product->id => "({$product->sku}) {$product->name}"];
+                                                });
+                                        }
+                                        return [];
                                     })
-                                    ->getSearchResultsUsing(function (string $search) {
-                                        return Product::where('name', 'like', "%{$search}%")
-                                            ->orWhere('sku', 'like', "%{$search}%")
-                                            ->limit(50)
+                                    ->getSearchResultsUsing(function (string $search, callable $get) {
+                                        $supplierId = $get('../../supplier_id'); // Mengakses supplier_id dari parent form
+                                        $query = Product::where('name', 'like', "%{$search}%")
+                                            ->orWhere('sku', 'like', "%{$search}%");
+
+                                        if ($supplierId) {
+                                            $query->where('supplier_id', $supplierId);
+                                        }
+
+                                        return $query->limit(50)
                                             ->get()
                                             ->mapWithKeys(function ($product) {
                                                 return [$product->id => "({$product->sku}) {$product->name}"];
@@ -130,6 +177,10 @@ class OrderRequestResource extends Resource
                 TextColumn::make('warehouse.name')
                     ->label('Warehouse')
                     ->searchable(),
+                TextColumn::make('supplier.name')
+                    ->label('Supplier')
+                    ->searchable()
+                    ->placeholder('No Supplier'),
                 TextColumn::make('request_date')
                     ->date()
                     ->sortable(),
@@ -170,7 +221,51 @@ class OrderRequestResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
+                SelectFilter::make('status')
+                    ->label('Status')
+                    ->options([
+                        'draft' => 'Draft',
+                        'approved' => 'Approved',
+                        'rejected' => 'Rejected',
+                    ])
+                    ->placeholder('All Statuses'),
+                SelectFilter::make('supplier_id')
+                    ->label('Supplier')
+                    ->relationship('supplier', 'name')
+                    ->getOptionLabelFromRecordUsing(function ($record) {
+                        return "({$record->code}) {$record->name}";
+                    })
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('warehouse_id')
+                    ->label('Warehouse')
+                    ->relationship('warehouse', 'name')
+                    ->getOptionLabelFromRecordUsing(function ($record) {
+                        return "({$record->kode}) {$record->name}";
+                    })
+                    ->searchable()
+                    ->preload(),
+                Filter::make('request_date')
+                    ->form([
+                        DatePicker::make('request_date_from')
+                            ->label('Request Date From'),
+                        DatePicker::make('request_date_until')
+                            ->label('Request Date Until'),
+                    ])
+                    ->query(function ($query, array $data): void {
+                        $query->when(
+                            $data['request_date_from'],
+                            function ($query, $date) {
+                                $query->whereDate('request_date', '>=', $date);
+                            }
+                        );
+                        $query->when(
+                            $data['request_date_until'],
+                            function ($query, $date) {
+                                $query->whereDate('request_date', '<=', $date);
+                            }
+                        );
+                    }),
             ])
             ->actions([
                 ActionGroup::make([
@@ -183,7 +278,7 @@ class OrderRequestResource extends Resource
                         ->label('Download PDF')
                         ->icon('heroicon-o-document')
                         ->color('danger')
-                        ->visible(function($record){
+                        ->visible(function ($record) {
                             return $record->status == 'approved';
                         })
                         ->action(function ($record) {
@@ -201,7 +296,9 @@ class OrderRequestResource extends Resource
                         ->icon('heroicon-o-x-circle')
                         ->requiresConfirmation()
                         ->visible(function ($record) {
-                            return Auth::user()->hasPermissionTo('approve order request') && $record->status == 'draft';
+                            /** @var \App\Models\User $user */
+                            $user = Auth::user();
+                            return $user && $user->hasPermissionTo('approve order request') && $record->status == 'draft';
                         })
                         ->action(function ($record) {
                             $orderRequestService = app(OrderRequestService::class);
@@ -215,36 +312,37 @@ class OrderRequestResource extends Resource
                         ->requiresConfirmation()
                         ->form([
                             Select::make('supplier_id')
-                        ->label('Supplier')
-                        ->preload()
-                        ->searchable()
-                        ->options(function () {
-                            return Supplier::select(['id', 'name', 'code'])->get()->mapWithKeys(function ($supplier) {
-                                return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
-                            });
-                        })
-                        ->getSearchResultsUsing(function (string $search) {
-                            return Supplier::where('name', 'like', "%{$search}%")
-                                ->orWhere('code', 'like', "%{$search}%")
-                                ->limit(50)
-                                ->get()
-                                ->mapWithKeys(function ($supplier) {
-                                    return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
-                                });
-                        })
-                        ->required(),
-                    TextInput::make('po_number')
-                        ->label('PO Number')
-                        ->string()
-                        ->maxLength(255)
-                        ->required()
-                        ->suffixAction(
-                            FormAction::make('generatePoNumber')
-                                ->icon('heroicon-o-arrow-path')
-                                ->action(function ($set) {
-                                    $set('po_number', HelperController::generatePoNumber());
+                                ->label('Supplier')
+                                ->preload()
+                                ->searchable()
+                                ->options(function () {
+                                    return Supplier::select(['id', 'name', 'code'])->get()->mapWithKeys(function ($supplier) {
+                                        return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
+                                    });
                                 })
-                        ),
+                                ->getSearchResultsUsing(function (string $search) {
+                                    return Supplier::where('name', 'like', "%{$search}%")
+                                        ->orWhere('code', 'like', "%{$search}%")
+                                        ->limit(50)
+                                        ->get()
+                                        ->mapWithKeys(function ($supplier) {
+                                            return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
+                                        });
+                                })
+                                ->default(fn ($record) => $record->supplier_id)
+                                ->required(),
+                            TextInput::make('po_number')
+                                ->label('PO Number')
+                                ->string()
+                                ->maxLength(255)
+                                ->required()
+                                ->suffixAction(
+                                    FormAction::make('generatePoNumber')
+                                        ->icon('heroicon-o-arrow-path')
+                                        ->action(function ($set) {
+                                            $set('po_number', HelperController::generatePoNumber());
+                                        })
+                                ),
                             DatePicker::make('order_date')
                                 ->label('Order Date')
                                 ->required(),
@@ -256,7 +354,9 @@ class OrderRequestResource extends Resource
                                 ->nullable()
                         ])
                         ->visible(function ($record) {
-                            return Auth::user()->hasPermissionTo('approve order request') && $record->status == 'draft';
+                            /** @var \App\Models\User $user */
+                            $user = Auth::user();
+                            return $user && $user->hasPermissionTo('approve order request') && $record->status == 'draft';
                         })
                         ->action(function (array $data, $record) {
                             $orderRequestService = app(OrderRequestService::class);

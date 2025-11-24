@@ -8,7 +8,7 @@ use App\Filament\Resources\QualityControlResource\Widgets;
 use App\Http\Controllers\HelperController;
 use App\Models\InventoryStock;
 use App\Models\Production;
-use App\Models\PurchaseReceiptItem;
+use App\Models\PurchaseOrderItem;
 use App\Models\QualityControl;
 use App\Models\Rak;
 use App\Models\ReturnProduct;
@@ -17,6 +17,7 @@ use App\Services\PurchaseReturnAutomationService;
 use App\Services\QualityControlService;
 use App\Services\ReturnProductService;
 use Filament\Forms\Components\Actions\Action as ActionsAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Fieldset;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Section;
@@ -33,6 +34,8 @@ use Filament\Tables\Actions\DeleteBulkAction;
 use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Filament\Tables\Enums\ActionsPosition;
@@ -60,18 +63,27 @@ class QualityControlResource extends Resource
                                 Radio::make('from_model_type')
                                     ->label('From Type')
                                     ->options([
-                                        'App\Models\PurchaseReceiptItem' => 'Receipt Item',
+                                        'App\Models\PurchaseOrderItem' => 'Purchase Order Item (Pre-Receipt QC)',
                                         'App\Models\Production' => 'Production'
                                     ])
                                     ->reactive()
                                     ->inlineLabel()
+                                    ->afterStateUpdated(function ($set) {
+                                        // Reset dependent fields when from_model_type changes
+                                        $set('from_model_id', null);
+                                        $set('product_id', null);
+                                        $set('warehouse_id', null);
+                                        $set('rak_id', null);
+                                        $set('passed_quantity', 0);
+                                        $set('rejected_quantity', 0);
+                                    })
                                     ->required(),
                                 Select::make('from_model_id')
                                     ->label(function ($get) {
-                                        if ($get('from_model_type') == 'App\Models\PurchaseReceiptItem') {
-                                            return "From Receipt Item";
-                                        } elseif ($get('from_model_type') == 'App\Models\Production') {
+                                        if ($get('from_model_type') == 'App\Models\Production') {
                                             return "From Production";
+                                        } elseif ($get('from_model_type') == 'App\Models\PurchaseOrderItem') {
+                                            return "From Purchase Order Item";
                                         }
 
                                         return "From";
@@ -80,28 +92,29 @@ class QualityControlResource extends Resource
                                     ->searchable()
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
-                                        if ($get('from_model_type') == "App\Models\PurchaseReceiptItem") {
-                                            $purchaseReceiptItem = PurchaseReceiptItem::find($state);
-                                            $set('product_id', $purchaseReceiptItem->product_id);
-                                        } elseif ($get('from_model_type') == "App\Models\Production") {
+                                        if ($get('from_model_type') == "App\Models\Production") {
                                             $production = Production::find($state);
                                             $set('product_id', $production->manufacturingOrder->product_id);
+                                        } elseif ($get('from_model_type') == "App\Models\PurchaseOrderItem") {
+                                            $purchaseOrderItem = \App\Models\PurchaseOrderItem::find($state);
+                                            $set('product_id', $purchaseOrderItem->product_id);
+                                            $set('passed_quantity', $purchaseOrderItem->quantity); // Default to PO quantity
+                                            $set('warehouse_id', $purchaseOrderItem->purchaseOrder->warehouse_id); // Auto-select warehouse from PO
+                                            $set('rak_id', null); // Reset rak when warehouse changes
                                         }
                                     })
                                     ->options(function ($set, $get, $state) {
-                                        if ($get('from_model_type') == 'App\Models\PurchaseReceiptItem') {
+                                        if ($get('from_model_type') == 'App\Models\Production') {
+                                            return Production::where('status', 'finished')->get()->pluck('production_number', 'id');
+                                        } elseif ($get('from_model_type') == 'App\Models\PurchaseOrderItem') {
                                             $items = [];
-                                            $listPurchaseReceiptItem = PurchaseReceiptItem::with(['purchaseReceipt.purchaseOrder'])->whereHas('purchaseReceipt', function (Builder $query) {
-                                                $query->whereHas('purchaseOrder', function ($query) {
-                                                    $query->where('status', '!=', 'draft');
-                                                });
+                                            $listPurchaseOrderItem = \App\Models\PurchaseOrderItem::with(['purchaseOrder', 'product'])->whereHas('purchaseOrder', function (Builder $query) {
+                                                $query->where('status', 'approved'); // Only approved POs can have pre-receipt QC
                                             })->get();
-                                            foreach ($listPurchaseReceiptItem as $purchaseReceiptItem) {
-                                                $items[$purchaseReceiptItem->id] = $purchaseReceiptItem->purchaseReceipt->purchaseOrder->po_number;
+                                            foreach ($listPurchaseOrderItem as $purchaseOrderItem) {
+                                                $items[$purchaseOrderItem->id] = $purchaseOrderItem->purchaseOrder->po_number . ' - ' . $purchaseOrderItem->product->name . ' (Qty: ' . $purchaseOrderItem->quantity . ')';
                                             }
                                             return $items;
-                                        } elseif ($get('from_model_type') == 'App\Models\Production') {
-                                            return Production::where('status', 'finished')->get()->pluck('production_number', 'id');
                                         }
 
                                         return [];
@@ -142,11 +155,7 @@ class QualityControlResource extends Resource
                             ->searchable()
                             ->preload()
                             ->reactive()
-                            ->relationship('warehouse', 'name', function (Builder $query, $get) {
-                                $query->whereHas('inventoryStock', function ($query) use ($get) {
-                                    $query->where('product_id', $get('product_id'));
-                                });
-                            })
+                            ->relationship('warehouse', 'name')
                             ->getOptionLabelFromRecordUsing(function (Warehouse $warehouse) {
                                 return "({$warehouse->kode} {$warehouse->name})";
                             }),
@@ -156,16 +165,20 @@ class QualityControlResource extends Resource
                             ->reactive()
                             ->searchable()
                             ->helperText(function ($get) {
-                                $inventoryStock = InventoryStock::where('product_id', $get('product_id'))
-                                    ->where('warehouse_id', $get('warehouse_id'))
-                                    ->where('rak_id', $get('rak_id'))->first();
-                                if ($inventoryStock) {
-                                    return "Jumlah stock tersedia pada rak : {$inventoryStock->qty_available}";
+                                if ($get('warehouse_id') && $get('product_id')) {
+                                    $inventoryStock = InventoryStock::where('product_id', $get('product_id'))
+                                        ->where('warehouse_id', $get('warehouse_id'))
+                                        ->where('rak_id', $get('rak_id'))->first();
+                                    if ($inventoryStock) {
+                                        return "Jumlah stock tersedia pada rak : {$inventoryStock->qty_available}";
+                                    }
                                 }
                                 return "Jumlah stock tersedia pada rak : -";
                             })
                             ->relationship('rak', 'name', function ($get, Builder $query) {
-                                $query->where('warehouse_id', $get('warehouse_id'));
+                                if ($get('warehouse_id')) {
+                                    $query->where('warehouse_id', $get('warehouse_id'));
+                                }
                             })
                             ->getOptionLabelFromRecordUsing(function (Rak $rak) {
                                 return "({$rak->code}) {$rak->name}";
@@ -192,19 +205,27 @@ class QualityControlResource extends Resource
                 TextColumn::make('qc_number')
                     ->label('Quality Control Number')
                     ->searchable(),
-                TextColumn::make('fromModel.purchaseReceipt.receipt_number')
-                    ->label("Receipt Number")
+                TextColumn::make('fromModel.purchaseOrder.po_number')
+                    ->label('Purchase Order Number')
                     ->formatStateUsing(function ($record) {
-                        if ($record->from_model_type == 'App\Models\PurchaseReceiptItem') {
-                            return $record->fromModel->purchaseReceipt->receipt_number;
+                        if ($record->from_model_type == 'App\Models\PurchaseOrderItem') {
+                            return $record->fromModel->purchaseOrder->po_number;
+                        } elseif ($record->from_model_type == 'App\Models\PurchaseReceiptItem') {
+                            return $record->fromModel->purchaseOrderItem->purchaseOrder->po_number;
                         }
 
                         return null;
                     })->searchable(query: function (Builder $query, $search) {
                         $query->whereHas('fromModel', function ($query) use ($search) {
-                            $query->whereHas('purchaseReceipt', function ($query) use ($search) {
-                                $query->where('receipt_number', 'LIKE', '%' . $search . '%');
-                            });
+                            if ($query->getModel()->getTable() === 'purchase_order_items') {
+                                $query->whereHas('purchaseOrder', function ($query) use ($search) {
+                                    $query->where('po_number', 'LIKE', '%' . $search . '%');
+                                });
+                            } elseif ($query->getModel()->getTable() === 'purchase_receipt_items') {
+                                $query->whereHas('purchaseOrderItem.purchaseOrder', function ($query) use ($search) {
+                                    $query->where('po_number', 'LIKE', '%' . $search . '%');
+                                });
+                            }
                         });
                     }),
                 TextColumn::make('fromModel.production_number')
@@ -268,7 +289,8 @@ class QualityControlResource extends Resource
                             return 'No rejected items';
                         }
                         if ($record->purchase_return_processed) {
-                            return 'Purchase return created on: ' . $record->purchase_return_processed->format('Y-m-d H:i:s');
+                            $date = \Carbon\Carbon::parse($record->purchase_return_processed);
+                            return 'Purchase return created on: ' . $date->format('Y-m-d H:i:s');
                         }
                         return 'Rejected items can be returned automatically';
                     }),
@@ -305,7 +327,75 @@ class QualityControlResource extends Resource
                     ->sortable(),
             ])
             ->filters([
-                //
+                SelectFilter::make('status')
+                    ->label('Status')
+                    ->options([
+                        0 => 'Belum Proses',
+                        1 => 'Sudah Proses',
+                    ])
+                    ->placeholder('Semua Status'),
+
+                SelectFilter::make('warehouse_id')
+                    ->label('Gudang')
+                    ->relationship('warehouse', 'name')
+                    ->getOptionLabelFromRecordUsing(function ($record) {
+                        return "({$record->kode}) {$record->name}";
+                    })
+                    ->searchable()
+                    ->preload(),
+
+                SelectFilter::make('product_id')
+                    ->label('Produk')
+                    ->relationship('product', 'name')
+                    ->getOptionLabelFromRecordUsing(function ($record) {
+                        return "({$record->sku}) {$record->name}";
+                    })
+                    ->searchable()
+                    ->preload(),
+
+                Filter::make('has_rejected_items')
+                    ->label('Ada Item Reject')
+                    ->query(function (Builder $query): Builder {
+                        return $query->where('rejected_quantity', '>', 0);
+                    })
+                    ->toggle(),
+
+                Filter::make('purchase_return_pending')
+                    ->label('Purchase Return Pending')
+                    ->query(function (Builder $query): Builder {
+                        return $query->where('rejected_quantity', '>', 0)
+                                    ->where('purchase_return_processed', false);
+                    })
+                    ->toggle(),
+
+                Filter::make('created_at')
+                    ->label('Tanggal Dibuat')
+                    ->form([
+                        DatePicker::make('created_from')
+                            ->label('Dari Tanggal'),
+                        DatePicker::make('created_until')
+                            ->label('Sampai Tanggal'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when(
+                                $data['created_from'],
+                                fn (Builder $query, $date): Builder => $query->whereDate('created_at', '>=', $date),
+                            )
+                            ->when(
+                                $data['created_until'],
+                                fn (Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date),
+                            );
+                    }),
+
+                SelectFilter::make('from_model_type')
+                    ->label('Sumber QC')
+                    ->options([
+                        'App\Models\PurchaseOrderItem' => 'Dari Purchase Order',
+                        'App\Models\PurchaseReceiptItem' => 'Dari Purchase Receipt',
+                        'App\Models\Production' => 'Dari Production',
+                    ])
+                    ->placeholder('Semua Sumber'),
             ])
             ->actions([
                 ActionGroup::make([

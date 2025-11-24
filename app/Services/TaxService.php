@@ -11,7 +11,7 @@ class TaxService
     {
         $t = strtolower(trim((string) $type));
         if ($t === '' || $t === 'null') {
-            return 'Inklusif'; // default system mode per request
+            return 'Eksklusif'; // default system mode per business logic (amount + ppn)
         }
         return match ($t) {
             'inklusif' => 'Inklusif',

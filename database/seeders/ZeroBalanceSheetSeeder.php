@@ -139,13 +139,37 @@ class ZeroBalanceSheetSeeder extends Seeder
             ProductSeeder::class,
             BillOfMaterialSeeder::class,
 
-            // Inventory & Warehouse (without movements)
+            // Inventory & Warehouse Setup
             WarehouseSeeder::class,
             RakSeeder::class,
-            InventoryStockSeeder::class,
         ]);
 
-        $this->command?->info('Zero balance sheet seeding completed. No financial transactions created.');
+        // Ensure inventory stocks remain empty after seeding master data.
+        // Some seeders may create InventoryStock records (e.g., Product/Warehouse seeders).
+        // Clear them here to guarantee a true "zero balance" inventory state.
+        $this->clearInventoryStocks();
+
+        $this->command?->info('Zero balance sheet seeding completed. No financial transactions created. Inventory stocks cleared.');
+    }
+
+    /**
+     * Ensure the inventory_stocks table is empty after seeding.
+     */
+    private function clearInventoryStocks(): void
+    {
+        if (!Schema::hasTable('inventory_stocks')) {
+            return;
+        }
+
+        $connection = DB::connection();
+        $driver = $connection->getDriverName();
+
+        try {
+            $this->truncateTable($connection, $driver, 'inventory_stocks');
+            $this->command?->info('Cleared inventory_stocks table to ensure zero inventory.');
+        } catch (\Throwable $e) {
+            $this->command?->warn(sprintf('Failed to clear inventory_stocks: %s', $e->getMessage()));
+        }
     }
 
     /**

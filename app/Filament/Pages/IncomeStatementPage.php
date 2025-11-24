@@ -29,6 +29,12 @@ class IncomeStatementPage extends Page
     public ?string $comparison_start_date = null;
     public ?string $comparison_end_date = null;
     
+    // Display options
+    public bool $show_only_totals = false;
+    public bool $show_parent_accounts = true;
+    public bool $show_child_accounts = true;
+    public bool $show_zero_balance = false;
+    
     // Drill-down state
     public ?int $selected_account_id = null;
     public bool $show_drill_down = false;

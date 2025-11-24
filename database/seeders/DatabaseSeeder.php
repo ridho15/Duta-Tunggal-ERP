@@ -44,6 +44,8 @@ class DatabaseSeeder extends Seeder
             WarehouseSeeder::class,
             RakSeeder::class,
             InventoryStockSeeder::class, // ✅ TAMBAHKAN: Stok inventory
+            StockAdjustmentSeeder::class, // ✅ TAMBAHKAN: Stock adjustments
+            StockOpnameSeeder::class, // ✅ TAMBAHKAN: Stock opname
             
             // Sales & Purchase Flow
             OrderRequestSeeder::class, // ✅ TAMBAHKAN: Purchase requests
@@ -66,6 +68,7 @@ class DatabaseSeeder extends Seeder
             CashBankDemoSeeder::class,
             BankReconciliationDemoSeeder::class,
             FinanceSeeder::class,
+            OtherSaleSeeder::class, // ✅ TAMBAHKAN: Other sales (building rental, etc.)
         ]);
     }
 }

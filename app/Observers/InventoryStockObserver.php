@@ -31,8 +31,8 @@ class InventoryStockObserver
             return; // COA not found, skip
         }
 
-        // Find equity COA (Modal) for credit side
-        $equityCoa = ChartOfAccount::where('code', '3100')->first();
+        // Find equity COA (Modal Disetor) for credit side - opening inventory should credit capital, not retained earnings
+        $equityCoa = ChartOfAccount::where('code', '3000')->first();
         if (!$equityCoa) {
             // Try alternative codes
             $equityCoa = ChartOfAccount::where('code', '3-1001')->first();

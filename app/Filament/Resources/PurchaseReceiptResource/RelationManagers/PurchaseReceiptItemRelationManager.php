@@ -6,6 +6,7 @@ use App\Models\Currency;
 use App\Models\QualityControl;
 use App\Services\QualityControlService;
 use App\Services\PurchaseReceiptService;
+use App\Http\Controllers\HelperController;
 use Filament\Forms;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -122,7 +123,7 @@ class PurchaseReceiptItemRelationManager extends RelationManager
             ->recordTitleAttribute('id')
             ->columns([
                 TextColumn::make('is_sent')
-                    ->label('Terkirim?')
+                    ->label('Status Stock')
                     ->badge()
                     ->color(function ($state) {
                         if ($state == 0) {
@@ -133,9 +134,9 @@ class PurchaseReceiptItemRelationManager extends RelationManager
                     })
                     ->formatStateUsing(function ($state) {
                         if ($state == 1) {
-                            return "Terkirim QC";
+                            return "Sudah Masuk Stock";
                         } else {
-                            return "Belum Terkirim QC";
+                            return "Belum Masuk Stock";
                         }
                     }),
                 TextColumn::make('product')
@@ -177,36 +178,48 @@ class PurchaseReceiptItemRelationManager extends RelationManager
                     EditAction::make()
                         ->color('success')
                         ->hidden(function ($record) {
-                            return $record->is_sent == 1;
+                            return $record->is_sent == 1 || $record->qualityControl()->where('status', 1)->exists();
                         }),
                     DeleteAction::make()
                         ->hidden(function ($record) {
-                            return $record->is_sent == 1;
+                            return $record->is_sent == 1 || $record->qualityControl()->where('status', 1)->exists();
                         }),
-                    Action::make('kirim_qc')
-                        ->label('Kirim QC')
+                    Action::make('masuk_stock')
+                        ->label('Masuk Stock')
                         ->color('success')
-                        ->hidden(function ($record) {
-                            return $record->is_sent == 1;
+                        ->icon('heroicon-o-archive-box-arrow-down')
+                        ->visible(function ($record) {
+                            return $record->qualityControl()->where('status', 1)->exists() && $record->is_sent == 0;
                         })
-                        ->icon('heroicon-o-paper-airplane')
                         ->requiresConfirmation()
+                        ->modalHeading('Masukkan ke Stock')
+                        ->modalDescription('Tindakan ini akan memposting journal entry inventory, menambah stock, dan menandai item sebagai masuk stock.')
                         ->action(function ($record) {
-                            $qualityControlService = app(QualityControlService::class);
                             $purchaseReceiptService = app(PurchaseReceiptService::class);
                             
-                            $record->update([
-                                'is_sent' => 1
-                            ]);
-
-                            // Create temporary procurement journal entry
-                            $result = $purchaseReceiptService->sendItemToQualityControl($record);
+                            // Create temporary procurement journal entry first
+                            $tempResult = $purchaseReceiptService->sendItemToQualityControl($record);
                             
-                            // Send journal entry notification if entries were created
-                            if (isset($result['status']) && $result['status'] === 'posted') {
+                            // Post inventory journal entries
+                            $result = $purchaseReceiptService->postItemInventoryAfterQC($record);
+                            
+                            if ($result['status'] === 'posted') {
+                                // Mark item as sent to stock
+                                $record->update(['is_sent' => 1]);
+                                
+                                // Send notifications
+                                if (isset($tempResult['status']) && $tempResult['status'] === 'posted') {
+                                    Filament::auth()->user()->notify(new FilamentDatabaseNotification(
+                                        title: 'Journal Entry Dibuat',
+                                        body: 'Journal entry temporary procurement: ' . $record->product->name,
+                                        icon: 'heroicon-o-document-text',
+                                        color: 'success',
+                                    ));
+                                }
+                                
                                 Filament::auth()->user()->notify(new FilamentDatabaseNotification(
                                     title: 'Journal Entry Dibuat',
-                                    body: 'Journal entry baru: ' . $record->product->name . ' dikirim ke QC',
+                                    body: 'Journal entry inventory: ' . $record->product->name . ' masuk stock',
                                     icon: 'heroicon-o-document-text',
                                     color: 'success',
                                     actions: [
@@ -217,21 +230,19 @@ class PurchaseReceiptItemRelationManager extends RelationManager
                                         ]
                                     ]
                                 ));
+                                
+                                HelperController::sendNotification(
+                                    isSuccess: true, 
+                                    title: "Success", 
+                                    message: "Item berhasil masuk stock, stock bertambah, dan journal entry dibuat"
+                                );
+                            } else {
+                                HelperController::sendNotification(
+                                    isSuccess: false, 
+                                    title: "Error", 
+                                    message: $result['message']
+                                );
                             }
-                            
-                            // Create QC record
-                            $qualityControlService->createQCFromPurchaseReceiptItem($record, [
-                                'inspected_by' => Filament::auth()->id(),
-                            ]);
-
-                            // Update purchase receipt status based on QC items
-                            $record->purchaseReceipt->updateStatusBasedOnQCItems();
-                            
-                            \Filament\Notifications\Notification::make()
-                                ->title("Success")
-                                ->color('success')
-                                ->body('Berhasil mengirimkan data ke quality control')
-                                ->send();
                         }),
                 ])
             ], position: ActionsPosition::BeforeColumns)

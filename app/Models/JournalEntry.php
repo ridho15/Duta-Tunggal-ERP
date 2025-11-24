@@ -31,6 +31,12 @@ class JournalEntry extends Model
         'bank_recon_date',
     ];
 
+    protected $casts = [
+        'date' => 'date',
+        'debit' => 'decimal:2',
+        'credit' => 'decimal:2',
+    ];
+
     public function coa()
     {
         return $this->belongsTo(ChartOfAccount::class, 'coa_id')->withDefault();

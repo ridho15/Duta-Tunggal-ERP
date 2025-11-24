@@ -44,6 +44,11 @@ class PurchaseOrderItem extends Model
         return $this->hasMany(PurchaseReceiptItem::class, 'purchase_order_item_id');
     }
 
+    public function qualityControl()
+    {
+        return $this->morphOne(QualityControl::class, 'from_model');
+    }
+
     public function currency()
     {
         return $this->belongsTo(Currency::class, 'currency_id')->withDefault();

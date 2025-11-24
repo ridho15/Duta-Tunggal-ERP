@@ -21,13 +21,13 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
-use Filament\Tables\Actions\Action;
+use Filament\Tables\Table;
+use Filament\Forms\Components\Actions\Action;
 use Filament\Tables\Actions\BulkActionGroup;
 use Filament\Tables\Actions\DeleteBulkAction;
 use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
+use Filament\Notifications\Notification;
 
 class CashBankTransactionResource extends Resource
 {
@@ -47,8 +47,27 @@ class CashBankTransactionResource extends Resource
                             ->label('No Bukti')
                             ->helperText('Otomatis terisi, bisa diubah manual jika diperlukan')
                             ->unique(ignoreRecord: true)
-                            ->columnSpan(3)
+                            ->columnSpan(2)
                             ->default(fn() => app(CashBankService::class)->generateNumber('CB')),
+                        Select::make('numbering_format')
+                            ->label('Format Penomoran')
+                            ->options([
+                                'default' => 'CB-YYYYMMDD-0001 (Default)',
+                                'simple' => 'CB0001 (Sederhana)',
+                                'monthly' => 'CB-YYYYMM-0001 (Bulanan)',
+                                'yearly' => 'CB-YYYY-0001 (Tahunan)',
+                            ])
+                            ->default('default')
+                            ->columnSpan(2)
+                            ->reactive()
+                            ->afterStateUpdated(function ($state, callable $set) {
+                                if ($state) {
+                                    $prefix = 'CB';
+                                    $service = app(CashBankService::class);
+                                    $number = $service->generateNumber($prefix, $state);
+                                    $set('number', $number);
+                                }
+                            }),
                         DatePicker::make('date')->label('Tanggal')->required()->default(now())->columnSpan(3),
                         Select::make('type')->label('Tipe')->options([
                             'cash_in' => 'Kas Masuk',
@@ -56,7 +75,7 @@ class CashBankTransactionResource extends Resource
                             'bank_in' => 'Bank Masuk',
                             'bank_out' => 'Bank Keluar',
                         ])->required()->columnSpan(3),
-                        TextInput::make('amount')->numeric()->minValue(0.01)->required()->indonesianMoney()->columnSpan(3),
+                        TextInput::make('amount')->numeric()->minValue(0.01)->required()->indonesianMoney()->columnSpan(2),
                         Select::make('account_coa_id')->label('Kas/Bank (COA)')->searchable()
                             ->options(fn() => ChartOfAccount::where(function ($q) {
                                 $q->where('code', 'like', '1111%')
@@ -194,13 +213,32 @@ class CashBankTransactionResource extends Resource
                             TextInput::make('amount')
                                 ->label('Jumlah')
                                 ->numeric()
-                                ->minValue(0.01)
+                                ->minValue(-999999999)
+                                ->maxValue(999999999)
                                 ->required()
                                 ->indonesianMoney()
-                                ->columnSpan(3),
+                                ->helperText('Gunakan nilai negatif (-) untuk pajak/pengurang yang mengurangi nilai transaksi')
+                                ->columnSpan(2),
+                            TextInput::make('ntpn')
+                                ->label('NTPN')
+                                ->helperText('Nomor Transaksi Penerimaan Negara untuk PPH 22 Import')
+                                ->columnSpan(2)
+                                ->suffixAction(
+                                    Action::make('generateNTPN')
+                                        ->label('Generate')
+                                        ->icon('heroicon-o-cog-6-tooth')
+                                        ->tooltip('Generate NTPN untuk PPH 22 Import')
+                                        ->action(function (callable $set) {
+                                            // Generate NTPN format: NTPN + YYYYMMDD + random 6 digits
+                                            $date = now()->format('Ymd');
+                                            $random = str_pad(mt_rand(1, 999999), 6, '0', STR_PAD_LEFT);
+                                            $ntpn = 'NTPN' . $date . $random;
+                                            $set('ntpn', $ntpn);
+                                        })
+                                ),
                             TextInput::make('description')
                                 ->label('Keterangan')
-                                ->columnSpan(3),
+                                ->columnSpan(2),
                         ])
                         ->columns(12)
                         ->defaultItems(0)
@@ -238,7 +276,11 @@ class CashBankTransactionResource extends Resource
                         }
 
                         return $record->transactionDetails->map(function ($detail) {
-                            return $detail->chartOfAccount->code . ' - ' . $detail->chartOfAccount->name . ': ' . formatCurrency($detail->amount);
+                            $info = $detail->chartOfAccount->code . ' - ' . $detail->chartOfAccount->name . ': ' . formatCurrency($detail->amount);
+                            if ($detail->ntpn) {
+                                $info .= ' (NTPN: ' . $detail->ntpn . ')';
+                            }
+                            return $info;
                         })->join('; ');
                     })
                     ->wrap()
@@ -247,6 +289,29 @@ class CashBankTransactionResource extends Resource
             ->filters([])
             ->actions([
                 EditAction::make(),
+                Action::make('post_to_journal')
+                    ->label('Posting ke Jurnal')
+                    ->icon('heroicon-o-document-check')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Posting ke Jurnal')
+                    ->modalDescription('Apakah Anda yakin ingin memposting transaksi ini ke jurnal?')
+                    ->modalSubmitActionLabel('Ya, Posting')
+                    ->action(function (CashBankTransaction $record) {
+                        try {
+                            app(\App\Services\CashBankService::class)->postTransaction($record);
+                            Notification::make()
+                                ->title('Berhasil diposting ke jurnal')
+                                ->success()
+                                ->send();
+                        } catch (\Exception $e) {
+                            Notification::make()
+                                ->title('Gagal posting ke jurnal')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
                 Action::make('view_voucher_request')
                     ->label('Lihat Voucher Request')
                     ->icon('heroicon-o-document-text')
@@ -255,7 +320,7 @@ class CashBankTransactionResource extends Resource
                     ->visible(fn (CashBankTransaction $record) => !is_null($record->voucher_request_id)),
                 Action::make('view_reconciliation')->label('Lihat Rekonsiliasi Bank')->icon('heroicon-o-eye')
                     ->url(fn ($record) => '/bank-reconciliations?tableFilters[coa_id][value]=' . ($record->accountCoa && str_starts_with($record->accountCoa->code, '111') ? $record->accountCoa->id : ''))
-                    ->visible(fn ($record) => $record->status === 'posted' && $record->accountCoa && str_starts_with($record->accountCoa->code, '111')),
+                    ->visible(fn ($record) => $record->accountCoa && str_starts_with($record->accountCoa->code, '111')),
             ])
             ->bulkActions([
                 BulkActionGroup::make([

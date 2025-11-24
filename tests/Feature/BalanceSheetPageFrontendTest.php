@@ -125,7 +125,7 @@ describe('BalanceSheetPage Frontend Tests', function () {
     it('can toggle comparison mode and show comparison inputs', function () {
         Livewire::test(BalanceSheetPage::class)
             ->set('show_comparison', true)
-            ->assertSee('Bandingkan periode')
+            ->assertSee('🔄 Bandingkan Periode')
             ->assertSee('comparison_date');
     });
 
@@ -180,7 +180,7 @@ describe('BalanceSheetPage Frontend Tests', function () {
         Livewire::test(BalanceSheetPage::class)
             ->assertSee('💵 Aset Lancar (Current Assets)')
             ->assertSee('💳 Kewajiban Lancar (Current Liabilities)')
-            ->assertSee('🏛️ TOTAL EKUITAS');
+            ->assertSee('💼 Total Ekuitas');
     });
 
     it('shows total rows with proper styling', function () {
@@ -214,7 +214,7 @@ describe('BalanceSheetPage Frontend Tests', function () {
         Livewire::test(BalanceSheetPage::class)
             ->set('show_comparison', true)
             ->set('comparison_date', now()->subMonth()->format('Y-m-d'))
-            ->assertSee('Perbandingan Tanggal');
+            ->assertSee('📊 Perbandingan dengan');
     });
 
     it('shows proper balance check message', function () {

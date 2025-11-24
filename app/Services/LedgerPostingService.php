@@ -6,10 +6,16 @@ use App\Models\Invoice;
 use App\Models\VendorPayment;
 use App\Models\JournalEntry;
 use App\Models\ChartOfAccount;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseReceipt;
+use App\Models\Deposit;
+use App\Models\Supplier;
 use Illuminate\Support\Carbon;
+use App\Traits\JournalValidationTrait;
 
 class LedgerPostingService
 {
+    use JournalValidationTrait;
     /**
      * Post invoice to general ledger. Creates JournalEntry rows linked to the invoice.
      */
@@ -25,15 +31,18 @@ class LedgerPostingService
         // Determine COAs
         // Check if this is asset purchase
         $isAssetPurchase = false;
-        if ($invoice->from_model_type === 'App\\Models\\PurchaseOrder') {
+        $isImportPurchase = false;
+        if ($invoice->from_model_type === PurchaseOrder::class) {
             $purchaseOrder = $invoice->fromModel;
             $isAssetPurchase = $purchaseOrder && $purchaseOrder->is_asset;
+            $isImportPurchase = $purchaseOrder && $purchaseOrder->is_import;
         }
         
         $inventoryCoa = ChartOfAccount::where('code', '1140.01')->first(); // default inventory
         $fixedAssetCoa = ChartOfAccount::where('code', '1500')->first() ?? ChartOfAccount::find(11); // HARGA PEROLEHAN ASET TETAP
         $ppnMasukanCoa = ChartOfAccount::where('code', '1170.06')->first();
         $utangCoa = ChartOfAccount::where('code', '2110')->first();
+        $unbilledPurchaseCoa = ChartOfAccount::where('code', '2100.10')->first(); // Penerimaan Barang Belum Tertagih
 
         // Use fixed asset COA if it's asset purchase, otherwise inventory
         $debitCoa = $isAssetPurchase ? $fixedAssetCoa : $inventoryCoa;
@@ -47,8 +56,25 @@ class LedgerPostingService
 
         // For purchase invoices, inventory recognition now happens through QC approval
         // So we skip creating inventory debit entries here
-        $isPurchaseInvoice = $invoice->from_model_type === 'App\\Models\\PurchaseOrder';
+    $isPurchaseInvoice = $invoice->from_model_type === PurchaseOrder::class;
+    $isGoodsReceiptInvoice = $invoice->from_model_type === PurchaseReceipt::class;
         
+        // For purchase invoices, credit unbilled purchase liability to close it
+        // When invoice is received, convert unbilled purchase to accounts payable
+        if ($isPurchaseInvoice && $subtotal > 0 && $unbilledPurchaseCoa) {
+            $entries[] = JournalEntry::create([
+                'coa_id' => $unbilledPurchaseCoa->id,
+                'date' => $date,
+                'reference' => $invoice->invoice_number,
+                'description' => 'Invoice received - close unbilled purchase for ' . $invoice->invoice_number,
+                'debit' => 0,
+                'credit' => $subtotal,
+                'journal_type' => 'purchase',
+                'source_type' => Invoice::class,
+                'source_id' => $invoice->id,
+            ]);
+        }
+
         // Debit Inventory or Fixed Asset (skip for purchase invoices - inventory recognized via QC)
         if (!$isPurchaseInvoice && $subtotal > 0 && $debitCoa) {
             $description = $isAssetPurchase ? 'Purchase - Fixed Asset for ' . $invoice->invoice_number : 'Purchase - Inventory for ' . $invoice->invoice_number;
@@ -65,8 +91,21 @@ class LedgerPostingService
             ]);
         }
 
-        // Debit PPN Masukan (skip for purchase invoices - tax recognized via QC)
-        if (!$isPurchaseInvoice && $tax > 0 && $ppnMasukanCoa) {
+        // Debit PPN Masukan for purchase invoices only.
+        if ($isPurchaseInvoice && !$isImportPurchase && $tax > 0 && $ppnMasukanCoa) {
+            $entries[] = JournalEntry::create([
+                'coa_id' => $ppnMasukanCoa->id,
+                'date' => $date,
+                'reference' => $invoice->invoice_number,
+                'description' => 'PPN Masukan for ' . $invoice->invoice_number,
+                'debit' => $tax,
+                'credit' => 0,
+                'journal_type' => 'purchase',
+                'source_type' => Invoice::class,
+                'source_id' => $invoice->id,
+            ]);
+        } elseif (!$isGoodsReceiptInvoice && !$isPurchaseInvoice && $tax > 0 && $ppnMasukanCoa) {
+            // Non-procurement invoices (e.g. services) can still recognize PPN immediately
             $entries[] = JournalEntry::create([
                 'coa_id' => $ppnMasukanCoa->id,
                 'date' => $date,
@@ -80,16 +119,18 @@ class LedgerPostingService
             ]);
         }
 
-        // Credit Accounts Payable
-        $accountsPayableCredit = $subtotal + $tax;
-        if ($accountsPayableCredit > 0 && $utangCoa) {
+        // Debit Accounts Payable for purchase invoices (create liability)
+        // Credit Accounts Payable for non-purchase invoices (reduce liability)
+        $accountsPayableAmount = $subtotal + $tax;
+        if ($accountsPayableAmount > 0 && $utangCoa) {
+            $isDebit = $isPurchaseInvoice; // Debit for purchase invoices, credit for others
             $entries[] = JournalEntry::create([
                 'coa_id' => $utangCoa->id,
                 'date' => $date,
                 'reference' => $invoice->invoice_number,
                 'description' => 'Accounts Payable for ' . $invoice->invoice_number,
-                'debit' => 0,
-                'credit' => $accountsPayableCredit,
+                'debit' => $isDebit ? $accountsPayableAmount : 0,
+                'credit' => $isDebit ? 0 : $accountsPayableAmount,
                 'journal_type' => 'purchase',
                 'source_type' => Invoice::class,
                 'source_id' => $invoice->id,
@@ -135,6 +176,9 @@ class LedgerPostingService
             }
         }
 
+        // Validate that entries are balanced
+        $this->validateJournalEntries($entries);
+
         return ['status' => 'posted', 'entries' => $entries];
     }
 
@@ -148,17 +192,23 @@ class LedgerPostingService
         }
 
         $date = $payment->payment_date ?? Carbon::now()->toDateString();
+        $details = $payment->vendorPaymentDetail()->with('coa')->get();
 
-        $total = (float) $payment->total_payment;
+        $total = (float) ($details->sum('amount') ?: $payment->total_payment);
 
-        // Determine COAs
-        $utangCoa = ChartOfAccount::where('code', '2110')->first();
-        $bankCoa = $payment->coa_id ? $payment->coa : ChartOfAccount::where('code', '1112.01')->first();
+        if ($total <= 0) {
+            return ['status' => 'skipped', 'message' => 'VendorPayment has no amount to post'];
+        }
+
+    $utangCoa = ChartOfAccount::where('code', '2110')->first();
+    $defaultBankCoa = $payment->coa_id ? $payment->coa : ChartOfAccount::where('code', '1112.01')->first();
+    $ppnMasukanCoa = ChartOfAccount::where('code', '1170.06')->first();
+    $pph22Coa = ChartOfAccount::where('code', '1170.02')->first();
+    $beaMasukCoa = ChartOfAccount::where('code', '5130')->first();
 
         $entries = [];
 
-        // Debit Accounts Payable
-        if ($total > 0 && $utangCoa) {
+        if ($utangCoa) {
             $entries[] = JournalEntry::create([
                 'coa_id' => $utangCoa->id,
                 'date' => $date,
@@ -172,21 +222,169 @@ class LedgerPostingService
             ]);
         }
 
-        // Credit Bank/Cash (use payment.coa_id if set)
-        if ($total > 0 && $bankCoa) {
+        $depositDetailsAmount = $details->filter(function ($detail) {
+            return strtolower($detail->method ?? '') === 'deposit';
+        })->sum('amount');
+
+        $paymentMarkedDeposit = strtolower($payment->payment_method ?? '') === 'deposit';
+        if ($depositDetailsAmount <= 0 && $paymentMarkedDeposit) {
+            $depositDetailsAmount = $total;
+        }
+
+        $depositAmount = (float) min($total, $depositDetailsAmount);
+        $cashBankAmount = (float) max(0, $total - $depositAmount);
+
+        if ($depositAmount > 0) {
+            $depositCoa = $this->resolveDepositCoa($payment);
+            if ($depositCoa) {
+                $entries[] = JournalEntry::create([
+                    'coa_id' => $depositCoa->id,
+                    'date' => $date,
+                    'reference' => 'PAY-' . ($payment->id ?? 'N/A'),
+                    'description' => 'Deposit / Uang Muka usage for payment id ' . $payment->id,
+                    'debit' => 0,
+                    'credit' => $depositAmount,
+                    'journal_type' => 'payment',
+                    'source_type' => VendorPayment::class,
+                    'source_id' => $payment->id,
+                ]);
+            } else {
+                // If deposit account is missing, fall back to bank/cash to keep journal balanced
+                $cashBankAmount += $depositAmount;
+                $depositAmount = 0;
+            }
+        }
+
+        $nonDepositDetails = $details->filter(function ($detail) {
+            return strtolower($detail->method ?? '') !== 'deposit';
+        });
+
+        if ($nonDepositDetails->isNotEmpty()) {
+            $grouped = $nonDepositDetails->groupBy(function ($detail) {
+                return $detail->coa_id ?? 'default';
+            });
+
+            foreach ($grouped as $coaKey => $group) {
+                $amount = (float) $group->sum('amount');
+                if ($amount <= 0) {
+                    continue;
+                }
+
+                $coa = $coaKey === 'default'
+                    ? $defaultBankCoa
+                    : $group->first()->coa;
+
+                if (!$coa) {
+                    $coa = $defaultBankCoa;
+                }
+
+                if (!$coa) {
+                    continue;
+                }
+
+                $entries[] = JournalEntry::create([
+                    'coa_id' => $coa->id,
+                    'date' => $date,
+                    'reference' => 'PAY-' . ($payment->id ?? 'N/A'),
+                    'description' => 'Bank/Cash for payment id ' . $payment->id . ' via ' . ($group->first()->method ?? 'Cash/Bank'),
+                    'debit' => 0,
+                    'credit' => $amount,
+                    'journal_type' => 'payment',
+                    'source_type' => VendorPayment::class,
+                    'source_id' => $payment->id,
+                ]);
+            }
+        } elseif ($cashBankAmount > 0 && $defaultBankCoa) {
             $entries[] = JournalEntry::create([
-                'coa_id' => $bankCoa->id,
+                'coa_id' => $defaultBankCoa->id,
                 'date' => $date,
                 'reference' => 'PAY-' . ($payment->id ?? 'N/A'),
                 'description' => 'Bank/Cash for payment id ' . $payment->id,
                 'debit' => 0,
-                'credit' => $total,
+                'credit' => $cashBankAmount,
                 'journal_type' => 'payment',
                 'source_type' => VendorPayment::class,
                 'source_id' => $payment->id,
             ]);
         }
 
+        if ($payment->is_import_payment && $defaultBankCoa) {
+            $importDefinitions = [
+                [
+                    'amount' => (float) $payment->ppn_import_amount,
+                    'debit_coa' => $ppnMasukanCoa,
+                    'description' => 'PPN Impor'
+                ],
+                [
+                    'amount' => (float) $payment->pph22_amount,
+                    'debit_coa' => $pph22Coa,
+                    'description' => 'PPh 22 Impor'
+                ],
+                [
+                    'amount' => (float) $payment->bea_masuk_amount,
+                    'debit_coa' => $beaMasukCoa,
+                    'description' => 'Bea Masuk'
+                ],
+            ];
+
+            foreach ($importDefinitions as $definition) {
+                $amount = $definition['amount'];
+                $debitCoa = $definition['debit_coa'];
+                if ($amount <= 0 || !$debitCoa) {
+                    continue;
+                }
+
+                $entries[] = JournalEntry::create([
+                    'coa_id' => $debitCoa->id,
+                    'date' => $date,
+                    'reference' => 'PAY-' . ($payment->id ?? 'N/A'),
+                    'description' => $definition['description'] . ' payment id ' . $payment->id,
+                    'debit' => $amount,
+                    'credit' => 0,
+                    'journal_type' => 'payment',
+                    'source_type' => VendorPayment::class,
+                    'source_id' => $payment->id,
+                ]);
+
+                $entries[] = JournalEntry::create([
+                    'coa_id' => $defaultBankCoa->id,
+                    'date' => $date,
+                    'reference' => 'PAY-' . ($payment->id ?? 'N/A'),
+                    'description' => 'Kas/Bank ' . strtolower($definition['description']) . ' payment id ' . $payment->id,
+                    'debit' => 0,
+                    'credit' => $amount,
+                    'journal_type' => 'payment',
+                    'source_type' => VendorPayment::class,
+                    'source_id' => $payment->id,
+                ]);
+            }
+        }
+
+        // Validate that entries are balanced
+        $this->validateJournalEntries($entries);
+
         return ['status' => 'posted', 'entries' => $entries];
+    }
+
+    protected function resolveDepositCoa(VendorPayment $payment): ?ChartOfAccount
+    {
+        $deposit = Deposit::where('from_model_type', Supplier::class)
+            ->where('from_model_id', $payment->supplier_id)
+            ->where('status', 'active')
+            ->first();
+
+        if ($deposit && $deposit->coa) {
+            return $deposit->coa;
+        }
+
+        $preferredCodes = ['1150.01', '1150.02', '1150'];
+        foreach ($preferredCodes as $code) {
+            $coa = ChartOfAccount::where('code', $code)->first();
+            if ($coa) {
+                return $coa;
+            }
+        }
+
+        return ChartOfAccount::where('name', 'LIKE', '%UANG MUKA%')->first();
     }
 }

@@ -31,6 +31,14 @@ class BillOfMaterial extends Model
         'total_cost' => 'decimal:2',
     ];
 
+    protected static function booted()
+    {
+        static::deleting(function ($bom) {
+            // Cascade soft delete to items
+            $bom->items()->delete();
+        });
+    }
+
     public function cabang()
     {
         return $this->belongsTo(Cabang::class, 'cabang_id')->withDefault();

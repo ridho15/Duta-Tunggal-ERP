@@ -78,6 +78,12 @@ class PurchaseReceipt extends Model
 
     protected static function booted()
     {
+        static::created(function ($purchaseReceipt) {
+            // Process stock movement for pre-QC items when receipt is created
+            $receiptService = app(\App\Services\PurchaseReceiptService::class);
+            $receiptService->processStockMovementForPreQcItems($purchaseReceipt);
+        });
+
         static::deleting(function ($purchaseReceipt) {
             if ($purchaseReceipt->isForceDeleting()) {
                 $purchaseReceipt->purchaseReceiptItem()->forceDelete();

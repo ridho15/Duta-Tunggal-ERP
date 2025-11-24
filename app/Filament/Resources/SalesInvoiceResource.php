@@ -72,7 +72,7 @@ class SalesInvoiceResource extends Resource
                                     }),
                                     
                                 Select::make('selected_sale_order')
-                                    ->label('SO')
+                                    ->label('SO (Sales Order)')
                                     ->options(function ($get) {
                                         $customerId = $get('selected_customer');
                                         if (!$customerId) return [];

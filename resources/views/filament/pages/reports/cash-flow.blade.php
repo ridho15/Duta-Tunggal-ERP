@@ -1,8 +1,6 @@
 <x-filament::page>
     <div class="space-y-6">
-        <form wire:submit.prevent>
-            {{ $this->form }}
-        </form>
+        {{ $this->form }}
 
         @php($report = $this->getReportData())
 
@@ -37,10 +35,10 @@
         </div>
 
         <div class="space-y-6">
-            @foreach($report['sections'] as $section)
+            @foreach($report['sections'] ?? [] as $section)
                 <div class="border rounded-lg shadow-sm">
                     <div class="p-4 border-b bg-gray-50">
-                        <h2 class="text-lg font-semibold">{{ $section['label'] }}</h2>
+                        <h2 class="text-lg font-semibold">{{ $section['label'] ?? 'Unknown Section' }}</h2>
                     </div>
                     <div class="p-4">
                         <table class="min-w-full text-sm">
@@ -51,17 +49,17 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y">
-                                @foreach($section['items'] as $item)
+                                @foreach($section['items'] ?? [] as $item)
                                     <tr>
                                         <td class="py-2 align-top">
-                                            <div class="font-medium">{{ $item['label'] }}</div>
-                                            @if(!empty($item['metadata']['sources']))
+                                            <div class="font-medium">{{ $item['label'] ?? 'Unknown Item' }}</div>
+                                            @if(!empty($item['metadata']['sources'] ?? []))
                                                 <div class="text-xs text-gray-500">Sumber: {{ implode(', ', $item['metadata']['sources']) }}</div>
                                             @endif
-                                            @if(!empty($item['metadata']['asset_adjustment']))
+                                            @if(!empty($item['metadata']['asset_adjustment'] ?? null))
                                                 <div class="text-xs text-blue-600">Penyesuaian aset: Rp {{ number_format($item['metadata']['asset_adjustment'], 2, ',', '.') }}</div>
                                             @endif
-                                            @if(!empty($item['metadata']['detail']))
+                                            @if(!empty($item['metadata']['detail'] ?? []))
                                                 <details class="mt-1 text-xs text-gray-500">
                                                     <summary class="cursor-pointer select-none">Detail Penerimaan</summary>
                                                     <div class="mt-1 space-y-1">
@@ -109,8 +107,8 @@
                                                 </details>
                                             @endif
                                         </td>
-                                        <td class="py-2 text-right font-semibold {{ $item['amount'] >= 0 ? 'text-green-600' : 'text-red-600' }}">
-                                            {{ number_format($item['amount'], 2, ',', '.') }}
+                                        <td class="py-2 text-right font-semibold {{ ($item['amount'] ?? 0) >= 0 ? 'text-green-600' : 'text-red-600' }}">
+                                            {{ number_format($item['amount'] ?? 0, 2, ',', '.') }}
                                         </td>
                                     </tr>
                                 @endforeach
@@ -118,7 +116,7 @@
                             <tfoot>
                                 <tr class="border-t">
                                     <th class="py-3 text-right">Total {{ $section['label'] }}</th>
-                                    <th class="py-3 text-right">{{ number_format($section['total'], 2, ',', '.') }}</th>
+                                    <th class="py-3 text-right">{{ number_format($section['total'] ?? 0, 2, ',', '.') }}</th>
                                 </tr>
                             </tfoot>
                         </table>

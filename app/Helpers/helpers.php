@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Facades\Auth;
+
 if (!function_exists('formatAmount')) {
     /**
      * Format amount dengan pemisah ribuan titik (.) dan desimal koma (,)
@@ -61,5 +63,21 @@ if (!function_exists('formatCurrencyNoDecimal')) {
     function formatCurrencyNoDecimal($amount): string
     {
         return 'Rp ' . formatAmountNoDecimal($amount);
+    }
+}
+
+if (!function_exists('userHasPermission')) {
+    /**
+     * Check if the authenticated user has a specific permission
+     * Type-safe wrapper for Spatie Laravel Permission hasPermissionTo method
+     *
+     * @param string $permission
+     * @return bool
+     */
+    function userHasPermission(string $permission): bool
+    {
+        /** @var \App\Models\User|null $user */
+        $user = Auth::user();
+        return $user && $user->hasPermissionTo($permission);
     }
 }

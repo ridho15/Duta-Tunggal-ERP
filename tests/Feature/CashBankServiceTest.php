@@ -251,6 +251,6 @@ test('postTransfer records correct transaction date', function () {
         ->get();
 
     $journals->each(function ($journal) use ($transferDate) {
-        expect($journal->date)->toBe($transferDate->toDateString());
+        expect($journal->date->toDateString())->toBe($transferDate->toDateString());
     });
 });

@@ -300,20 +300,7 @@ class MasterDataSeeder extends Seeder
         $rak = Rak::first();
 
         foreach ($products as $productData) {
-            $product = Product::firstOrCreate(['sku' => $productData['sku']], $productData);
-            
-            // Create initial inventory stock
-            InventoryStock::firstOrCreate([
-                'product_id' => $product->id,
-                'warehouse_id' => $warehouse->id,
-            ], [
-                'product_id' => $product->id,
-                'warehouse_id' => $warehouse->id,
-                'rak_id' => $rak->id,
-                'qty_available' => rand(50, 200),
-                'qty_reserved' => 0,
-                'qty_min' => 10,
-            ]);
+            Product::firstOrCreate(['sku' => $productData['sku']], $productData);
         }
 
         $this->command->info('Master data created successfully!');

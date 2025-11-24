@@ -7,6 +7,7 @@ use App\Models\Quotation;
 use App\Models\QuotationItem;
 use App\Models\SaleOrder;
 use App\Models\SaleOrderItem;
+use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\Rak;
@@ -486,4 +487,73 @@ test('sales order can be closed', function () {
     expect($salesOrder->status)->toBe('closed')
         ->and($salesOrder->close_by)->toBe($user->id)
         ->and($salesOrder->close_at)->toBeInstanceOf(Carbon::class);
+});
+
+test('sales order reserves stock', function () {
+    $customer = Customer::create([
+        'name' => 'PT Reserve Customer',
+        'code' => 'CUST008',
+        'address' => 'Jl. Reserve No. 444',
+        'telephone' => '021-4444444',
+        'phone' => '081444444444',
+        'email' => 'reserve@customer.com',
+        'perusahaan' => 'PT Reserve Customer',
+        'tipe' => 'PKP',
+        'fax' => '021-4444445',
+        'nik_npwp' => '4444444444444444',
+        'tempo_kredit' => 30,
+        'kredit_limit' => 25000000,
+        'tipe_pembayaran' => 'Kredit',
+        'keterangan' => 'Stock reservation test',
+    ]);
+
+    $product = Product::create([
+        'name' => 'Reserve Product',
+        'sku' => 'PRODRES',
+        'cabang_id' => 1,
+        'product_category_id' => $this->productCategory->id,
+        'sell_price' => 150000,
+        'cost_price' => 120000,
+        'kode_merk' => 'RESERVE',
+        'uom_id' => 1,
+        'is_active' => true,
+        'is_manufacture' => false,
+        'is_raw_material' => false,
+    ]);
+
+    $salesOrder = SaleOrder::create([
+        'so_number' => 'SO-20251101-0009',
+        'customer_id' => $customer->id,
+        'order_date' => now(),
+        'delivery_date' => now()->addDays(2),
+        'status' => 'approved',
+        'tipe_pengiriman' => 'Kirim Langsung',
+        'created_by' => 1,
+    ]);
+
+    SaleOrderItem::create([
+        'sale_order_id' => $salesOrder->id,
+        'product_id' => $product->id,
+        'quantity' => 5,
+        'unit_price' => 150000,
+        'discount' => 0,
+        'tax' => 11,
+        'warehouse_id' => $this->warehouse->id,
+        'rak_id' => $this->rak->id,
+    ]);
+
+    // Confirm the sales order to trigger stock reservation
+    $result = $this->salesOrderService->confirm($salesOrder);
+    expect($result)->toBeTrue();
+
+    $salesOrder->refresh();
+    expect($salesOrder->status)->toBe('confirmed');
+
+    // Check stock reservation
+    $reservation = StockReservation::where('sale_order_id', $salesOrder->id)->first();
+    expect($reservation)->not->toBeNull()
+        ->and((float) $reservation->quantity)->toBe(5.0)
+        ->and($reservation->product_id)->toBe($product->id)
+        ->and($reservation->warehouse_id)->toBe($this->warehouse->id)
+        ->and($reservation->rak_id)->toBe($this->rak->id);
 });

@@ -15,6 +15,31 @@ class CreateDeliveryOrder extends CreateRecord
     
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        // Validate warehouse confirmation for all selected sales orders
+        $salesOrderIds = $data['sales_order_id'] ?? [];
+        if (!empty($salesOrderIds)) {
+            foreach ($salesOrderIds as $salesOrderId) {
+                $salesOrder = \App\Models\SaleOrder::find($salesOrderId);
+                if (!$salesOrder) {
+                    throw new \Exception("Sales Order dengan ID {$salesOrderId} tidak ditemukan.");
+                }
+                
+                if ($salesOrder->status !== 'confirmed') {
+                    throw new \Exception("Sales Order {$salesOrder->so_number} belum dikonfirmasi warehouse (status: {$salesOrder->status}).");
+                }
+                
+                if (!$salesOrder->warehouse_confirmed_at) {
+                    throw new \Exception("Sales Order {$salesOrder->so_number} belum memiliki tanggal konfirmasi warehouse.");
+                }
+            }
+            
+            // Set warehouse_id from the first sales order (assuming all sales orders from same warehouse)
+            $firstSalesOrder = \App\Models\SaleOrder::find($salesOrderIds[0]);
+            if ($firstSalesOrder && !$data['warehouse_id']) {
+                $data['warehouse_id'] = $firstSalesOrder->warehouse_id;
+            }
+        }
+
         // Additional validation before creating
         app(DeliveryOrderItemService::class)->validateItemsForSalesOrder(
             (int) ($data['sales_order_id'] ?? 0),

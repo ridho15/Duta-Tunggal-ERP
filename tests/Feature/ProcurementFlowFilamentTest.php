@@ -251,7 +251,15 @@ class ProcurementFlowFilamentTest extends TestCase
         $this->assertNotNull($qualityControl->date_send_stock);
 
         // ==========================================
-        // STEP 7: VERIFY INVENTORY STOCK UPDATED
+        // STEP 7: POST INVENTORY AFTER QC COMPLETION
+        // ==========================================
+
+        $inventoryResult = $purchaseReceiptService->postItemInventoryAfterQC($receiptItem);
+        $this->assertEquals('posted', $inventoryResult['status']);
+        $this->assertCount(2, $inventoryResult['entries']);
+
+        // ==========================================
+        // STEP 8: VERIFY INVENTORY STOCK UPDATED
         // ==========================================
 
         $inventoryStock = InventoryStock::where('product_id', $this->product->id)

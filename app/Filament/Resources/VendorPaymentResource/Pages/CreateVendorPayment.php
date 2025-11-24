@@ -3,8 +3,10 @@
 namespace App\Filament\Resources\VendorPaymentResource\Pages;
 
 use App\Filament\Resources\VendorPaymentResource;
+use App\Http\Controllers\HelperController;
 use App\Models\Invoice;
 use App\Models\AccountPayable;
+use App\Models\PurchaseOrder;
 use App\Models\VendorPaymentDetail;
 use Filament\Actions;
 use Filament\Resources\Pages\CreateRecord;
@@ -84,6 +86,47 @@ class CreateVendorPayment extends CreateRecord
         // Validate: Ensure total_payment is properly typed
         if (isset($data['total_payment'])) {
             $data['total_payment'] = (float) $data['total_payment'];
+        }
+
+        // Normalize import tax amounts
+        foreach (['ppn_import_amount', 'pph22_amount', 'bea_masuk_amount'] as $field) {
+            $rawValue = $data[$field] ?? 0;
+            if (is_string($rawValue)) {
+                $rawValue = HelperController::parseIndonesianMoney($rawValue);
+            }
+            $data[$field] = (float) ($rawValue ?? 0);
+        }
+
+        // Determine if selected invoices reference import purchase orders
+        $hasImportInvoice = false;
+        $invoiceCollection = collect();
+
+        if (!empty($data['selected_invoices']) && is_array($data['selected_invoices'])) {
+            $invoiceCollection = Invoice::whereIn('id', $data['selected_invoices'])->get();
+        } elseif (!empty($data['invoice_id'])) {
+            $invoiceCollection = Invoice::where('id', $data['invoice_id'])->get();
+        }
+
+        foreach ($invoiceCollection as $invoice) {
+            if ($invoice->from_model_type === PurchaseOrder::class) {
+                $purchaseOrder = $invoice->fromModel;
+                if ($purchaseOrder && $purchaseOrder->is_import) {
+                    $hasImportInvoice = true;
+                    break;
+                }
+            }
+        }
+
+        $hasImportAmounts = ($data['ppn_import_amount'] ?? 0) > 0
+            || ($data['pph22_amount'] ?? 0) > 0
+            || ($data['bea_masuk_amount'] ?? 0) > 0;
+
+        $data['is_import_payment'] = $hasImportInvoice || $hasImportAmounts || !empty($data['is_import_payment']);
+
+        if (!$data['is_import_payment']) {
+            $data['ppn_import_amount'] = 0;
+            $data['pph22_amount'] = 0;
+            $data['bea_masuk_amount'] = 0;
         }
 
         return $data;

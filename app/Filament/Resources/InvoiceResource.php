@@ -140,6 +140,11 @@ class InvoiceResource extends Resource
                                                         $otherFee += ($biaya->total * $biaya->currency->to_rupiah);
                                                     }
                                                 }
+
+                                                if ($purchaseOrder->ppn_option === 'non_ppn') {
+                                                    $set('tax', 0);
+                                                    $set('ppn_rate', 0);
+                                                }
                                             }
                                         } elseif ($get('from_model_type') == 'App\Models\SaleOrder') {
                                             $saleOrder = SaleOrder::find($state);

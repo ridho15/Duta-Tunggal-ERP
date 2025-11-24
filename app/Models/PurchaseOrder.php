@@ -35,6 +35,8 @@ class PurchaseOrder extends Model
         'created_by',
         'refer_model_type',
         'refer_model_id',
+        'is_import',
+        'ppn_option',
     ];
 
     public function purchaseOrderCurrency()

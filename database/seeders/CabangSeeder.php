@@ -15,6 +15,8 @@ class CabangSeeder extends Seeder
     {
         $this->command->info('Seeding cabang data...');
 
+        $faker = \Faker\Factory::create('id_ID');
+
         // Define static cabang data for consistent seeding
         $staticCabangs = [
             [
@@ -79,24 +81,30 @@ class CabangSeeder extends Seeder
             while ($additionalCreated < $remaining && $attempts < $maxAttempts) {
                 $attempts++;
 
+                // Generate unique codes outside the array to avoid faker conflicts
+                $kode = 'CBG-' . $faker->unique()->numerify('###');
+                $kodeInvoicePajak = 'INV-PJK-' . $faker->unique()->numerify('###');
+                $kodeInvoiceNonPajak = 'INV-NPJK-' . $faker->unique()->numerify('###');
+                $kodeInvoicePajakWalkin = 'INV-WPJK-' . $faker->unique()->numerify('###');
+
                 $cabang = \App\Models\Cabang::updateOrCreate(
-                    ['kode' => 'CBG-' . fake()->unique()->numerify('###')],
+                    ['kode' => $kode],
                     [
-                        'nama' => 'Cabang ' . fake()->city,
-                        'alamat' => fake()->address,
-                        'telepon' => fake()->phoneNumber,
-                        'kenaikan_harga' => fake()->randomFloat(2, 0, 20),
-                        'status' => fake()->boolean(80), // 80% active
-                        'warna_background' => fake()->safeHexColor,
-                        'tipe_penjualan' => fake()->randomElement(['Semua', 'Pajak', 'Non Pajak']),
-                        'kode_invoice_pajak' => 'INV-PJK-' . fake()->unique()->numerify('###'),
-                        'kode_invoice_non_pajak' => 'INV-NPJK-' . fake()->unique()->numerify('###'),
-                        'kode_invoice_pajak_walkin' => 'INV-WPJK-' . fake()->unique()->numerify('###'),
-                        'nama_kwitansi' => 'Kwitansi ' . fake()->company,
-                        'label_invoice_pajak' => 'Pajak ' . fake()->word,
-                        'label_invoice_non_pajak' => 'Non Pajak ' . fake()->word,
+                        'nama' => 'Cabang ' . $faker->city,
+                        'alamat' => $faker->address,
+                        'telepon' => $faker->phoneNumber,
+                        'kenaikan_harga' => $faker->randomFloat(2, 0, 20),
+                        'status' => $faker->boolean(80), // 80% active
+                        'warna_background' => $faker->safeHexColor,
+                        'tipe_penjualan' => $faker->randomElement(['Semua', 'Pajak', 'Non Pajak']),
+                        'kode_invoice_pajak' => $kodeInvoicePajak,
+                        'kode_invoice_non_pajak' => $kodeInvoiceNonPajak,
+                        'kode_invoice_pajak_walkin' => $kodeInvoicePajakWalkin,
+                        'nama_kwitansi' => 'Kwitansi ' . $faker->company,
+                        'label_invoice_pajak' => 'Pajak ' . $faker->word,
+                        'label_invoice_non_pajak' => 'Non Pajak ' . $faker->word,
                         'logo_invoice_non_pajak' => null,
-                        'lihat_stok_cabang_lain' => fake()->boolean(30), // 30% can see other branch stock
+                        'lihat_stok_cabang_lain' => $faker->boolean(30), // 30% can see other branch stock
                     ]
                 );
 

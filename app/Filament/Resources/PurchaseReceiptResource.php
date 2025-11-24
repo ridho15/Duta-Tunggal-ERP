@@ -82,6 +82,29 @@ class PurchaseReceiptResource extends Resource
                             ->preload()
                             ->searchable()
                             ->reactive()
+                            ->options(function () {
+                                return \App\Models\PurchaseOrder::where('status', 'approved')
+                                    ->whereHas('purchaseOrderItem', function ($query) {
+                                        $query->whereHas('qualityControl'); // Only show POs that have QC
+                                    })
+                                    ->with('purchaseOrderItem.qualityControl')
+                                    ->get()
+                                    ->map(function ($po) {
+                                        $totalItems = $po->purchaseOrderItem->count();
+                                        $qcItems = $po->purchaseOrderItem->filter(function ($item) {
+                                            return $item->qualityControl !== null;
+                                        })->count();
+                                        
+                                        $qcStatus = $qcItems === $totalItems ? ' (QC: Complete)' : 
+                                                   ($qcItems > 0 ? " (QC: {$qcItems}/{$totalItems})" : ' (QC: Pending)');
+                                        
+                                        return [
+                                            'id' => $po->id,
+                                            'label' => $po->po_number . $qcStatus
+                                        ];
+                                    })
+                                    ->pluck('label', 'id');
+                            })
                             ->afterStateUpdated(function ($set, $get, $state) {
                                 $items = [];
                                 $listPurchaseOrderItem = \App\Models\PurchaseOrderItem::where('purchase_order_id', $state)->get();
@@ -115,7 +138,6 @@ class PurchaseReceiptResource extends Resource
                                 }
                                 $set('purchaseReceiptBiaya', $biayas);
                             })
-                            ->relationship('purchaseOrder', 'po_number')
                             ->required(),
                         DateTimePicker::make('receipt_date')
                             ->required(),

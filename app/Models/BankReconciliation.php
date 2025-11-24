@@ -36,8 +36,8 @@ class BankReconciliation extends Model
 
     public function unreconciledEntries()
     {
-        // Use the defined relationship name on ChartOfAccount (journalEntry)
-        return $this->coa->journalEntry()
+        // Use the defined relationship name on ChartOfAccount (journalEntries)
+        return $this->coa->journalEntries()
             ->whereBetween('date', [$this->period_start, $this->period_end])
             ->whereNull('bank_recon_id')
             ->where(function ($query) {

@@ -70,6 +70,13 @@ class BukuBesarPage extends Page
         $this->view_mode = 'all';
     }
 
+    public function showByJournalEntry(): void
+    {
+        Log::info('[BukuBesarPage] showByJournalEntry() called');
+        $this->coa_id = null;
+        $this->view_mode = 'by_journal_entry';
+    }
+
     public function safeText(?string $value, ?string $context = null): string
     {
         if ($value === null) {

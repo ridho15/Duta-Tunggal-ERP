@@ -61,16 +61,49 @@ class CustomerReceiptItemObserver
             ]);
         }
 
-        if ($customerReceiptItem->coa_id) {
+        if ($customerReceiptItem->coa_id || $customerReceipt->payment_method === 'Deposit') {
             $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($customerReceiptItem);
             $departmentId = app(\App\Services\JournalBranchResolver::class)->resolveDepartment($customerReceiptItem);
             $projectId = app(\App\Services\JournalBranchResolver::class)->resolveProject($customerReceiptItem);
             
-            // DEBIT: Bank account (money coming in)
+            $debitCoaId = $customerReceiptItem->coa_id;
+            $debitDescription = 'Customer receipt item';
+            
+            // Define AR COA for credit entry
+            $arCoaId = \App\Models\ChartOfAccount::where('code', '1120')->first()?->id ?? $customerReceiptItem->coa_id;
+            
+            if ($customerReceipt->payment_method === 'Deposit') {
+                // For deposit payments from customer:
+                // Dr: Kas/Bank (coa_id)
+                // Cr: Hutang Titipan Konsumen (2160.04) - reduce liability
+                // Cr: Accounts Receivable (1120) - reduce receivable
+                $debitCoaId = $customerReceiptItem->coa_id;
+                $debitDescription = 'Customer receipt item - Deposit from customer';
+                
+                // Additional CREDIT entry for Hutang Titipan Konsumen
+                $liabilityCoaId = \App\Models\ChartOfAccount::where('code', '2160.04')->first()?->id;
+                if ($liabilityCoaId) {
+                    \App\Models\JournalEntry::create([
+                        'coa_id' => $liabilityCoaId,
+                        'date' => Carbon::now(),
+                        'reference' => 'CR-' . $customerReceiptItem->id,
+                        'description' => 'Customer receipt item - Deposit liability reduction',
+                        'credit' => $customerReceiptItem->amount,
+                        'journal_type' => 'Sales',
+                        'source_type' => \App\Models\CustomerReceiptItem::class,
+                        'source_id' => $customerReceiptItem->id,
+                        'cabang_id' => $branchId,
+                        'department_id' => $departmentId,
+                        'project_id' => $projectId,
+                    ]);
+                }
+            }
+            
+            // DEBIT entry
             $customerReceiptItem->journalEntry()->create([
-                'coa_id' => $customerReceiptItem->coa_id,
+                'coa_id' => $debitCoaId,
                 'date' => Carbon::now(),
-                'description' => 'Customer receipt item',
+                'description' => $debitDescription,
                 'debit' => $customerReceiptItem->amount,
                 'journal_type' => 'Sales',
                 'cabang_id' => $branchId,

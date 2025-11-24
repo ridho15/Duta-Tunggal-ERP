@@ -5,13 +5,14 @@ namespace Tests\Unit;
 use App\Http\Controllers\HelperController;
 use App\Models\Permission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 class PermissionsConsistencyTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[Test]
     public function helper_controller_permissions_match_database_permissions()
     {
         // Seed permissions from PermissionSeeder behavior

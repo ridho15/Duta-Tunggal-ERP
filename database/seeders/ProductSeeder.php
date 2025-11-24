@@ -86,10 +86,10 @@ class ProductSeeder extends Seeder
             'sales_coa_id' => '4100.10',
             'sales_return_coa_id' => '4120.10',
             'sales_discount_coa_id' => '4110.10',
-            'goods_delivery_coa_id' => '1180.10',
+            'goods_delivery_coa_id' => '1140.20',
             'cogs_coa_id' => '5100.10',
             'purchase_return_coa_id' => '5120.10',
-            'unbilled_purchase_coa_id' => '2190.10',
+            'unbilled_purchase_coa_id' => '2100.10',
             'temporary_procurement_coa_id' => '1400.01',
         ];
 

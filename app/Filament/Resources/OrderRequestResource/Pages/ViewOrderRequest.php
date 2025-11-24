@@ -52,6 +52,7 @@ class ViewOrderRequest extends ViewRecord
                         ->label('Supplier')
                         ->preload()
                         ->searchable()
+                        ->default(fn () => $this->resolveDefaultSupplierId())
                         ->options(function () {
                             return Supplier::select(['id', 'name', 'code'])->get()->mapWithKeys(function ($supplier) {
                                 return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
@@ -105,5 +106,28 @@ class ViewOrderRequest extends ViewRecord
                     HelperController::sendNotification(isSuccess: true, title: 'Information', message: "Order Request Approved");
                 })
         ];
+    }
+
+    /**
+     * Resolve a default supplier id from the current order request's products.
+     * If all products share the same supplier, return that supplier id, otherwise null.
+     */
+    private function resolveDefaultSupplierId(): ?int
+    {
+        if (!isset($this->record)) {
+            return null;
+        }
+
+        $items = $this->record->orderRequestItem()->with('product')->get();
+
+        $supplierIds = $items->map(function ($item) {
+            return optional($item->product)->supplier_id;
+        })->filter()->unique()->values();
+
+        if ($supplierIds->count() === 1) {
+            return $supplierIds->first();
+        }
+
+        return null;
     }
 }

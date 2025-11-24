@@ -12,6 +12,7 @@ class CashBankTransactionDetail extends Model
         'chart_of_account_id',
         'amount',
         'description',
+        'ntpn',
     ];
 
     protected $casts = [

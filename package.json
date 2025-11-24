@@ -21,6 +21,7 @@
         "lightningcss-linux-x64-gnu": "^1.29.1"
     },
     "devDependencies": {
+        "@playwright/test": "^1.56.1",
         "@vitejs/plugin-vue": "^5.2.4",
         "postcss-nesting": "^13.0.2",
         "vite-plugin-full-reload": "^1.2.0"

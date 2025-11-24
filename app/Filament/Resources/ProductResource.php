@@ -75,7 +75,7 @@ class ProductResource extends Resource
         'sales' => '4100.10',
         'sales_return' => '4120.10',
         'sales_discount' => '4110.10',
-        'goods_delivery' => '1180.10',
+    'goods_delivery' => '1140.20',
         'cogs' => '5100.10',
         'purchase_return' => '5120.10',
         'unbilled_purchase' => '2190.10',
@@ -104,6 +104,11 @@ class ProductResource extends Resource
                                     $set('sku', $productService->generateSku());
                                 }))
                             ->unique(ignoreRecord: true)
+                            ->validationMessages([
+                                'required' => 'SKU tidak boleh kosong',
+                                'unique' => 'SKU sudah digunakan !',
+                                'max' => 'SKU terlalu panjang'
+                            ])
                             ->required()
                             ->maxLength(255),
                         TextInput::make('name')
@@ -208,23 +213,23 @@ class ProductResource extends Resource
                         Textarea::make('description')
                             ->label('Description')
                             ->nullable(),
-                        Repeater::make('unitConversions')
-                            ->relationship()
-                            ->columnSpanFull()
-                            ->columns(2)
-                            ->label('Konversi Satuan')
-                            ->schema([
-                                Select::make('uom_id')
-                                    ->label('Satuan')
-                                    ->preload()
-                                    ->searchable()
-                                    ->relationship('uom', 'name')
-                                    ->required(),
-                                TextInput::make('nilai_konversi')
-                                    ->label('Nilai Konversi')
-                                    ->numeric()
-                                    ->required(),
-                            ]),
+                        // Repeater::make('unitConversions')
+                        //     ->relationship()
+                        //     ->columnSpanFull()
+                        //     ->columns(2)
+                        //     ->label('Konversi Satuan')
+                        //     ->schema([
+                        //         Select::make('uom_id')
+                        //             ->label('Satuan')
+                        //             ->preload()
+                        //             ->searchable()
+                        //             ->relationship('uom', 'name')
+                        //             ->required(),
+                        //         TextInput::make('nilai_konversi')
+                        //             ->label('Nilai Konversi')
+                        //             ->numeric()
+                        //             ->required(),
+                        //     ]),
 
                         Toggle::make('is_manufacture')
                             ->label('Diproduksi (Barang Jadi)')

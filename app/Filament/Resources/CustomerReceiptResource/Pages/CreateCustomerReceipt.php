@@ -411,9 +411,9 @@ class CreateCustomerReceipt extends CreateRecord
                     CustomerReceiptItem::create([
                         'customer_receipt_id' => $record->id,
                         'invoice_id' => $invoiceId,
-                        'method' => 'cash', // Default payment method
+                        'method' => $record->payment_method ?? 'cash', // Use payment method from receipt
                         'amount' => $paymentAmount, // Use 'amount' instead of 'payment_amount'
-                        'coa_id' => null, // Will be set later if needed
+                        'coa_id' => $record->coa_id, // Use coa_id from receipt
                         'payment_date' => now(),
                         'created_at' => now(),
                         'updated_at' => now()

@@ -9,6 +9,7 @@ use App\Models\ChartOfAccount;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use App\Models\Currency;
 
 class PurchaseReceiptService
 {
@@ -70,7 +71,22 @@ class PurchaseReceiptService
             return ['status' => 'skipped', 'message' => 'No valid items to process'];
         }
 
-        return ['status' => 'validated', 'message' => 'Receipt validated. Send individual items to QC for journal posting.'];
+        // Post inventory for each valid item (deferred posting after QC)
+        $postedEntries = [];
+        foreach ($receipt->purchaseReceiptItem as $item) {
+            $qtyAccepted = max(0, $item->qty_accepted ?? 0);
+            if ($qtyAccepted <= 0) {
+                continue;
+            }
+
+            // Attempt to post inventory for each item. The helper contains duplicate checks.
+            $result = $this->postItemInventoryAfterQC($item);
+            if (isset($result['status']) && $result['status'] === 'posted' && isset($result['entries'])) {
+                $postedEntries = array_merge($postedEntries, $result['entries']);
+            }
+        }
+
+        return ['status' => 'posted', 'message' => 'Receipt processed and inventory posted', 'entries' => $postedEntries];
     }
 
     /**
@@ -166,10 +182,11 @@ class PurchaseReceiptService
             return ['status' => 'skipped', 'message' => 'No temporary procurement COA configured for product'];
         }
 
-        // Find unbilled purchase COA from product configuration
-        $unbilledPurchaseCoa = $product?->unbilledPurchaseCoa?->exists ? $product->unbilledPurchaseCoa : null;
+        // Find unbilled purchase COA from product configuration. If not set on product,
+        // prefer liability COA for unbilled purchases created at receipt time
+        $unbilledPurchaseCoa = $product?->unbilledPurchaseCoa?->exists ? $product->unbilledPurchaseCoa : $this->resolveCoaByCodes(['2100.10', '2190.10', '1180.01']);
         if (! $unbilledPurchaseCoa) {
-            return ['status' => 'skipped', 'message' => 'No unbilled purchase COA configured for product'];
+            return ['status' => 'skipped', 'message' => 'No unbilled purchase COA configured for product and no default liability COA found'];
         }
 
         $date = $item->purchaseReceipt->receipt_date ?? Carbon::now()->toDateString();
@@ -252,7 +269,9 @@ class PurchaseReceiptService
         $product = $item->product;
         $inventoryCoa = $product?->inventoryCoa?->exists ? $product->inventoryCoa : $this->resolveCoaByCodes(['1140.10', '1140.01']);
         $temporaryProcurementCoa = $product?->temporaryProcurementCoa?->exists ? $product->temporaryProcurementCoa : null;
-        $unbilledPurchaseCoa = $product?->unbilledPurchaseCoa?->exists ? $product->unbilledPurchaseCoa : $this->resolveCoaByCodes(['1180.01']);
+    // Prefer liability COA for unbilled purchases created at receipt time
+    // Try 2100.10 (Penerimaan Barang Belum Tertagih), then 2190.10 (Pembelian Belum Tertagih), then legacy 1180.01
+    $unbilledPurchaseCoa = $product?->unbilledPurchaseCoa?->exists ? $product->unbilledPurchaseCoa : $this->resolveCoaByCodes(['2100.10', '2190.10', '1180.01']);
 
         if (! $inventoryCoa || ! $temporaryProcurementCoa || ! $unbilledPurchaseCoa) {
             return ['status' => 'skipped', 'message' => 'Missing required COA configuration'];
@@ -344,9 +363,13 @@ class PurchaseReceiptService
         ];
 
         // 2. Debit the unbilled purchase account (reverse the original credit)
+        // Prefer liability COA for unbilled purchases when zeroing out
+        $unbilledCoaForZero = $this->resolveCoaByCodes(['2100.10', '2190.10', '1180.01']);
+        $coaIdForZero = $unbilledCoaForZero?->id ?? $this->getCoaByCode('1180.01')->id;
+
         $entries[] = [
             'date' => now(),
-            'coa_id' => $this->getCoaByCode('1180.01')->id, // Unbilled Purchase COA
+            'coa_id' => $coaIdForZero, // Unbilled Purchase COA (prefer 2100.10)
             'debit' => round($totalDebit, 2),
             'credit' => 0,
             'description' => 'Zero out temporary procurement positions - ' . $receipt->receipt_number,
@@ -366,5 +389,403 @@ class PurchaseReceiptService
         }
 
         return ['status' => 'posted', 'entries' => $entries];
+    }
+
+    /**
+     * Create a PurchaseReceipt (and its item) from a completed QualityControl record.
+     * Returns the created PurchaseReceiptItem or null on failure.
+     *
+     * @param \App\Models\QualityControl $qc
+     * @return \App\Models\PurchaseReceiptItem|null
+     */
+    public function createReceiptFromQC($qc)
+    {
+        $fromModel = $qc->fromModel;
+
+        // Only support PurchaseOrderItem-origin QC for this helper
+        if (! $fromModel || ! ($fromModel instanceof \App\Models\PurchaseOrderItem)) {
+            return null;
+        }
+
+        $poItem = $fromModel;
+        $purchaseOrder = $poItem->purchaseOrder()->with('purchaseOrderBiaya')->first();
+
+        if (! $purchaseOrder || ! $purchaseOrder->exists) {
+            return null;
+        }
+
+        // Create a new receipt (one receipt per QC instance)
+        // Determine currency: prefer purchase order currency record, fallback to app default currency
+        $poCurrency = $purchaseOrder->purchaseOrderCurrency()->first();
+        $currencyId = $poCurrency?->currency_id ?? Currency::query()->first()?->id;
+
+        $receipt = PurchaseReceipt::create([
+            'receipt_number' => $this->generateReceiptNumber(),
+            'purchase_order_id' => $purchaseOrder->id,
+            'receipt_date' => now()->toDateString(),
+            'received_by' => $qc->inspected_by ?? null,
+            'notes' => 'Generated from QC ' . ($qc->qc_number ?? ''),
+            'currency_id' => $currencyId ?? null,
+            'status' => 'draft',
+        ]);
+
+        $totalArrived = max(0, $qc->passed_quantity ?? 0) + max(0, $qc->rejected_quantity ?? 0);
+
+        $receiptItem = \App\Models\PurchaseReceiptItem::create([
+            'purchase_receipt_id' => $receipt->id,
+            'purchase_order_item_id' => $poItem->id,
+            'product_id' => $poItem->product_id,
+            'warehouse_id' => $qc->warehouse_id ?? $purchaseOrder->warehouse_id,
+            'qty_received' => $totalArrived,
+            'qty_accepted' => max(0, $qc->passed_quantity ?? 0),
+            'qty_rejected' => max(0, $qc->rejected_quantity ?? 0),
+            'is_sent' => 1, // mark as already sent (QC-origin)
+        ]);
+
+        // Create temporary procurement journal for this receipt item so bookkeeping
+        // reflects items awaiting posting to inventory. This mirrors the existing
+        // flow where a receipt item is sent to QC and a temporary journal is created.
+        try {
+            $this->sendItemToQualityControl($receiptItem);
+        } catch (\Throwable $e) {
+            // If journal creation fails, log and continue: QC->receipt creation should not fail
+            Log::error('Failed to create temporary procurement journal for receipt item: ' . $e->getMessage());
+        }
+
+        // Copy biaya tambahan from Purchase Order to Purchase Receipt
+        $this->copyBiayaFromPurchaseOrderToReceipt($purchaseOrder, $receipt);
+
+        // Since QC is already completed, automatically process stock movement and invoice
+        try {
+            $result = $this->processStockMovementAndInvoiceForCompletedQC($receiptItem, $qc);
+            Log::info('Automatic stock movement and invoice result: ' . json_encode($result));
+        } catch (\Throwable $e) {
+            // If automatic processing fails, log and continue
+            Log::error('Failed to process automatic stock movement and invoice for receipt item: ' . $e->getMessage());
+            Log::error('Stack trace: ' . $e->getTraceAsString());
+        }
+
+        return $receiptItem;
+    }
+
+    /**
+     * Process automatic stock movement for items created from completed QC.
+     * This is called when receipt is created from QC that has already been approved.
+     */
+    public function processStockMovementForCompletedQC(PurchaseReceiptItem $receiptItem, $qc): array
+    {
+        $receiptItem->loadMissing([
+            'purchaseOrderItem',
+            'product',
+            'purchaseReceipt'
+        ]);
+
+        // Only process if QC is completed and item is accepted
+        if ($qc->status != 1 || $receiptItem->qty_accepted <= 0) {
+            return [
+                'status' => 'skipped',
+                'message' => 'QC not completed or no accepted quantity'
+            ];
+        }
+
+        $productService = app(\App\Services\ProductService::class);
+        $poItem = $receiptItem->purchaseOrderItem;
+
+        $unitCost = $poItem->unit_price ?? (float) ($receiptItem->product->cost_price ?? 0);
+        $value = round($unitCost * $receiptItem->qty_accepted, 2);
+
+        $meta = [
+            'source' => 'purchase_receipt_from_qc',
+            'purchase_receipt_id' => $receiptItem->purchase_receipt_id,
+            'purchase_receipt_item_id' => $receiptItem->id,
+            'unit_cost' => $unitCost,
+            'currency' => optional($poItem->currency)->code,
+            'purchase_order_item_id' => $poItem->id,
+            'receipt_number' => $receiptItem->purchaseReceipt->receipt_number,
+            'qc_number' => $qc->qc_number,
+        ];
+
+        $stockMovement = $productService->createStockMovement(
+            $receiptItem->product_id,
+            $receiptItem->warehouse_id,
+            $receiptItem->qty_accepted,
+            'purchase_in',
+            Carbon::now(),
+            'Stock inbound from QC-approved receipt: ' . $receiptItem->purchaseReceipt->receipt_number,
+            $receiptItem->rak_id,
+            $qc, // Reference to QC
+            $value,
+            $meta
+        );
+
+        // Note: Inventory stock is automatically updated by StockMovementObserver
+        // No need for manual increment here
+
+        return [
+            'status' => 'processed',
+            'message' => 'Stock movement processed automatically',
+            'stock_movement_id' => $stockMovement->id ?? null
+        ];
+    }
+
+    /**
+     * Process automatic stock movement and invoice creation for items created from completed QC.
+     * This is called when receipt is created from QC that has already been approved.
+     */
+    public function processStockMovementAndInvoiceForCompletedQC(PurchaseReceiptItem $receiptItem, $qc): array
+    {
+        // First process stock movement
+        $stockResult = $this->processStockMovementForCompletedQC($receiptItem, $qc);
+
+        if ($stockResult['status'] !== 'processed') {
+            return $stockResult;
+        }
+
+        // Then create automatic invoice for the receipt
+        $receipt = $receiptItem->purchaseReceipt;
+        $invoiceResult = $this->createAutomaticInvoiceFromReceipt($receipt);
+
+        return [
+            'status' => 'completed',
+            'message' => 'Stock movement and invoice processed automatically',
+            'stock_movement_id' => $stockResult['stock_movement_id'] ?? null,
+            'invoice_id' => $invoiceResult['invoice_id'] ?? null,
+            'invoice_number' => $invoiceResult['invoice_number'] ?? null
+        ];
+    }
+
+    /**
+     * Process stock movement for items that have QC from PurchaseOrderItem.
+     * This is called when receipt is created for pre-QC items.
+     */
+    public function processStockMovementForPreQcItems(PurchaseReceipt $receipt): array
+    {
+        $receipt->loadMissing([
+            'purchaseReceiptItem.purchaseOrderItem.qualityControl',
+            'purchaseReceiptItem.product'
+        ]);
+
+        $processedItems = 0;
+        $entries = [];
+
+        foreach ($receipt->purchaseReceiptItem as $receiptItem) {
+            $poItem = $receiptItem->purchaseOrderItem;
+
+            // Check if this PO item has QC from PurchaseOrderItem (pre-receipt QC)
+            if ($poItem && $poItem->qualityControl && $poItem->qualityControl->from_model_type === \App\Models\PurchaseOrderItem::class) {
+                $qc = $poItem->qualityControl;
+
+                // Only process if QC is completed and item is accepted
+                if ($qc->status == 1 && $receiptItem->qty_accepted > 0) {
+                    $productService = app(\App\Services\ProductService::class);
+
+                    $unitCost = $poItem->unit_price ?? (float) ($receiptItem->product->cost_price ?? 0);
+                    $value = round($unitCost * $receiptItem->qty_accepted, 2);
+
+                    $meta = [
+                        'source' => 'purchase_receipt',
+                        'purchase_receipt_id' => $receipt->id,
+                        'purchase_receipt_item_id' => $receiptItem->id,
+                        'unit_cost' => $unitCost,
+                        'currency' => optional($poItem->currency)->code,
+                        'purchase_order_item_id' => $poItem->id,
+                        'receipt_number' => $receipt->receipt_number,
+                        'qc_number' => $qc->qc_number,
+                    ];
+
+                    $productService->createStockMovement(
+                        $receiptItem->product_id,
+                        $receiptItem->warehouse_id,
+                        $receiptItem->qty_accepted,
+                        'purchase_in',
+                        Carbon::now(),
+                        'Stock inbound after QC approval: ' . $qc->qc_number,
+                        $receiptItem->rak_id,
+                        $qc, // Reference to QC
+                        $value,
+                        $meta
+                    );
+
+                    $processedItems++;
+                }
+            }
+        }
+
+        return [
+            'status' => 'processed',
+            'message' => "Processed stock movement for {$processedItems} pre-QC items",
+            'processed_items' => $processedItems
+        ];
+    }
+
+    /**
+     * Create automatic invoice for purchase receipt after stock movement is completed.
+     * This is called when stock movement is processed successfully.
+     */
+    public function createAutomaticInvoiceFromReceipt(PurchaseReceipt $receipt): array
+    {
+        $receipt->loadMissing([
+            'purchaseReceiptItem.purchaseOrderItem',
+            'purchaseReceiptItem.product',
+            'purchaseOrder',
+            'purchaseReceiptBiaya.currency'
+        ]);
+
+        // Check if invoice already exists for this receipt
+        $existingInvoice = \App\Models\Invoice::where('from_model_type', \App\Models\PurchaseReceipt::class)
+            ->where('from_model_id', $receipt->id)
+            ->first();
+
+        if ($existingInvoice) {
+            return [
+                'status' => 'skipped',
+                'message' => 'Invoice already exists for this receipt',
+                'invoice_id' => $existingInvoice->id
+            ];
+        }
+
+        $invoiceService = app(\App\Services\InvoiceService::class);
+        $subtotal = 0;
+        $invoiceItems = [];
+
+        foreach ($receipt->purchaseReceiptItem as $receiptItem) {
+            if ($receiptItem->qty_accepted > 0) {
+                $poItem = $receiptItem->purchaseOrderItem;
+                $unitPrice = $poItem->unit_price ?? (float) ($receiptItem->product->cost_price ?? 0);
+                $total = round($unitPrice * $receiptItem->qty_accepted, 2);
+
+                $invoiceItems[] = [
+                    'product_id' => $receiptItem->product_id,
+                    'quantity' => $receiptItem->qty_accepted,
+                    'price' => $unitPrice,
+                    'total' => $total,
+                ];
+
+                $subtotal += $total;
+            }
+        }
+
+        // Add biaya lainnya that should be included in invoice
+        $otherFees = [];
+        \Illuminate\Support\Facades\Log::info("Processing biaya for receipt {$receipt->id}, biaya count: " . $receipt->purchaseReceiptBiaya->count());
+        foreach ($receipt->purchaseReceiptBiaya as $biaya) {
+            \Illuminate\Support\Facades\Log::info("Checking biaya: {$biaya->nama_biaya}, masuk_invoice: {$biaya->masuk_invoice}");
+            if ($biaya->masuk_invoice == 1) { // Only include biaya that should go to invoice
+                \Illuminate\Support\Facades\Log::info("Including biaya: {$biaya->nama_biaya} in invoice");
+                try {
+                    $biayaTotal = round($biaya->total * ($biaya->currency ? $biaya->currency->to_rupiah : 1), 2);
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::error("Error calculating biaya total: " . $e->getMessage());
+                    $biayaTotal = round($biaya->total, 2); // Fallback to total without currency conversion
+                }
+
+                // Add to other_fees array instead of invoice items
+                $otherFees[] = [
+                    'name' => $biaya->nama_biaya,
+                    'amount' => $biayaTotal,
+                ];
+
+                $subtotal += $biayaTotal;
+            }
+        }
+
+        if (empty($invoiceItems)) {
+            return [
+                'status' => 'skipped',
+                'message' => 'No accepted items to invoice'
+            ];
+        }
+
+        // Calculate tax (PPN 11%)
+        $ppnRate = 11;
+        $dpp = round($subtotal / (1 + ($ppnRate / 100)), 2);
+        $tax = round($subtotal - $dpp, 2);
+        $total = round($subtotal + $tax, 2);
+
+        $supplier = $receipt->purchaseOrder->supplier ?? null;
+
+        $invoice = \App\Models\Invoice::create([
+            'invoice_number' => $invoiceService->generateInvoiceNumber(),
+            'from_model_type' => \App\Models\PurchaseReceipt::class,
+            'from_model_id' => $receipt->id,
+            'invoice_date' => now()->toDateString(),
+            'subtotal' => $subtotal,
+            'tax' => $tax,
+            'other_fee' => $otherFees, // Add biaya as other_fee
+            'total' => $total,
+            'due_date' => now()->addDays(30)->toDateString(),
+            'status' => 'paid', // Create as paid directly
+            'ppn_rate' => $ppnRate,
+            'dpp' => $dpp,
+            'supplier_name' => $supplier ? $supplier->name : null,
+            'supplier_phone' => $supplier ? $supplier->phone : null,
+            'purchase_receipts' => [$receipt->id],
+        ]);
+
+        // Create invoice items
+        foreach ($invoiceItems as $itemData) {
+            \App\Models\InvoiceItem::create([
+                'invoice_id' => $invoice->id,
+                'product_id' => $itemData['product_id'],
+                'quantity' => $itemData['quantity'],
+                'price' => $itemData['price'],
+                'total' => $itemData['total'],
+            ]);
+        }
+
+        // Create account payable
+        \App\Models\AccountPayable::create([
+            'invoice_id' => $invoice->id,
+            'total' => $total,
+            'paid' => $total, // Mark as fully paid since invoice is paid
+            'remaining' => 0,
+            'due_date' => $invoice->due_date,
+            'status' => 'Lunas',
+            'supplier_id' => $supplier ? $supplier->id : null,
+        ]);
+
+        // Post journal entries manually since invoice is created as paid
+        $ledgerService = new \App\Services\LedgerPostingService();
+        $ledgerService->postInvoice($invoice);
+
+        return [
+            'status' => 'created',
+            'message' => 'Invoice created automatically',
+            'invoice_id' => $invoice->id,
+            'invoice_number' => $invoice->invoice_number
+        ];
+    }
+
+    /**
+     * Copy biaya tambahan from Purchase Order to Purchase Receipt
+     */
+    protected function copyBiayaFromPurchaseOrderToReceipt($purchaseOrder, $receipt)
+    {
+        // Load biaya relationship if not already loaded
+        if (!$purchaseOrder->relationLoaded('purchaseOrderBiaya')) {
+            $purchaseOrder->load('purchaseOrderBiaya');
+        }
+
+        // Get all biaya from purchase order
+        $poBiayas = $purchaseOrder->purchaseOrderBiaya;
+
+        if (!$poBiayas || $poBiayas->isEmpty()) {
+            return; // No biaya to copy
+        }
+
+        foreach ($poBiayas as $poBiaya) {
+            \App\Models\PurchaseReceiptBiaya::create([
+                'purchase_receipt_id' => $receipt->id,
+                'currency_id' => $poBiaya->currency_id,
+                'coa_id' => $poBiaya->coa_id,
+                'nama_biaya' => $poBiaya->nama_biaya,
+                'total' => $poBiaya->total,
+                'untuk_pembelian' => $poBiaya->untuk_pembelian,
+                'masuk_invoice' => $poBiaya->masuk_invoice,
+                'purchase_order_biaya_id' => $poBiaya->id,
+            ]);
+        }
+
+        Log::info('Copied ' . $poBiayas->count() . ' biaya items from PO ' . $purchaseOrder->po_number . ' to receipt ' . $receipt->receipt_number);
     }
 }

@@ -27,6 +27,14 @@ class BalanceSheetPage extends Page
     public bool $show_comparison = false;
     public ?string $comparison_date = null;
     
+    // Multi-period selection
+    public array $selected_periods = [];
+    public bool $use_multi_period = false;
+    
+    // Display options
+    public string $display_level = 'all'; // 'totals_only', 'parent_only', 'all', 'with_zero'
+    public bool $show_zero_balance = false;
+    
     // Drill-down state
     public ?int $selected_account_id = null;
     public bool $show_drill_down = false;
@@ -46,6 +54,13 @@ class BalanceSheetPage extends Page
         
         // Default comparison to end of previous month
         $this->comparison_date = now()->subMonth()->endOfMonth()->format('Y-m-d');
+        
+        // Initialize multi-period with current date
+        $this->selected_periods = [$this->as_of_date];
+        
+        // Default display options
+        $this->display_level = 'all';
+        $this->show_zero_balance = false;
     }
 
     public function generateReport(): void
@@ -77,17 +92,75 @@ class BalanceSheetPage extends Page
         ]);
     }
 
+    public function getMultiPeriodData(): array
+    {
+        if (!$this->use_multi_period || empty($this->selected_periods)) {
+            return [];
+        }
+
+        $multiPeriodData = [];
+        foreach ($this->selected_periods as $period) {
+            $multiPeriodData[$period] = $this->service->generate([
+                'as_of_date' => $period,
+                'cabang_id' => $this->cabang_id,
+                'display_level' => $this->display_level,
+                'show_zero_balance' => $this->show_zero_balance,
+            ]);
+        }
+        
+        return $multiPeriodData;
+    }
+
+    public function addPeriod(): void
+    {
+        $newDate = now()->endOfMonth()->format('Y-m-d');
+        if (!in_array($newDate, $this->selected_periods)) {
+            $this->selected_periods[] = $newDate;
+            $this->dispatch('periods-updated');
+        }
+    }
+
+    public function removePeriod(int $index): void
+    {
+        if (isset($this->selected_periods[$index])) {
+            unset($this->selected_periods[$index]);
+            $this->selected_periods = array_values($this->selected_periods);
+            $this->dispatch('periods-updated');
+        }
+    }
+
+    public function updatePeriod(int $index, string $date): void
+    {
+        if (isset($this->selected_periods[$index])) {
+            $this->selected_periods[$index] = $date;
+            $this->dispatch('periods-updated');
+        }
+    }
+
     public function getComparisonData(): ?array
     {
         if (!$this->show_comparison || !$this->comparison_date) {
             return null;
         }
 
-        return $this->service->comparePeriods(
-            ['as_of_date' => $this->as_of_date],
-            ['as_of_date' => $this->comparison_date],
+        $comparison = $this->service->comparePeriods(
+            [
+                'as_of_date' => $this->as_of_date,
+                'display_level' => $this->display_level,
+                'show_zero_balance' => $this->show_zero_balance,
+            ],
+            [
+                'as_of_date' => $this->comparison_date,
+                'display_level' => $this->display_level,
+                'show_zero_balance' => $this->show_zero_balance,
+            ],
             $this->cabang_id
         );
+
+        // Add the comparison date for the view to display
+        $comparison['as_of_date'] = $this->comparison_date;
+
+        return $comparison;
     }
 
     public function getCabangOptions(): array
@@ -178,6 +251,11 @@ class BalanceSheetPage extends Page
         $this->selected_account_id = null;
     }
     
+    public function getComparisonProperty(): ?array
+    {
+        return $this->getComparisonData();
+    }
+
     public function getDrillDownData(): ?array
     {
         if (!$this->selected_account_id || !$this->show_drill_down) {

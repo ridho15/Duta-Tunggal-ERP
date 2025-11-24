@@ -23,7 +23,18 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('sale_orders', function (Blueprint $table) {
-            //
+            // Attempt to drop foreign key and column; ignore errors if they don't exist
+            try {
+                $table->dropForeign(['quotation_id']);
+            } catch (\Throwable $e) {
+                // ignore
+            }
+
+            try {
+                $table->dropColumn('quotation_id');
+            } catch (\Throwable $e) {
+                // ignore
+            }
         });
     }
 };

@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
@@ -14,7 +15,7 @@ class RolePermissionMappingTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[Test]
     public function roles_have_expected_permissions_based_on_mapping()
     {
         // Seed permissions and roles

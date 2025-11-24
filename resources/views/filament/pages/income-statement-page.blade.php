@@ -2,6 +2,33 @@
     $data = $this->getIncomeStatementData();
     $comparison = $this->getComparisonData();
     $cabangOptions = $this->getCabangOptions();
+    
+    // Helper function to filter accounts based on display options
+    $filterAccounts = function($accounts) {
+        if ($this->show_only_totals) {
+            return collect([]);
+        }
+        
+        return $accounts->filter(function($account) {
+            // Filter zero balance
+            if (!$this->show_zero_balance && $account['balance'] == 0) {
+                return false;
+            }
+            
+            // Filter parent/child accounts
+            $hasParent = isset($account['parent_id']) && $account['parent_id'] != null;
+            
+            if ($hasParent && !$this->show_child_accounts) {
+                return false;
+            }
+            
+            if (!$hasParent && !$this->show_parent_accounts) {
+                return false;
+            }
+            
+            return true;
+        });
+    };
 @endphp
 
 <div class="space-y-6">
@@ -86,6 +113,58 @@
                     </div>
                 </div>
             @endif
+
+            {{-- Display Options --}}
+            <div class="border-t pt-4 mt-4">
+                <h4 class="text-sm font-semibold mb-3">📊 Opsi Tampilan Laporan</h4>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div class="flex items-center space-x-2">
+                        <input 
+                            type="checkbox" 
+                            wire:model="show_only_totals" 
+                            id="show_only_totals"
+                            class="rounded border-gray-300"
+                        />
+                        <label for="show_only_totals" class="text-xs">Hanya Total</label>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2">
+                        <input 
+                            type="checkbox" 
+                            wire:model="show_parent_accounts" 
+                            id="show_parent_accounts"
+                            class="rounded border-gray-300"
+                            {{ $show_only_totals ? 'disabled' : '' }}
+                        />
+                        <label for="show_parent_accounts" class="text-xs {{ $show_only_totals ? 'text-gray-400' : '' }}">
+                            Akun Induk
+                        </label>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2">
+                        <input 
+                            type="checkbox" 
+                            wire:model="show_child_accounts" 
+                            id="show_child_accounts"
+                            class="rounded border-gray-300"
+                            {{ $show_only_totals ? 'disabled' : '' }}
+                        />
+                        <label for="show_child_accounts" class="text-xs {{ $show_only_totals ? 'text-gray-400' : '' }}">
+                            Akun Anak
+                        </label>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2">
+                        <input 
+                            type="checkbox" 
+                            wire:model="show_zero_balance" 
+                            id="show_zero_balance"
+                            class="rounded border-gray-300"
+                        />
+                        <label for="show_zero_balance" class="text-xs">Saldo Nol</label>
+                    </div>
+                </div>
+            </div>
         </form>
     </div>
 
@@ -170,276 +249,28 @@
             <div class="space-x-2">
                 <button 
                     onclick="window.print()" 
-                    class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-md"
+                    class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-md text-sm"
                 >
-                    Print
+                    🖨️ Print
                 </button>
                 <button 
                     wire:click="exportPdf" 
-                    class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md"
+                    class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md text-sm"
                 >
-                    Export PDF
+                    📄 Export PDF
                 </button>
                 <button 
                     wire:click="exportExcel" 
-                    class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md"
+                    class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm"
                 >
-                    Export Excel
+                    📊 Export Excel
                 </button>
             </div>
         </div>
 
-        <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
-            Periode: {{ \Carbon\Carbon::parse($data['period']['start_date'])->format('d M Y') }} - 
-            {{ \Carbon\Carbon::parse($data['period']['end_date'])->format('d M Y') }}
-        </p>
-
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="border-b-2 border-gray-300 dark:border-gray-600">
-                    <tr>
-                        <th class="text-left py-2 px-3 font-medium">Kode Akun</th>
-                        <th class="text-left py-2 px-3 font-medium">Nama Akun</th>
-                        <th class="text-right py-2 px-3 font-medium">Jumlah Transaksi</th>
-                        <th class="text-right py-2 px-3 font-medium">Jumlah (Rp)</th>
-                        <th class="text-right py-2 px-3 font-medium">% dari Pendapatan</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {{-- 1. PENDAPATAN USAHA (SALES REVENUE) --}}
-                    <tr class="bg-green-50 dark:bg-green-900/20 font-semibold">
-                        <td colspan="5" class="py-2 px-3">PENDAPATAN USAHA (SALES REVENUE)</td>
-                    </tr>
-                    @forelse($data['sales_revenue']['accounts'] as $account)
-                        <tr class="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                            <td class="py-1.5 px-3">{{ $account['code'] }}</td>
-                            <td class="py-1.5 px-3">{{ $account['name'] }}</td>
-                            <td class="text-right py-1.5 px-3">{{ $account['entries_count'] }}</td>
-                            <td class="text-right py-1.5 px-3">
-                                <button 
-                                    wire:click="showAccountDetails({{ $account['id'] }})"
-                                    class="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer text-sm"
-                                >
-                                    {{ number_format($account['balance'], 0, ',', '.') }}
-                                </button>
-                            </td>
-                            <td class="text-right py-1.5 px-3 text-xs text-gray-600">
-                                {{ number_format($account['percentage_of_revenue'], 1) }}%
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="py-1.5 px-3 text-center text-gray-500 text-sm">Tidak ada data pendapatan</td>
-                        </tr>
-                    @endforelse
-                    <tr class="bg-green-100 dark:bg-green-900/30 font-semibold">
-                        <td colspan="3" class="py-2 px-3">TOTAL PENDAPATAN USAHA</td>
-                        <td class="text-right py-2 px-3">{{ number_format($data['sales_revenue']['total'], 0, ',', '.') }}</td>
-                        <td class="text-right py-2 px-3">100.0%</td>
-                    </tr>
-
-                    {{-- 2. HARGA POKOK PENJUALAN (COGS) --}}
-                    <tr class="bg-red-50 dark:bg-red-900/20 font-semibold">
-                        <td colspan="5" class="py-2 px-3">HARGA POKOK PENJUALAN (COGS)</td>
-                    </tr>
-                    @forelse($data['cogs']['accounts'] as $account)
-                        <tr class="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                            <td class="py-1.5 px-3">{{ $account['code'] }}</td>
-                            <td class="py-1.5 px-3">{{ $account['name'] }}</td>
-                            <td class="text-right py-1.5 px-3">{{ $account['entries_count'] }}</td>
-                            <td class="text-right py-1.5 px-3">
-                                <button 
-                                    wire:click="showAccountDetails({{ $account['id'] }})"
-                                    class="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer text-sm"
-                                >
-                                    {{ number_format($account['balance'], 0, ',', '.') }}
-                                </button>
-                            </td>
-                            <td class="text-right py-1.5 px-3 text-xs text-gray-600">
-                                {{ number_format($account['percentage_of_revenue'], 1) }}%
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="py-1.5 px-3 text-center text-gray-500 text-sm">Tidak ada data COGS</td>
-                        </tr>
-                    @endforelse
-                    <tr class="bg-red-100 dark:bg-red-900/30 font-semibold">
-                        <td colspan="3" class="py-2 px-3">TOTAL HARGA POKOK PENJUALAN</td>
-                        <td class="text-right py-2 px-3">{{ number_format($data['cogs']['total'], 0, ',', '.') }}</td>
-                        <td class="text-right py-2 px-3">
-                            {{ $data['sales_revenue']['total'] > 0 ? number_format(($data['cogs']['total'] / $data['sales_revenue']['total']) * 100, 1) : '0.0' }}%
-                        </td>
-                    </tr>
-
-                    {{-- LABA KOTOR (GROSS PROFIT) --}}
-                    <tr class="bg-blue-100 dark:bg-blue-900/30 font-semibold text-base">
-                        <td colspan="3" class="py-2.5 px-3">LABA KOTOR (GROSS PROFIT)</td>
-                        <td class="text-right py-2.5 px-3 {{ $data['gross_profit'] >= 0 ? 'text-blue-600' : 'text-red-600' }}">
-                            {{ number_format($data['gross_profit'], 0, ',', '.') }}
-                        </td>
-                        <td class="text-right py-2.5 px-3 {{ $data['gross_profit'] >= 0 ? 'text-blue-600' : 'text-red-600' }}">
-                            {{ number_format($data['gross_profit_margin'], 1) }}%
-                        </td>
-                    </tr>
-
-                    {{-- 3. BEBAN OPERASIONAL (OPERATING EXPENSES) --}}
-                    <tr class="bg-orange-50 dark:bg-orange-900/20 font-semibold">
-                        <td colspan="5" class="py-2 px-3">BEBAN OPERASIONAL (OPERATING EXPENSES)</td>
-                    </tr>
-                    @forelse($data['operating_expenses']['accounts'] as $account)
-                        <tr class="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                            <td class="py-1.5 px-3">{{ $account['code'] }}</td>
-                            <td class="py-1.5 px-3">{{ $account['name'] }}</td>
-                            <td class="text-right py-1.5 px-3">{{ $account['entries_count'] }}</td>
-                            <td class="text-right py-1.5 px-3">
-                                <button 
-                                    wire:click="showAccountDetails({{ $account['id'] }})"
-                                    class="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer text-sm"
-                                >
-                                    {{ number_format($account['balance'], 0, ',', '.') }}
-                                </button>
-                            </td>
-                            <td class="text-right py-1.5 px-3 text-xs text-gray-600">
-                                {{ number_format($account['percentage_of_revenue'], 1) }}%
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="py-1.5 px-3 text-center text-gray-500 text-sm">Tidak ada beban operasional</td>
-                        </tr>
-                    @endforelse
-                    <tr class="bg-orange-100 dark:bg-orange-900/30 font-semibold">
-                        <td colspan="3" class="py-2 px-3">TOTAL BEBAN OPERASIONAL</td>
-                        <td class="text-right py-2 px-3">{{ number_format($data['operating_expenses']['total'], 0, ',', '.') }}</td>
-                        <td class="text-right py-2 px-3">
-                            {{ $data['sales_revenue']['total'] > 0 ? number_format(($data['operating_expenses']['total'] / $data['sales_revenue']['total']) * 100, 1) : '0.0' }}%
-                        </td>
-                    </tr>
-
-                    {{-- LABA OPERASIONAL (OPERATING PROFIT) --}}
-                    <tr class="bg-blue-100 dark:bg-blue-900/30 font-semibold text-base">
-                        <td colspan="3" class="py-2.5 px-3">LABA OPERASIONAL (OPERATING PROFIT)</td>
-                        <td class="text-right py-2.5 px-3 {{ $data['operating_profit'] >= 0 ? 'text-blue-600' : 'text-red-600' }}">
-                            {{ number_format($data['operating_profit'], 0, ',', '.') }}
-                        </td>
-                        <td class="text-right py-2.5 px-3 {{ $data['operating_profit'] >= 0 ? 'text-blue-600' : 'text-red-600' }}">
-                            {{ number_format($data['operating_profit_margin'], 1) }}%
-                        </td>
-                    </tr>
-
-                    {{-- 4. PENDAPATAN/BEBAN LAIN-LAIN (OTHER INCOME/EXPENSE) --}}
-                    @if($data['other_income']['total'] > 0 || $data['other_expense']['total'] > 0)
-                        <tr class="bg-purple-50 dark:bg-purple-900/20 font-semibold">
-                            <td colspan="5" class="py-2 px-3">PENDAPATAN LAIN-LAIN</td>
-                        </tr>
-                        @foreach($data['other_income']['accounts'] as $account)
-                            <tr class="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                <td class="py-2 px-4">{{ $account['code'] }}</td>
-                                <td class="py-2 px-4">{{ $account['name'] }}</td>
-                                <td class="text-right py-2 px-4">{{ $account['entries_count'] }}</td>
-                                <td class="text-right py-2 px-4">
-                                    <button 
-                                        wire:click="showAccountDetails({{ $account['id'] }})"
-                                        class="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-                                    >
-                                        {{ number_format($account['balance'], 0, ',', '.') }}
-                                    </button>
-                                </td>
-                                <td class="text-right py-2 px-4 text-sm text-gray-600">
-                                    {{ number_format($account['percentage_of_revenue'], 1) }}%
-                                </td>
-                            </tr>
-                        @endforeach
-                        
-                        <tr class="bg-purple-50 dark:bg-purple-900/20 font-bold">
-                            <td colspan="5" class="py-2 px-4">BEBAN LAIN-LAIN</td>
-                        </tr>
-                        @foreach($data['other_expense']['accounts'] as $account)
-                            <tr class="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                <td class="py-2 px-4">{{ $account['code'] }}</td>
-                                <td class="py-2 px-4">{{ $account['name'] }}</td>
-                                <td class="text-right py-2 px-4">{{ $account['entries_count'] }}</td>
-                                <td class="text-right py-2 px-4">
-                                    <button 
-                                        wire:click="showAccountDetails({{ $account['id'] }})"
-                                        class="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-                                    >
-                                        {{ number_format($account['balance'], 0, ',', '.') }}
-                                    </button>
-                                </td>
-                                <td class="text-right py-2 px-4 text-sm text-gray-600">
-                                    {{ number_format($account['percentage_of_revenue'], 1) }}%
-                                </td>
-                            </tr>
-                        @endforeach
-
-                        <tr class="bg-purple-100 dark:bg-purple-900/30 font-bold">
-                            <td colspan="3" class="py-2 px-4">PENDAPATAN/(BEBAN) LAIN-LAIN BERSIH</td>
-                            <td class="text-right py-2 px-4">{{ number_format($data['net_other_income_expense'], 0, ',', '.') }}</td>
-                            <td class="text-right py-2 px-4">
-                                {{ $data['sales_revenue']['total'] > 0 ? number_format(($data['net_other_income_expense'] / $data['sales_revenue']['total']) * 100, 1) : '0.0' }}%
-                            </td>
-                        </tr>
-                    @endif
-
-                    {{-- LABA SEBELUM PAJAK (PROFIT BEFORE TAX) --}}
-                    <tr class="bg-blue-100 dark:bg-blue-900/30 font-bold text-lg">
-                        <td colspan="3" class="py-3 px-4">LABA SEBELUM PAJAK (PROFIT BEFORE TAX)</td>
-                        <td class="text-right py-3 px-4 {{ $data['profit_before_tax'] >= 0 ? 'text-blue-600' : 'text-red-600' }}">
-                            {{ number_format($data['profit_before_tax'], 0, ',', '.') }}
-                        </td>
-                        <td class="text-right py-3 px-4 {{ $data['profit_before_tax'] >= 0 ? 'text-blue-600' : 'text-red-600' }}">
-                            {{ $data['sales_revenue']['total'] > 0 ? number_format(($data['profit_before_tax'] / $data['sales_revenue']['total']) * 100, 1) : '0.0' }}%
-                        </td>
-                    </tr>
-
-                    {{-- 5. PAJAK PENGHASILAN (TAX EXPENSE) --}}
-                    @if($data['tax_expense']['total'] > 0)
-                        <tr class="bg-gray-50 dark:bg-gray-900/20 font-bold">
-                            <td colspan="5" class="py-2 px-4">PAJAK PENGHASILAN (TAX EXPENSE)</td>
-                        </tr>
-                        @foreach($data['tax_expense']['accounts'] as $account)
-                            <tr class="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                <td class="py-2 px-4">{{ $account['code'] }}</td>
-                                <td class="py-2 px-4">{{ $account['name'] }}</td>
-                                <td class="text-right py-2 px-4">{{ $account['entries_count'] }}</td>
-                                <td class="text-right py-2 px-4">
-                                    <button 
-                                        wire:click="showAccountDetails({{ $account['id'] }})"
-                                        class="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-                                    >
-                                        {{ number_format($account['balance'], 0, ',', '.') }}
-                                    </button>
-                                </td>
-                                <td class="text-right py-2 px-4 text-sm text-gray-600">
-                                    {{ number_format($account['percentage_of_revenue'], 1) }}%
-                                </td>
-                            </tr>
-                        @endforeach
-                        <tr class="bg-gray-100 dark:bg-gray-900/30 font-bold">
-                            <td colspan="3" class="py-2 px-4">TOTAL PAJAK PENGHASILAN</td>
-                            <td class="text-right py-2 px-4">{{ number_format($data['tax_expense']['total'], 0, ',', '.') }}</td>
-                            <td class="text-right py-2 px-4">
-                                {{ $data['sales_revenue']['total'] > 0 ? number_format(($data['tax_expense']['total'] / $data['sales_revenue']['total']) * 100, 1) : '0.0' }}%
-                            </td>
-                        </tr>
-                    @endif
-
-                    {{-- LABA BERSIH (NET PROFIT) --}}
-                    <tr class="bg-gradient-to-r {{ $data['is_profit'] ? 'from-blue-200 to-blue-100' : 'from-orange-200 to-orange-100' }} dark:from-blue-900 dark:to-blue-800 font-bold text-lg">
-                        <td colspan="3" class="py-4 px-4">LABA BERSIH (NET PROFIT)</td>
-                        <td class="text-right py-4 px-4 {{ $data['is_profit'] ? 'text-blue-700' : 'text-orange-700' }}">
-                            {{ number_format($data['net_profit'], 0, ',', '.') }}
-                        </td>
-                        <td class="text-right py-4 px-4 {{ $data['is_profit'] ? 'text-blue-700' : 'text-orange-700' }}">
-                            {{ number_format($data['net_profit_margin'], 1) }}%
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        @include('filament.pages.partials.income-statement-table')
     </div>
+
 
     {{-- Drill-Down Modal --}}
     @if($show_drill_down && $selected_account_id)

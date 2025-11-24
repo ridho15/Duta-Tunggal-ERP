@@ -7,6 +7,7 @@ use App\Traits\LogsGlobalActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class SaleOrder extends Model
@@ -145,7 +146,6 @@ class SaleOrder extends Model
                 ->where('warehouse_id', $item->warehouse_id)
                 ->where('rak_id', $item->rak_id)
                 ->sum('qty_available');
-            
             if ($availableStock < $item->quantity) {
                 $insufficientItems[] = [
                     'item' => $item,

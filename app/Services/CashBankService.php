@@ -7,16 +7,33 @@ use App\Models\CashBankTransaction;
 use App\Models\CashBankTransfer;
 use App\Models\JournalEntry;
 use Illuminate\Support\Facades\DB;
+use App\Traits\JournalValidationTrait;
 
 class CashBankService
 {
-    public function generateNumber(string $prefix = 'CB'): string
+    use JournalValidationTrait;
+    public function generateNumber(string $prefix = 'CB', string $format = 'default'): string
     {
         $date = now()->format('Ymd');
         $last = CashBankTransaction::whereDate('created_at', now()->toDateString())
             ->orderByDesc('id')->first();
         $seq = $last ? ((int) substr($last->number, -4)) + 1 : 1;
-        return sprintf('%s-%s-%04d', $prefix, $date, $seq);
+
+        switch ($format) {
+            case 'simple':
+                return sprintf('%s%04d', $prefix, $seq);
+            case 'monthly':
+                $month = now()->format('Ym');
+                return sprintf('%s-%s-%04d', $prefix, $month, $seq);
+            case 'yearly':
+                $year = now()->format('Y');
+                return sprintf('%s-%s-%04d', $prefix, $year, $seq);
+            case 'custom':
+                // For custom format, we'll use a more flexible approach
+                return sprintf('%s-%s-%04d', $prefix, $date, $seq);
+            default:
+                return sprintf('%s-%s-%04d', $prefix, $date, $seq);
+        }
     }
 
     public function generateTransferNumber(): string
@@ -31,6 +48,7 @@ class CashBankService
     public function postTransaction(CashBankTransaction $trx): void
     {
         DB::transaction(function () use ($trx) {
+            $entries = [];
             $isIn = in_array($trx->type, ['cash_in', 'bank_in']);
 
             // Clear previous entries for idempotent posting
@@ -48,27 +66,48 @@ class CashBankService
                     throw new \Exception('Total rincian pembayaran (' . number_format($totalAmount) . ') tidak sama dengan jumlah transaksi (' . number_format($trx->amount) . ')');
                 }
 
-                foreach ($trx->transactionDetails as $detail) {
-                    // Journal: Penerimaan -> Dr Child Account, Cr Lawan; Pengeluaran -> Dr Lawan, Cr Child Account
-                    if ($isIn) {
-                        $this->createEntry($detail->chart_of_account_id, $trx, debit: $detail->amount, credit: 0, type: 'cashbank', description: $detail->description);
-                        $this->createEntry($trx->offset_coa_id, $trx, debit: 0, credit: $detail->amount, type: 'cashbank', description: $detail->description);
-                    } else {
-                        $this->createEntry($trx->offset_coa_id, $trx, debit: $detail->amount, credit: 0, type: 'cashbank', description: $detail->description);
-                        $this->createEntry($detail->chart_of_account_id, $trx, debit: 0, credit: $detail->amount, type: 'cashbank', description: $detail->description);
+                // For transactions with breakdown, handle positive and negative amounts
+                if ($isIn) {
+                    // Penerimaan: Dr Main Account (Kas/Bank), Cr Breakdown Accounts (Pendapatan)
+                    $entries[] = $this->createEntry($trx->account_coa_id, $trx, debit: $trx->amount, credit: 0, type: 'cashbank');
+                    foreach ($trx->transactionDetails as $detail) {
+                        // For negative amounts (tax reductions), reverse the debit/credit
+                        if ($detail->amount < 0) {
+                            // Negative amount: Dr Main Account, Cr Breakdown Account (reduces income)
+                            $entries[] = $this->createEntry($detail->chart_of_account_id, $trx, debit: abs($detail->amount), credit: 0, type: 'cashbank', description: $detail->description);
+                        } else {
+                            // Positive amount: Dr Main Account, Cr Breakdown Account (increases income)
+                            $entries[] = $this->createEntry($detail->chart_of_account_id, $trx, debit: 0, credit: $detail->amount, type: 'cashbank', description: $detail->description);
+                        }
                     }
+                } else {
+                    // Pengeluaran: Dr Breakdown Accounts (Beban), Cr Main Account (Kas/Bank)
+                    foreach ($trx->transactionDetails as $detail) {
+                        // For negative amounts (tax reductions), reverse the debit/credit
+                        if ($detail->amount < 0) {
+                            // Negative amount: Cr Breakdown Account, Dr Main Account (reduces expense)
+                            $entries[] = $this->createEntry($detail->chart_of_account_id, $trx, debit: 0, credit: abs($detail->amount), type: 'cashbank', description: $detail->description);
+                        } else {
+                            // Positive amount: Dr Breakdown Account, Cr Main Account (increases expense)
+                            $entries[] = $this->createEntry($detail->chart_of_account_id, $trx, debit: $detail->amount, credit: 0, type: 'cashbank', description: $detail->description);
+                        }
+                    }
+                    $entries[] = $this->createEntry($trx->account_coa_id, $trx, debit: 0, credit: $trx->amount, type: 'cashbank');
                 }
             } else {
                 // Original logic for transactions without breakdown
                 // Journal: Penerimaan -> Dr Kas/Bank, Cr Lawan; Pengeluaran -> Dr Lawan, Cr Kas/Bank
                 if ($isIn) {
-                    $this->createEntry($trx->account_coa_id, $trx, debit: $trx->amount, credit: 0, type: 'cashbank');
-                    $this->createEntry($trx->offset_coa_id, $trx, debit: 0, credit: $trx->amount, type: 'cashbank');
+                    $entries[] = $this->createEntry($trx->account_coa_id, $trx, debit: $trx->amount, credit: 0, type: 'cashbank');
+                    $entries[] = $this->createEntry($trx->offset_coa_id, $trx, debit: 0, credit: $trx->amount, type: 'cashbank');
                 } else {
-                    $this->createEntry($trx->offset_coa_id, $trx, debit: $trx->amount, credit: 0, type: 'cashbank');
-                    $this->createEntry($trx->account_coa_id, $trx, debit: 0, credit: $trx->amount, type: 'cashbank');
+                    $entries[] = $this->createEntry($trx->offset_coa_id, $trx, debit: $trx->amount, credit: 0, type: 'cashbank');
+                    $entries[] = $this->createEntry($trx->account_coa_id, $trx, debit: 0, credit: $trx->amount, type: 'cashbank');
                 }
             }
+
+            // Validate that entries are balanced
+            $this->validateJournalEntries($entries);
         });
     }
 
@@ -89,15 +128,15 @@ class CashBankService
             $this->createEntry($trf->from_coa_id, $trf, debit: 0, credit: $total, type: 'transfer');
             $this->createEntry($trf->to_coa_id, $trf, debit: $amount, credit: 0, type: 'transfer');
             
-            // Jika ada biaya lain-lain, posting otomatis ke COA Biaya Admin Bank (8000.01) sebagai credit
+            // Jika ada biaya lain-lain, posting debit ke COA biaya yang ditentukan
             if ($otherCosts > 0) {
-                $biayaAdminCoaId = \App\Models\ChartOfAccount::where('code', '8000.01')->first()->id ?? null;
+                $biayaAdminCoaId = $trf->other_costs_coa_id ?? \App\Models\ChartOfAccount::where('code', '8000.01')->first()->id ?? null;
                 if ($biayaAdminCoaId) {
                     $this->createEntry(
                         $biayaAdminCoaId, 
                         $trf, 
-                        debit: 0, 
-                        credit: $otherCosts, 
+                        debit: $otherCosts, 
+                        credit: 0, 
                         type: 'transfer'
                     );
                 }

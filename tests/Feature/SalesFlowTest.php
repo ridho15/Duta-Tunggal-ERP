@@ -26,11 +26,13 @@ it('end-to-end sales flow: stock reduces, invoice and payment post to ledger', f
     $revenueCoa = ChartOfAccount::firstWhere('code', '4000') ?? ChartOfAccount::factory()->create(['code' => '4000', 'name' => 'Revenue']);
     $inventoryCoa = ChartOfAccount::firstWhere('code', '1140.01') ?? ChartOfAccount::factory()->create(['code' => '1140.01', 'name' => 'Inventory']);
     $cogsCoa = ChartOfAccount::firstWhere('code', '5000') ?? ChartOfAccount::factory()->create(['code' => '5000', 'name' => 'COGS']);
+    $goodsDeliveryCoa = ChartOfAccount::firstWhere('code', '1140.20') ?? ChartOfAccount::factory()->create(['code' => '1140.20', 'name' => 'Barang Terkirim']);
 
     // Attach COAs to product where appropriate
     $product->update([
         'inventory_coa_id' => $inventoryCoa->id,
-        'cogs_coa_id' => $cogsCoa->id,
+    'cogs_coa_id' => $cogsCoa->id,
+    'goods_delivery_coa_id' => $goodsDeliveryCoa->id,
     ]);
 
     // Create initial stock: one warehouse/rak combination must match sale order item defaults created by factory
@@ -68,7 +70,7 @@ it('end-to-end sales flow: stock reduces, invoice and payment post to ledger', f
     // Confirm pre-conditions
     $this->assertEquals(10, InventoryStock::where('product_id', $product->id)->sum('qty_available'));
 
-    // Post delivery order (this should create COGS debit and Inventory credit)
+    // Post delivery order (this should debit Barang Terkirim and credit Inventory)
     $service = app(\App\Services\DeliveryOrderService::class);
     $res = $service->postDeliveryOrder($do);
 
@@ -81,6 +83,9 @@ it('end-to-end sales flow: stock reduces, invoice and payment post to ledger', f
     $totalDebit = $entries->sum('debit');
     $totalCredit = $entries->sum('credit');
     expect(abs($totalDebit - $totalCredit))->toBeLessThan(0.01);
+
+    expect($entries->where('coa_id', $goodsDeliveryCoa->id)->sum('debit'))->toBe(200.0);
+    expect($entries->where('coa_id', $inventoryCoa->id)->sum('credit'))->toBe(200.0);
 
     // Simulate stock reduction in InventoryStock to reflect delivery (system may do this elsewhere; do it here to assert change)
     InventoryStock::where('product_id', $product->id)->decrement('qty_available', 2);
@@ -97,7 +102,10 @@ it('end-to-end sales flow: stock reduces, invoice and payment post to ledger', f
         'tax' => 0,
         'total' => 300.00,
         'status' => 'Unpaid',
+        'delivery_orders' => [$do->id],
     ]);
+
+    expect($invoice->delivery_orders)->toBe([$do->id]);
 
     // InvoiceObserver should create AR and post sales invoice (debit AR, credit Revenue) via observer
     // Trigger observer manually if needed by saving
@@ -109,9 +117,11 @@ it('end-to-end sales flow: stock reduces, invoice and payment post to ledger', f
 
     // Assert invoice journal entries exist
     $invEntries = JournalEntry::where('source_type', Invoice::class)->where('source_id', $invoice->id)->get();
-    expect($invEntries->count())->toBe(2);
-    expect($invEntries->sum('debit'))->toBe(300.00);
-    expect($invEntries->sum('credit'))->toBe(300.00);
+    expect($invEntries->count())->toBe(4);
+    expect($invEntries->sum('debit'))->toBe(500.00);
+    expect($invEntries->sum('credit'))->toBe(500.00);
+    expect($invEntries->where('coa_id', $cogsCoa->id)->sum('debit'))->toBe(200.0);
+    expect($invEntries->where('coa_id', $goodsDeliveryCoa->id)->sum('credit'))->toBe(200.0);
 
     // Create customer receipt paying full invoice
     $receipt = CustomerReceipt::factory()->create([

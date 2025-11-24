@@ -17,11 +17,33 @@ use Maatwebsite\Excel\Facades\Excel;
 class ViewCashFlow extends Page
 {
     protected static string $resource = CashFlowResource::class;
-    protected static string $view = 'filament.pages.reports.cash-flow';
 
     public ?string $startDate = null;
     public ?string $endDate = null;
     public array $branchIds = [];
+    public ?string $method = 'direct'; // 'direct' or 'indirect'
+
+    public function mount(): void
+    {
+        $this->startDate = $this->startDate ?? now()->startOfMonth()->toDateString();
+        $this->endDate = $this->endDate ?? now()->endOfMonth()->toDateString();
+        $this->method = $this->method ?? 'direct';
+        $this->branchIds = $this->branchIds ?? [];
+
+        $this->form->fill([
+            'startDate' => $this->startDate,
+            'endDate' => $this->endDate,
+            'method' => $this->method,
+            'branchIds' => $this->branchIds,
+        ]);
+    }
+
+    public function updated($property): void
+    {
+        // This will be called when any reactive property is updated
+        // We can use this to refresh the data
+        $this->resetValidation();
+    }
 
     protected function getFormSchema(): array
     {
@@ -32,17 +54,26 @@ class ViewCashFlow extends Page
                     DatePicker::make('startDate')
                         ->label('Tanggal Mulai')
                         ->default(now()->startOfMonth())
-                        ->reactive(),
+                        ->statePath('startDate'),
                     DatePicker::make('endDate')
                         ->label('Tanggal Selesai')
                         ->default(now()->endOfMonth())
-                        ->reactive(),
+                        ->statePath('endDate'),
+                    Select::make('method')
+                        ->label('Metode Arus Kas')
+                        ->options([
+                            'direct' => 'Metode Langsung (Direct Method)',
+                            'indirect' => 'Metode Tidak Langsung (Indirect Method)',
+                        ])
+                        ->default('direct')
+                        ->statePath('method'),
                     Select::make('branchIds')
                         ->label('Cabang')
                         ->options(fn () => Cabang::orderBy('nama')->pluck('nama', 'id'))
                         ->multiple()
                         ->searchable()
-                        ->helperText('Kosongkan bila ingin menampilkan semua cabang'),
+                        ->helperText('Kosongkan bila ingin menampilkan semua cabang')
+                        ->statePath('branchIds'),
                 ]),
         ];
     }
@@ -55,6 +86,7 @@ class ViewCashFlow extends Page
         try {
             return app(CashFlowReportService::class)->generate($start, $end, [
                 'branches' => array_filter($this->branchIds),
+                'method' => $this->method ?? 'direct',
             ]);
         } catch (\Throwable $e) {
             // Defensive: if the report service or DB is misconfigured (missing columns, etc.)

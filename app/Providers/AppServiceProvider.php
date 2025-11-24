@@ -9,6 +9,7 @@ use App\Models\FinishedGoodsCompletion;
 use App\Models\Invoice;
 use App\Models\ManufacturingOrder;
 use App\Models\MaterialIssue;
+use App\Models\Product;
 use App\Models\Production;
 use App\Models\StockMovement;
 use App\Models\VendorPaymentDetail;
@@ -24,8 +25,10 @@ use App\Observers\DepositObserver;
 use App\Observers\FinishedGoodsCompletionObserver;
 use App\Observers\GlobalActivityObserver;
 use App\Observers\InvoiceObserver;
+use App\Observers\JournalEntryObserver;
 use App\Observers\ManufacturingOrder as ObserversManufacturingOrder;
 use App\Observers\MaterialIssueObserver;
+use App\Observers\ProductObserver;
 use App\Observers\ProductionObserver;
 use App\Observers\StockMovementObserver;
 use App\Observers\VendorPaymentDetailObserver;
@@ -94,21 +97,30 @@ class AppServiceProvider extends ServiceProvider
             return $this
                 ->prefix('Rp')
                 ->placeholder('500.000')
-                ->mask('999.999.999.999')
                 ->formatStateUsing(function ($state) {
-                    if ($state && is_numeric($state)) {
+                    if ($state === null || $state === '') {
+                        return '0';
+                    }
+                    // Sanitize any trailing non-digit characters first
+                    if (is_string($state)) {
+                        $digits = preg_replace('/[^\d]/', '', $state);
+                        if ($digits === '') {
+                            return '0';
+                        }
+                        return number_format((int)$digits, 0, ',', '.');
+                    }
+                    if (is_numeric($state)) {
                         return number_format((int)$state, 0, ',', '.');
                     }
-                    return $state;
+                    return '0';
                 })
                 ->dehydrateStateUsing(function ($state) {
-                    // Remove formatting before saving to database
-                    if ($state && is_string($state)) {
-                        return preg_replace('/[^\d]/', '', $state);
+                    if ($state === null || $state === '') {
+                        return 0;
                     }
-                    return $state;
+                    $digits = preg_replace('/[^\d]/', '', (string)$state);
+                    return $digits === '' ? 0 : (int)$digits;
                 })
-                ->stripCharacters(['Rp', '.', ' '])
                 ->helperText('Format: 500.000 (gunakan titik sebagai pemisah ribuan)');
         });
 
@@ -135,5 +147,7 @@ class AppServiceProvider extends ServiceProvider
         Asset::observe(AssetObserver::class);
         PurchaseReceipt::observe(PurchaseReceiptObserver::class);
         PurchaseOrder::observe(PurchaseOrderObserver::class);
+        Product::observe(ProductObserver::class);
+        JournalEntry::observe(JournalEntryObserver::class);
     }
 }

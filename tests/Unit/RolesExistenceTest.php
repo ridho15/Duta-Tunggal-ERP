@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use Spatie\Permission\Models\Role;
 
@@ -11,7 +12,7 @@ class RolesExistenceTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[Test]
     public function essential_roles_are_seeded()
     {
         // Seed roles

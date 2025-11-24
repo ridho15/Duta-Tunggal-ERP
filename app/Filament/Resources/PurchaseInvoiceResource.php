@@ -65,6 +65,7 @@ class PurchaseInvoiceResource extends Resource
                                         $set('selected_purchase_order', null);
                                         $set('selected_purchase_receipts', []);
                                         $set('invoiceItem', []);
+                                        $set('receiptBiayaItems', []);
                                         $set('subtotal', 0);
                                         $set('total', 0);
                                     }),
@@ -110,6 +111,7 @@ class PurchaseInvoiceResource extends Resource
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $set('selected_purchase_receipts', []);
                                         $set('invoiceItem', []);
+                                        $set('receiptBiayaItems', []);
                                         $set('subtotal', 0);
                                         $set('total', 0);
                                     }),
@@ -168,6 +170,7 @@ class PurchaseInvoiceResource extends Resource
                                         
                                         // Get all receipts from this PO
                                         $purchaseReceipts = $purchaseOrder->purchaseReceipt()
+                                            ->with('purchaseReceiptItem.purchaseOrderItem', 'purchaseReceiptBiaya')
                                             ->where('status', 'completed')
                                             ->get();
                                         
@@ -182,7 +185,18 @@ class PurchaseInvoiceResource extends Resource
                                         
                                         return $purchaseReceipts->mapWithKeys(function ($receipt) use ($invoicedReceiptIds) {
                                             $isInvoiced = in_array($receipt->id, $invoicedReceiptIds);
-                                            $label = "{$receipt->receipt_number} - Rp. " . number_format($receipt->total ?? 0, 0, ',', '.');
+                                            
+                                            // Calculate total from receipt items + biaya lainnya
+                                            $total = $receipt->purchaseReceiptItem->sum(function ($item) {
+                                                $purchaseOrderItem = $item->purchaseOrderItem;
+                                                if ($purchaseOrderItem) {
+                                                    $price = $purchaseOrderItem->unit_price + $purchaseOrderItem->tax - $purchaseOrderItem->discount;
+                                                    return $price * $item->qty_received;
+                                                }
+                                                return 0;
+                                            }) + $receipt->purchaseReceiptBiaya->sum('total');
+                                            
+                                            $label = "{$receipt->receipt_number} - Rp. " . number_format($total, 0, ',', '.');
                                             if ($isInvoiced) {
                                                 $label .= " (Sudah di-invoice)";
                                             }
@@ -194,6 +208,7 @@ class PurchaseInvoiceResource extends Resource
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         if (!$state || empty($state)) {
                                             $set('invoiceItem', []);
+                                            $set('receiptBiayaItems', []);
                                             $set('subtotal', 0);
                                             $set('total', 0);
                                             return;
@@ -205,7 +220,7 @@ class PurchaseInvoiceResource extends Resource
                                         if (!$purchaseOrderId || !$supplierId) return;
                                         
                                         $purchaseOrder = PurchaseOrder::with('supplier')->find($purchaseOrderId);
-                                        $purchaseReceipts = PurchaseReceipt::whereIn('id', $state)->get();
+                                        $purchaseReceipts = PurchaseReceipt::with('purchaseReceiptItem.purchaseOrderItem', 'purchaseReceiptBiaya')->whereIn('id', $state)->get();
                                         
                                         // Set supplier info
                                         $set('supplier_name', $purchaseOrder->supplier->name);
@@ -215,6 +230,7 @@ class PurchaseInvoiceResource extends Resource
                                         
                                         // Calculate items from purchase receipts
                                         $items = [];
+                                        $receiptBiayaItems = [];
                                         $subtotal = 0;
                                         
                                         foreach ($purchaseReceipts as $receipt) {
@@ -225,11 +241,11 @@ class PurchaseInvoiceResource extends Resource
                                                 
                                                 if ($purchaseOrderItem) {
                                                     $price = $purchaseOrderItem->unit_price + $purchaseOrderItem->tax - $purchaseOrderItem->discount;
-                                                    $total = $price * $item->quantity_received;
+                                                    $total = $price * $item->qty_received;
                                                     
                                                     $items[] = [
                                                         'product_id' => $item->product_id,
-                                                        'quantity' => $item->quantity_received,
+                                                        'quantity' => $item->qty_received,
                                                         'price' => $price,
                                                         'total' => $total
                                                     ];
@@ -237,9 +253,19 @@ class PurchaseInvoiceResource extends Resource
                                                     $subtotal += $total;
                                                 }
                                             }
+                                            
+                                            // Add biaya lainnya from purchase receipt
+                                            foreach ($receipt->purchaseReceiptBiaya as $biaya) {
+                                                $receiptBiayaItems[] = [
+                                                    'nama_biaya' => $biaya->nama_biaya,
+                                                    'total' => $biaya->total,
+                                                ];
+                                                $subtotal += $biaya->total;
+                                            }
                                         }
                                         
                                         $set('invoiceItem', $items);
+                                        $set('receiptBiayaItems', $receiptBiayaItems);
                                         $set('subtotal', $subtotal);
                                         $set('dpp', $subtotal);
                                         $set('purchase_receipts', $state);
@@ -355,13 +381,31 @@ class PurchaseInvoiceResource extends Resource
                         Hidden::make('subtotal'),
                         Hidden::make('status')->default('draft'),
                         Hidden::make('purchase_receipts'),
+                        Hidden::make('receiptBiayaItems'),
+                        
+                        // Biaya Lain dari Purchase Receipt
+                        Repeater::make('receiptBiayaItems')
+                            ->label('Biaya Lain dari Purchase Receipt')
+                            ->schema([
+                                TextInput::make('nama_biaya')
+                                    ->label('Nama Biaya')
+                                    ->required(),
+                                TextInput::make('total')
+                                    ->label('Total')
+                                    ->numeric()
+                                    ->required(),
+                            ])
+                            ->defaultItems(0)
+                            ->collapsed(),
                         
                         Repeater::make('invoiceItem')
                             ->label('Item Invoice')
                             ->schema([
                                 Select::make('product_id')
                                     ->label('Product')
-                                    ->relationship('product', 'name')
+                                    ->options(\App\Models\Product::all()->mapWithKeys(function ($product) {
+                                        return [$product->id => "({$product->sku}) {$product->name}"];
+                                    }))
                                     ->required(),
                                 TextInput::make('quantity')
                                     ->label('Quantity')
@@ -422,11 +466,11 @@ class PurchaseInvoiceResource extends Resource
                 BadgeColumn::make('status')
                     ->label('Status')
                     ->colors([
-                        'secondary' => 'draft',
-                        'warning' => 'sent',
-                        'success' => 'paid',
-                        'primary' => 'partially_paid',
-                        'danger' => 'overdue',
+                        'secondary' => 'Draft',
+                        'warning' => 'Terkirim',
+                        'success' => 'Lunas',
+                        'primary' => 'Dibayar Sebagian',
+                        'danger' => 'Terlambat',
                     ]),
             ])
             ->filters([

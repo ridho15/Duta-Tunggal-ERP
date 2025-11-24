@@ -66,8 +66,7 @@ class MinimalTestDataSeeder extends Seeder
         $idr = Currency::firstOrCreate(['code' => 'IDR'], [
             'code' => 'IDR',
             'name' => 'Indonesian Rupiah',
-            'symbol' => 'Rp',
-            'is_default' => true
+            'symbol' => 'Rp'
         ]);
 
         // Create simple customers
@@ -110,7 +109,8 @@ class MinimalTestDataSeeder extends Seeder
             'product_category_id' => 1,
             'cost_price' => 1000000,
             'sell_price' => 1500000,
-            'uom_id' => 1
+            'uom_id' => 1,
+            'kode_merk' => 'TEST001'
         ]);
 
         $product2 = Product::firstOrCreate(['sku' => 'PRD002'], [
@@ -121,7 +121,8 @@ class MinimalTestDataSeeder extends Seeder
             'product_category_id' => 1,
             'cost_price' => 2000000,
             'sell_price' => 3000000,
-            'uom_id' => 1
+            'uom_id' => 1,
+            'kode_merk' => 'TEST002'
         ]);
 
         // Create Sales Orders and Invoices
@@ -132,11 +133,7 @@ class MinimalTestDataSeeder extends Seeder
                 'order_date' => now()->subDays(30 - $i),
                 'delivery_date' => now()->subDays(25 - $i),
                 'status' => 'completed',
-                'subtotal' => 0,
-                'discount_amount' => 0,
-                'tax_amount' => 0,
-                'total' => 0,
-                'cabang_id' => 1
+                'total_amount' => 0
             ]);
 
             // Create sale order items
@@ -171,7 +168,7 @@ class MinimalTestDataSeeder extends Seeder
             // Update sale order total
             $total = ($saleOrderItem1->quantity * $saleOrderItem1->unit_price) + 
                     ($saleOrderItem2->quantity * $saleOrderItem2->unit_price);
-            $saleOrder->update(['subtotal' => $total, 'total' => $total]);
+            $saleOrder->update(['total_amount' => $total]);
 
             // Create invoice from sale order
             $invoice = Invoice::firstOrCreate(['invoice_number' => "INV-2024-00{$i}"], [
@@ -185,10 +182,10 @@ class MinimalTestDataSeeder extends Seeder
                 'subtotal' => $total,
                 'other_fee' => 0,
                 'dpp' => $total,
-                'ppn' => 0,
+                'tax' => 0,
+                'ppn_rate' => 0,
                 'total' => $total,
-                'status' => 'sent',
-                'cabang_id' => 1
+                'status' => 'sent'
             ]);
 
             // Create invoice items
@@ -226,14 +223,11 @@ class MinimalTestDataSeeder extends Seeder
                 'po_number' => "PO-2024-00{$i}",
                 'supplier_id' => $supplier1->id,
                 'order_date' => now()->subDays(25 - $i),
-                'delivery_date' => now()->subDays(20 - $i),
+                'expected_date' => now()->subDays(20 - $i),
                 'status' => 'completed',
-                'subtotal' => 0,
-                'discount_amount' => 0,
-                'tax_amount' => 0,
-                'total' => 0,
-                'cabang_id' => 1,
-                'warehouse_id' => 1
+                'total_amount' => 0,
+                'warehouse_id' => 1,
+                'tempo_hutang' => 30
             ]);
 
             // Create purchase order items
@@ -252,7 +246,7 @@ class MinimalTestDataSeeder extends Seeder
 
             // Update purchase order total
             $total = $purchaseOrderItem1->quantity * $purchaseOrderItem1->unit_price;
-            $purchaseOrder->update(['subtotal' => $total, 'total' => $total]);
+            $purchaseOrder->update(['total_amount' => $total]);
 
             // Create invoice from purchase order
             $invoice = Invoice::firstOrCreate(['invoice_number' => "PINV-2024-00{$i}"], [
@@ -266,10 +260,10 @@ class MinimalTestDataSeeder extends Seeder
                 'subtotal' => $total,
                 'other_fee' => 0,
                 'dpp' => $total,
-                'ppn' => 0,
+                'tax' => 0,
+                'ppn_rate' => 0,
                 'total' => $total,
-                'status' => 'sent',
-                'cabang_id' => 1
+                'status' => 'sent'
             ]);
 
             // Create invoice items

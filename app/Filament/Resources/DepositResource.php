@@ -212,7 +212,7 @@ class DepositResource extends Resource
                     ]),
                     
                 TextColumn::make('remaining_amount')
-                    ->label('Remaining')
+                    ->label('Hutang Titipan Konsumen')
                     ->money('IDR')
                     ->sortable()
                     ->toggleable()
@@ -220,7 +220,7 @@ class DepositResource extends Resource
                     ->summarize([
                         Tables\Columns\Summarizers\Sum::make()
                             ->money('IDR')
-                            ->label('Total Remaining')
+                            ->label('Total Hutang Titipan Konsumen')
                     ]),
                     
                 TextColumn::make('coa')

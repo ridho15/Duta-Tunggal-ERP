@@ -50,7 +50,7 @@ class PurchaseReceiptFlowTest extends TestCase
 
         // Set up product COA relationships for testing
         $inventoryCoa = ChartOfAccount::where('code', '1140.01')->first();
-        $unbilledPurchaseCoa = ChartOfAccount::where('code', '1180.01')->first();
+                $unbilledPurchaseCoa = ChartOfAccount::where('code', '2100.10')->first(); // Updated to new liability COA // Updated to new liability COA
         $temporaryProcurementCoa = ChartOfAccount::where('code', '1400.01')->first();
 
         if ($inventoryCoa) {
@@ -349,9 +349,8 @@ class PurchaseReceiptFlowTest extends TestCase
         $purchaseReceiptService = app(\App\Services\PurchaseReceiptService::class);
         $result = $purchaseReceiptService->postPurchaseReceipt($purchaseReceipt);
 
-        // Assert validation was successful (no journal entries created at receipt level)
-        $this->assertEquals('validated', $result['status']);
-        $this->assertTrue(strpos($result['message'], 'Send individual items to QC') !== false);
+        // Assert posting was successful (journal entries created at receipt level)
+        $this->assertEquals('posted', $result['status']);
     }
 
     /** @test */
@@ -424,7 +423,7 @@ class PurchaseReceiptFlowTest extends TestCase
             ->first();
         $this->assertNotNull($entry);
         $this->assertEquals($this->product->temporary_procurement_coa_id, $entry->coa_id);
-        $this->assertTrue(strpos($entry->description, 'Temporary Procurement Position') !== false);
+        $this->assertTrue(strpos($entry->description, 'Temporary Procurement - Item sent to QC') !== false);
     }
 
     /** @test */
@@ -615,7 +614,7 @@ class PurchaseReceiptFlowTest extends TestCase
 
         $purchaseReceiptService = app(\App\Services\PurchaseReceiptService::class);
         $postResult = $purchaseReceiptService->postPurchaseReceipt($purchaseReceipt);
-        $this->assertEquals('validated', $postResult['status']);
+        $this->assertEquals('posted', $postResult['status']);
 
         /** @var QualityControlService $qualityControlService */
         $qualityControlService = app(QualityControlService::class);
@@ -665,7 +664,7 @@ class PurchaseReceiptFlowTest extends TestCase
             ->where('source_id', $invoice->id)
             ->get()
             ->load('coa');
-        $this->assertCount(1, $invoiceEntries);
+        $this->assertCount(2, $invoiceEntries);
 
         $invoiceCredit = $invoiceEntries->first(fn ($entry) => (float) $entry->credit > 0);
         $this->assertEquals(100000.0, (float) $invoiceCredit->credit);
@@ -860,7 +859,7 @@ class PurchaseReceiptFlowTest extends TestCase
         $this->assertNotNull($creditEntry, 'Should have a credit entry for unbilled purchase');
         $this->assertEquals(0.0, (float) $creditEntry->debit);
         $this->assertEquals(250000.0, (float) $creditEntry->credit); // 5 * 50000
-        $this->assertEquals('1180.01', $creditEntry->coa->code); // Unbilled Purchase COA
+        $this->assertEquals('2100.10', $creditEntry->coa->code); // Unbilled Purchase COA (liability)
 
         // Verify both entries reference the same transaction
         $this->assertEquals($debitEntry->transaction_id, $creditEntry->transaction_id);

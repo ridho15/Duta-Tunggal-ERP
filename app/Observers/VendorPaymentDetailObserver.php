@@ -23,9 +23,10 @@ class VendorPaymentDetailObserver
         $vendorPayment = $vendorPaymentDetail->vendorPayment;
         // Update account payable
         if ($accountPayable) {
-            $accountPayable->paid = $accountPayable->paid + $vendorPaymentDetail->amount;
-            $accountPayable->remaining = $accountPayable->remaining - $vendorPaymentDetail->amount;
-            $accountPayable->save();
+            $accountPayable->update([
+                'paid' => $accountPayable->paid + $vendorPaymentDetail->amount,
+                'remaining' => max(0, $accountPayable->remaining - $vendorPaymentDetail->amount),
+            ]);
         }
         // Update vendor payment
         if ($accountPayable->remaining == 0) {
@@ -52,19 +53,28 @@ class VendorPaymentDetailObserver
             ]);
         }
 
-        $deposit = Deposit::where('from_model_type', 'App\Models\Supplier')
-            ->where('from_model_id', $vendorPayment->supplier_id)->where('status', 'active')->first();
-        if ($deposit) {
-            $deposit->remaining_amount = $deposit->remaining_amount - $vendorPaymentDetail->amount;
-            $deposit->used_amount = $deposit->used_amount + $vendorPaymentDetail->amount;
-            $deposit->save();
+        $detailMethod = strtolower($vendorPaymentDetail->method ?? $vendorPayment->payment_method ?? '');
+        if ($detailMethod === 'deposit') {
+            $deposit = Deposit::where('from_model_type', 'App\Models\Supplier')
+                ->where('from_model_id', $vendorPayment->supplier_id)
+                ->where('status', 'active')
+                ->first();
 
-            $vendorPaymentDetail->depositLog()->create([
-                'deposit_id' => $deposit->id,
-                'amount' => $vendorPaymentDetail->amount,
-                'type' => 'use',
-                'created_by' => Auth::user()->id
-            ]);
+            if ($deposit) {
+                $deposit->remaining_amount = max(0, $deposit->remaining_amount - $vendorPaymentDetail->amount);
+                $deposit->used_amount = $deposit->used_amount + $vendorPaymentDetail->amount;
+                if ($deposit->remaining_amount <= 0) {
+                    $deposit->status = 'closed';
+                }
+                $deposit->save();
+
+                $vendorPaymentDetail->depositLog()->create([
+                    'deposit_id' => $deposit->id,
+                    'amount' => $vendorPaymentDetail->amount,
+                    'type' => 'use',
+                    'created_by' => Auth::id(),
+                ]);
+            }
         }
 
         if ($vendorPaymentDetail->coa_id) {

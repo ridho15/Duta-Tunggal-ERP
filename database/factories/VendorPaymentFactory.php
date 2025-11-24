@@ -30,6 +30,10 @@ class VendorPaymentFactory extends Factory
             'diskon' => number_format($this->faker->numberBetween(0, 100000), 2, '.', ''),
             'payment_adjustment' => number_format($this->faker->numberBetween(-50000, 50000), 2, '.', ''),
             'status' => 'Draft',
+            'is_import_payment' => false,
+            'ppn_import_amount' => 0,
+            'pph22_amount' => 0,
+            'bea_masuk_amount' => 0,
         ];
     }
 }

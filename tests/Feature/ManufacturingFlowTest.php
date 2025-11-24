@@ -337,3 +337,255 @@ it('runs the manufacturing to finance flow and balances ledgers and stock', func
     expect((float) $fgMovement->sum('debit'))->toBe($productionValue);
     expect((float) $fgMovement->sum('credit'))->toBe(0.0);
 });
+
+test('create manufacturing order from production plan', function () {
+    $branch = Cabang::factory()->create();
+    $warehouse = Warehouse::factory()->create(['cabang_id' => $branch->id]);
+    $rak = Rak::factory()->create(['warehouse_id' => $warehouse->id]);
+    $uom = UnitOfMeasure::factory()->create();
+    $finishedProduct = Product::factory()->create([
+        'is_raw_material' => false,
+        'uom_id' => $uom->id,
+    ]);
+
+    $productionPlan = ProductionPlan::factory()->create([
+        'product_id' => $finishedProduct->id,
+        'quantity' => 50,
+        'status' => 'scheduled',
+    ]);
+
+    $mo = ManufacturingOrder::factory()->create([
+        'production_plan_id' => $productionPlan->id,
+        'product_id' => $finishedProduct->id,
+        'quantity' => 25,
+        'status' => 'draft',
+        'uom_id' => $uom->id,
+        'warehouse_id' => $warehouse->id,
+        'rak_id' => $rak->id,
+    ]);
+
+    expect($mo)->toBeInstanceOf(ManufacturingOrder::class)
+        ->and($mo->productionPlan)->toBeInstanceOf(ProductionPlan::class)
+        ->and($mo->product)->toBeInstanceOf(Product::class)
+        ->and($mo->quantity)->toBe(25)
+        ->and($mo->status)->toBe('draft');
+});
+
+test('calculate material requirements from BOM', function () {
+    $branch = Cabang::factory()->create();
+    $warehouse = Warehouse::factory()->create(['cabang_id' => $branch->id]);
+    $rak = Rak::factory()->create(['warehouse_id' => $warehouse->id]);
+    $uom = UnitOfMeasure::factory()->create();
+
+    $finishedProduct = Product::factory()->create([
+        'is_raw_material' => false,
+        'uom_id' => $uom->id,
+    ]);
+
+    $rawMaterial1 = Product::factory()->create([
+        'is_raw_material' => true,
+        'uom_id' => $uom->id,
+    ]);
+
+    $rawMaterial2 = Product::factory()->create([
+        'is_raw_material' => true,
+        'uom_id' => $uom->id,
+    ]);
+
+    $bom = BillOfMaterial::factory()->create([
+        'product_id' => $finishedProduct->id,
+        'quantity' => 1,
+        'code' => 'BOM-TEST-001',
+    ]);
+
+    BillOfMaterialItem::factory()->create([
+        'bill_of_material_id' => $bom->id,
+        'product_id' => $rawMaterial1->id,
+        'quantity' => 2,
+        'uom_id' => $uom->id,
+    ]);
+
+    BillOfMaterialItem::factory()->create([
+        'bill_of_material_id' => $bom->id,
+        'product_id' => $rawMaterial2->id,
+        'quantity' => 3,
+        'uom_id' => $uom->id,
+    ]);
+
+    $mo = ManufacturingOrder::factory()->create([
+        'product_id' => $finishedProduct->id,
+        'quantity' => 10,
+        'uom_id' => $uom->id,
+        'warehouse_id' => $warehouse->id,
+        'rak_id' => $rak->id,
+    ]);
+
+    ManufacturingOrderMaterial::factory()->create([
+        'manufacturing_order_id' => $mo->id,
+        'material_id' => $rawMaterial1->id,
+        'qty_required' => 20, // 2 * 10
+        'warehouse_id' => $warehouse->id,
+        'uom_id' => $uom->id,
+        'rak_id' => $rak->id,
+    ]);
+
+    ManufacturingOrderMaterial::factory()->create([
+        'manufacturing_order_id' => $mo->id,
+        'material_id' => $rawMaterial2->id,
+        'qty_required' => 30, // 3 * 10
+        'warehouse_id' => $warehouse->id,
+        'uom_id' => $uom->id,
+        'rak_id' => $rak->id,
+    ]);
+
+    $materials = $mo->manufacturingOrderMaterial;
+    expect($materials)->toHaveCount(2);
+
+    $material1 = $materials->where('material_id', $rawMaterial1->id)->first();
+    $material2 = $materials->where('material_id', $rawMaterial2->id)->first();
+
+    expect($material1->qty_required)->toBe(20);
+    expect($material2->qty_required)->toBe(30);
+});
+
+test('manufacturing order status workflow', function () {
+    $branch = Cabang::factory()->create();
+    $warehouse = Warehouse::factory()->create(['cabang_id' => $branch->id]);
+    $rak = Rak::factory()->create(['warehouse_id' => $warehouse->id]);
+    $uom = UnitOfMeasure::factory()->create();
+    $finishedProduct = Product::factory()->create([
+        'is_raw_material' => false,
+        'uom_id' => $uom->id,
+    ]);
+
+    $mo = ManufacturingOrder::factory()->create([
+        'product_id' => $finishedProduct->id,
+        'quantity' => 10,
+        'status' => 'draft',
+        'uom_id' => $uom->id,
+        'warehouse_id' => $warehouse->id,
+        'rak_id' => $rak->id,
+    ]);
+
+    $mo->update(['status' => 'in_progress']);
+    expect($mo->fresh()->status)->toBe('in_progress');
+
+    $mo->update(['status' => 'completed']);
+    expect($mo->fresh()->status)->toBe('completed');
+});
+
+test('validate stock availability for manufacturing', function () {
+    $branch = Cabang::factory()->create();
+    $warehouse = Warehouse::factory()->create(['cabang_id' => $branch->id]);
+    $rak = Rak::factory()->create(['warehouse_id' => $warehouse->id]);
+    $uom = UnitOfMeasure::factory()->create();
+
+    $finishedProduct = Product::factory()->create([
+        'is_raw_material' => false,
+        'uom_id' => $uom->id,
+    ]);
+
+    $rawMaterial = Product::factory()->create([
+        'is_raw_material' => true,
+        'uom_id' => $uom->id,
+    ]);
+
+    $mo = ManufacturingOrder::factory()->create([
+        'product_id' => $finishedProduct->id,
+        'quantity' => 10,
+        'uom_id' => $uom->id,
+        'warehouse_id' => $warehouse->id,
+        'rak_id' => $rak->id,
+    ]);
+
+    ManufacturingOrderMaterial::factory()->create([
+        'manufacturing_order_id' => $mo->id,
+        'material_id' => $rawMaterial->id,
+        'qty_required' => 20,
+        'warehouse_id' => $warehouse->id,
+        'uom_id' => $uom->id,
+        'rak_id' => $rak->id,
+    ]);
+
+    $material = $mo->manufacturingOrderMaterial->first();
+
+    expect($material->qty_required)->toBe(20);
+    expect($material->warehouse)->toBeInstanceOf(Warehouse::class);
+    expect($material->rak)->toBeInstanceOf(Rak::class);
+});
+
+test('material issue creates journal entries', function () {
+    $branch = Cabang::factory()->create();
+    $warehouse = Warehouse::factory()->create(['cabang_id' => $branch->id]);
+
+    $materialIssue = MaterialIssue::factory()->create([
+        'manufacturing_order_id' => null,
+        'warehouse_id' => $warehouse->id,
+        'status' => 'draft',
+        'total_cost' => 100000,
+    ]);
+
+    $journal = JournalEntry::factory()->create([
+        'source_type' => MaterialIssue::class,
+        'source_id' => $materialIssue->id,
+        'debit' => 100000,
+        'credit' => 0,
+        'description' => 'Material Issue for MI ' . $materialIssue->issue_number,
+    ]);
+
+    expect($journal)->toBeInstanceOf(JournalEntry::class);
+    expect($journal->source_type)->toBe(MaterialIssue::class);
+    expect($journal->source_id)->toBe($materialIssue->id);
+    expect($journal->debit)->toBe('100000.00');
+    expect($journal->credit)->toBe('0.00');
+});
+
+test('manufacturing order relationships', function () {
+    $branch = Cabang::factory()->create();
+    $warehouse = Warehouse::factory()->create(['cabang_id' => $branch->id]);
+    $rak = Rak::factory()->create(['warehouse_id' => $warehouse->id]);
+    $uom = UnitOfMeasure::factory()->create();
+
+    $finishedProduct = Product::factory()->create([
+        'is_raw_material' => false,
+        'uom_id' => $uom->id,
+    ]);
+
+    $rawMaterial = Product::factory()->create([
+        'is_raw_material' => true,
+        'uom_id' => $uom->id,
+    ]);
+
+    $productionPlan = ProductionPlan::factory()->create([
+        'product_id' => $finishedProduct->id,
+    ]);
+
+    $mo = ManufacturingOrder::factory()->create([
+        'production_plan_id' => $productionPlan->id,
+        'product_id' => $finishedProduct->id,
+        'uom_id' => $uom->id,
+        'warehouse_id' => $warehouse->id,
+        'rak_id' => $rak->id,
+    ]);
+
+    ManufacturingOrderMaterial::factory()->create([
+        'manufacturing_order_id' => $mo->id,
+        'material_id' => $rawMaterial->id,
+        'warehouse_id' => $warehouse->id,
+        'uom_id' => $uom->id,
+        'rak_id' => $rak->id,
+    ]);
+
+    expect($mo->productionPlan)->toBeInstanceOf(ProductionPlan::class);
+    expect($mo->product)->toBeInstanceOf(Product::class);
+    expect($mo->uom)->toBeInstanceOf(UnitOfMeasure::class);
+    expect($mo->warehouse)->toBeInstanceOf(Warehouse::class);
+    expect($mo->rak)->toBeInstanceOf(Rak::class);
+    expect($mo->manufacturingOrderMaterial)->toHaveCount(1);
+
+    $material = $mo->manufacturingOrderMaterial->first();
+    expect($material->material)->toBeInstanceOf(Product::class);
+    expect($material->warehouse)->toBeInstanceOf(Warehouse::class);
+    expect($material->uom)->toBeInstanceOf(UnitOfMeasure::class);
+    expect($material->rak)->toBeInstanceOf(Rak::class);
+});

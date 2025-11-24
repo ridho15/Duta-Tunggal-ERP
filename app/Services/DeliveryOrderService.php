@@ -6,6 +6,7 @@ use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderLog;
 use App\Models\JournalEntry;
 use App\Models\ChartOfAccount;
+use App\Services\ProductService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Carbon;
 
@@ -17,6 +18,13 @@ class DeliveryOrderService
      * @var array<string, ?ChartOfAccount>
      */
     protected static array $coaCache = [];
+
+    protected ProductService $productService;
+
+    public function __construct()
+    {
+        $this->productService = app(ProductService::class);
+    }
 
     public function updateStatus($deliveryOrder, $status)
     {
@@ -70,13 +78,14 @@ class DeliveryOrderService
 
         $deliveryOrder->loadMissing([
             'deliveryOrderItem.product.inventoryCoa',
-            'deliveryOrderItem.product.cogsCoa',
+            'deliveryOrderItem.product.goodsDeliveryCoa',
         ]);
 
         $date = $deliveryOrder->delivery_date ?? Carbon::now()->toDateString();
 
+        // Build journal entries for cost-of-goods-sold (goods delivery) and inventory credit
         $defaultInventoryCoa = $this->resolveCoaByCodes(['1140.10', '1140.01']);
-        $defaultCogsCoa = $this->resolveCoaByCodes(['5000']);
+        $defaultGoodsDeliveryCoa = $this->resolveCoaByCodes(['1140.20', '1180.10']);
 
         $debitTotals = [];
         $creditTotals = [];
@@ -99,63 +108,95 @@ class DeliveryOrderService
             }
 
             $inventoryCoa = $product?->inventoryCoa?->exists ? $product->inventoryCoa : $defaultInventoryCoa;
-            $cogsCoa = $product?->cogsCoa?->exists ? $product->cogsCoa : $defaultCogsCoa;
+            $goodsDeliveryCoa = $product?->goodsDeliveryCoa?->exists ? $product->goodsDeliveryCoa : $defaultGoodsDeliveryCoa;
 
-            if (! $inventoryCoa || ! $cogsCoa) {
+            if (! $inventoryCoa || ! $goodsDeliveryCoa) {
                 continue;
             }
 
-            $debitTotals[$cogsCoa->id]['coa'] = $cogsCoa;
-            $debitTotals[$cogsCoa->id]['amount'] = ($debitTotals[$cogsCoa->id]['amount'] ?? 0) + $lineAmount;
+            $debitTotals[$goodsDeliveryCoa->id]['coa'] = $goodsDeliveryCoa;
+            $debitTotals[$goodsDeliveryCoa->id]['amount'] = ($debitTotals[$goodsDeliveryCoa->id]['amount'] ?? 0) + $lineAmount;
 
             $creditTotals[$inventoryCoa->id]['coa'] = $inventoryCoa;
             $creditTotals[$inventoryCoa->id]['amount'] = ($creditTotals[$inventoryCoa->id]['amount'] ?? 0) + $lineAmount;
         }
 
         if (empty($debitTotals) || empty($creditTotals)) {
-            return ['status' => 'skipped', 'message' => 'No journal entries generated'];
+            // nothing to post, continue with stock movements only
+            $entries = [];
+        } else {
+            $plannedEntries = [];
+
+            foreach ($debitTotals as $debitData) {
+                $plannedEntries[] = [
+                    'coa_id' => $debitData['coa']->id,
+                    'date' => $date,
+                    'reference' => $deliveryOrder->do_number,
+                    'description' => 'Delivery Order - Goods in transit for ' . $deliveryOrder->do_number,
+                    'debit' => round($debitData['amount'], 2),
+                    'credit' => 0,
+                    'journal_type' => 'sales',
+                    'source_type' => DeliveryOrder::class,
+                    'source_id' => $deliveryOrder->id,
+                ];
+            }
+
+            foreach ($creditTotals as $creditData) {
+                $plannedEntries[] = [
+                    'coa_id' => $creditData['coa']->id,
+                    'date' => $date,
+                    'reference' => $deliveryOrder->do_number,
+                    'description' => 'Delivery Order - Inventory reduction for ' . $deliveryOrder->do_number,
+                    'debit' => 0,
+                    'credit' => round($creditData['amount'], 2),
+                    'journal_type' => 'sales',
+                    'source_type' => DeliveryOrder::class,
+                    'source_id' => $deliveryOrder->id,
+                ];
+            }
+
+            if (! $this->validateJournalBalance($plannedEntries)) {
+                return ['status' => 'error', 'message' => 'Journal entries are not balanced'];
+            }
+
+            $entries = [];
+            foreach ($plannedEntries as $data) {
+                $entries[] = JournalEntry::create($data);
+            }
         }
 
-        $plannedEntries = [];
+        // Create stock movements for physical inventory reduction
+        foreach ($deliveryOrder->deliveryOrderItem as $item) {
+            $qtyDelivered = max(0, $item->quantity ?? 0);
+            if ($qtyDelivered <= 0) {
+                continue;
+            }
 
-        foreach ($debitTotals as $debitData) {
-            $plannedEntries[] = [
-                'coa_id' => $debitData['coa']->id,
-                'date' => $date,
-                'reference' => $deliveryOrder->do_number,
-                'description' => 'Delivery Order - Cost of Goods Sold for ' . $deliveryOrder->do_number,
-                'debit' => round($debitData['amount'], 2),
-                'credit' => 0,
-                'journal_type' => 'sales',
-                'source_type' => DeliveryOrder::class,
-                'source_id' => $deliveryOrder->id,
-            ];
+            $product = $item->product;
+            if (!$product) {
+                continue;
+            }
+
+            // Skip if warehouse_id is null
+            if (!$deliveryOrder->warehouse_id) {
+                continue;
+            }
+
+            // Create sales stock movement to reduce physical inventory
+            $this->productService->createStockMovement(
+                product_id: $product->id,
+                warehouse_id: $deliveryOrder->warehouse_id,
+                quantity: $qtyDelivered,
+                type: 'sales',
+                date: $date,
+                notes: "Sales delivery for DO {$deliveryOrder->do_number}",
+                rak_id: $item->rak_id,
+                fromModel: $item,
+                value: $product->cost_price * $qtyDelivered
+            );
         }
 
-        foreach ($creditTotals as $creditData) {
-            $plannedEntries[] = [
-                'coa_id' => $creditData['coa']->id,
-                'date' => $date,
-                'reference' => $deliveryOrder->do_number,
-                'description' => 'Delivery Order - Inventory reduction for ' . $deliveryOrder->do_number,
-                'debit' => 0,
-                'credit' => round($creditData['amount'], 2),
-                'journal_type' => 'sales',
-                'source_type' => DeliveryOrder::class,
-                'source_id' => $deliveryOrder->id,
-            ];
-        }
-
-        if (! $this->validateJournalBalance($plannedEntries)) {
-            return ['status' => 'error', 'message' => 'Journal entries are not balanced'];
-        }
-
-        $entries = [];
-        foreach ($plannedEntries as $data) {
-            $entries[] = JournalEntry::create($data);
-        }
-
-        return ['status' => 'posted', 'entries' => $entries];
+        return ['status' => 'posted', 'entries' => []]; // Return empty entries array
     }
 
     /**

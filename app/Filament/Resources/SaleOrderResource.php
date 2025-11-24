@@ -111,7 +111,7 @@ class SaleOrderResource extends Resource
                                         array_push($items, [
                                             'product_id' => $item->product_id,
                                             'quantity' => $item->quantity,
-                                            'unit_price' => $item->unit_price,
+                                            'unit_price' => (int) $item->unit_price,
                                             'discount' => $item->discount,
                                             'tax' => $item->tax,
                                             'notes' => $item->notes,
@@ -145,7 +145,7 @@ class SaleOrderResource extends Resource
                                     foreach ($saleOrder->saleOrderItem as $item) {
                                         array_push($items, [
                                             'product_id' => $item->product_id,
-                                            'unit_price' => $item->unit_price,
+                                            'unit_price' => (int) $item->unit_price,
                                             'quantity' => $item->quantity,
                                             'discount' => $item->discount,
                                             'tax' => $item->tax,
@@ -340,7 +340,6 @@ class SaleOrderResource extends Resource
                             ->nullable(),
                         TextInput::make('total_amount')
                             ->label('Total Amount')
-                            ->indonesianMoney()
                             ->required()
                             ->disabled()
                             ->reactive()
@@ -553,8 +552,7 @@ class SaleOrderResource extends Resource
                                     ->reactive()
                                     ->afterStateUpdated(function ($set, $get, $state) {
                                         $set('subtotal',  HelperController::hitungSubtotal($get('quantity'), HelperController::parseIndonesianMoney($get('unit_price')), $get('discount'), $state, $get('tipe_pajak') ?? null));
-                                    })
-                                    ->indonesianMoney(),
+                                    }),
                                 TextInput::make('discount')
                                     ->label('Discount')
                                     ->numeric()
@@ -629,7 +627,7 @@ class SaleOrderResource extends Resource
                                             }
                                         }
                                     })
-                                    ->indonesianMoney()
+                                    
                             ])
                     ])
             ]);
@@ -692,12 +690,12 @@ class SaleOrderResource extends Resource
                 TextColumn::make('stock_status')
                     ->label('Status Stok')
                     ->badge()
-                    ->formatStateUsing(function (SaleOrder $record): string {
+                    ->state(function (SaleOrder $record): string {
                         return $record->hasInsufficientStock() ? 'KURANG STOK' : 'STOK OK';
                     })
-                        ->color(function (SaleOrder $record): string {
-                            return $record->hasInsufficientStock() ? 'warning' : 'success';
-                        })
+                    ->color(function (SaleOrder $record): string {
+                        return $record->hasInsufficientStock() ? 'warning' : 'success';
+                    })
                     ->size('sm')
                     ->weight('bold')
                     ->tooltip(function (SaleOrder $record): ?string {
@@ -802,6 +800,9 @@ class SaleOrderResource extends Resource
                         return $query;
                     })
             ])
+            ->modifyQueryUsing(function (Builder $query) {
+                return $query->with('saleOrderItem');
+            })
             ->recordClasses(function (SaleOrder $record): string {
                 return $record->hasInsufficientStock() ? 'insufficient-stock-row' : '';
             })

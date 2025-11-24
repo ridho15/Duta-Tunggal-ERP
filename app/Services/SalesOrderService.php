@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Http\Controllers\HelperController;
 use App\Models\Currency;
 use App\Models\SaleOrder;
+use App\Models\StockReservation;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -24,6 +25,17 @@ class SalesOrderService
 
     public function confirm($salesOrder)
     {
+        // Reserve stock for each item
+        foreach ($salesOrder->saleOrderItem as $item) {
+            StockReservation::create([
+                'sale_order_id' => $salesOrder->id,
+                'product_id' => $item->product_id,
+                'quantity' => $item->quantity,
+                'warehouse_id' => $item->warehouse_id,
+                'rak_id' => $item->rak_id,
+            ]);
+        }
+
         return $salesOrder->update([
             'status' => 'confirmed'
         ]);

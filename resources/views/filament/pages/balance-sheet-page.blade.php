@@ -2,6 +2,7 @@
     @php
         $data = $this->getBalanceSheetData();
         $comparison = $this->getComparisonData();
+        $multiPeriodData = $this->getMultiPeriodData();
         $drillDownData = $this->getDrillDownData();
     @endphp
 
@@ -303,10 +304,220 @@
 
         .filter-select {
             background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e");
-            background-position: right 0.75rem center;
+            background-position: right 0.5rem center;
             background-repeat: no-repeat;
-            background-size: 1rem;
+            background-size: 1.5em 1.5em;
             padding-right: 2.5rem;
+        }
+
+        /* Multi-Period Styles */
+        .multi-period-container {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .period-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .period-input {
+            flex: 1;
+        }
+
+        .remove-period-btn {
+            background: #ef4444;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 0.5rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+            transition: background-color 0.2s ease;
+        }
+
+        .remove-period-btn:hover {
+            background: #dc2626;
+        }
+
+        .add-period-btn {
+            background: #10b981;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 600;
+            transition: background-color 0.2s ease;
+        }
+
+        .add-period-btn:hover {
+            background: #059669;
+        }
+
+        /* Display Options Styles */
+        .display-options {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .option-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .option-label {
+            font-weight: 600;
+            color: #374151;
+            font-size: 0.875rem;
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .radio-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+            color: #374151;
+        }
+
+        .radio-label input[type="radio"] {
+            width: auto;
+            margin: 0;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+            color: #374151;
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+        }
+
+        /* Period Summary Styles */
+        .period-summary-group {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .period-title {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 1rem;
+            text-align: center;
+            padding: 0.5rem;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border-radius: 8px;
+        }
+
+        .period-cards {
+            gap: 1rem;
+        }
+
+        /* Period Section Styles */
+        .period-section {
+            margin-bottom: 3rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .period-header {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            color: white;
+            padding: 1.5rem 2rem;
+            font-weight: 700;
+            font-size: 1.25rem;
+            text-align: center;
+            margin: 0;
+        }
+
+        /* Comparison Section Styles */
+        .comparison-section {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            border: 2px solid #0ea5e9;
+            border-radius: 12px;
+        }
+
+        .comparison-header {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: #0c4a6e;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+
+        .comparison-item {
+            background: white;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid #e0f2fe;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+        }
+
+        .comparison-label {
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 0.5rem;
+        }
+
+        .comparison-values {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .current-value {
+            font-weight: 700;
+            color: #1f2937;
+            font-size: 1.1rem;
+        }
+
+        .comparison-value {
+            color: #6b7280;
+            font-size: 0.9rem;
+        }
+
+        .difference {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .difference.positive {
+            color: #059669;
+        }
+
+        .difference.negative {
+            color: #dc2626;
         }
 
         .action-buttons {
@@ -391,6 +602,24 @@
             0% { background-position: 200% 0; }
             100% { background-position: -200% 0; }
         }
+
+        /* Focus States for Form Inputs - focus: border-color: ring */
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+            ring: 2px;
+            ring-color: rgba(59, 130, 246, 0.2);
+        }
+
+        .filter-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+            ring: 2px;
+            ring-color: rgba(59, 130, 246, 0.2);
+        }
     </style>
 
     <div class="print-header">
@@ -406,11 +635,38 @@
     <!-- Filter Section -->
     <div class="filter-section no-print">
         <div class="filter-grid">
-            <div class="filter-group">
+            <!-- Single Date Mode -->
+            <div class="filter-group" x-show="!$wire.use_multi_period">
                 <label class="filter-label">📅 Tanggal Neraca</label>
                 <input type="date"
                        wire:model="as_of_date"
                        class="filter-input">
+            </div>
+
+            <!-- Multi-Period Mode -->
+            <div class="filter-group" x-show="$wire.use_multi_period">
+                <label class="filter-label">📊 Periode Multi</label>
+                <div class="multi-period-container">
+                    @foreach($selected_periods as $index => $period)
+                        <div class="period-item">
+                            <input type="date"
+                                   wire:model="selected_periods.{{ $index }}"
+                                   wire:change="updatePeriod({{ $index }}, $event.target.value)"
+                                   class="filter-input period-input">
+                            <button type="button"
+                                    wire:click="removePeriod({{ $index }})"
+                                    class="remove-period-btn"
+                                    x-show="$wire.selected_periods.length > 1">
+                                ❌
+                            </button>
+                        </div>
+                    @endforeach
+                    <button type="button"
+                            wire:click="addPeriod"
+                            class="add-period-btn">
+                        ➕ Tambah Periode
+                    </button>
+                </div>
             </div>
 
             <div class="filter-group">
@@ -425,21 +681,50 @@
             </div>
 
             <div class="filter-group">
-                <label class="filter-label">⚙️ Opsi</label>
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <input type="checkbox"
-                           wire:model.live="show_comparison"
-                           class="filter-input"
-                           style="width: auto; margin: 0;">
-                    <span style="font-size: 0.875rem; color: #374151;">Bandingkan periode</span>
-                </div>
+                <label class="filter-label">⚙️ Opsi Tampilan</label>
+                <div class="display-options">
+                    <div class="option-group">
+                        <label class="option-label">Mode Periode:</label>
+                        <div class="radio-group">
+                            <label class="radio-label">
+                                <input type="radio" wire:model.live="use_multi_period" value="0">
+                                <span>Single Periode</span>
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" wire:model.live="use_multi_period" value="1">
+                                <span>Multi Periode</span>
+                            </label>
+                        </div>
+                    </div>
 
-                @if($show_comparison)
-                    <input type="date"
-                           wire:model="comparison_date"
-                           class="filter-input"
-                           style="margin-top: 0.5rem;">
-                @endif
+                    <div class="option-group">
+                        <label class="option-label">Level Tampilan:</label>
+                        <select wire:model.live="display_level" class="filter-input filter-select">
+                            <option value="all">📋 Semua Akun</option>
+                            <option value="parent_only">🏠 Hanya Akun Induk</option>
+                            <option value="totals_only">💰 Hanya Total</option>
+                        </select>
+                    </div>
+
+                    <div class="option-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" wire:model.live="show_zero_balance">
+                            <span>📊 Tampilkan Saldo 0</span>
+                        </label>
+                    </div>
+
+                    <div class="option-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" wire:model.live="show_comparison" x-show="!$wire.use_multi_period">
+                            <span>🔄 Bandingkan Periode</span>
+                        </label>
+                        <input type="date"
+                               wire:model="comparison_date"
+                               class="filter-input"
+                               x-show="$wire.show_comparison && !$wire.use_multi_period"
+                               style="margin-top: 0.5rem;">
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -472,346 +757,98 @@
 
     <!-- Summary Cards -->
     <div class="summary-grid no-print" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
-        <div class="summary-card">
-            <div class="summary-icon assets-icon">
-                💰
+        @if($use_multi_period && !empty($multiPeriodData))
+            @foreach($multiPeriodData as $period => $periodData)
+                <div class="period-summary-group">
+                    <h3 class="period-title">{{ \Carbon\Carbon::parse($period)->format('M Y') }}</h3>
+                    <div class="period-cards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+                        <div class="summary-card">
+                            <div class="summary-icon assets-icon">💰</div>
+                            <div class="summary-label">Total Aset</div>
+                            <div class="summary-value text-green-600">
+                                Rp {{ number_format($periodData['total_assets'], 0, ',', '.') }}
+                            </div>
+                        </div>
+                        <div class="summary-card">
+                            <div class="summary-icon liabilities-icon">💰</div>
+                            <div class="summary-label">Total Kewajiban</div>
+                            <div class="summary-value text-yellow-600">
+                                Rp {{ number_format($periodData['total_liabilities'], 0, ',', '.') }}
+                            </div>
+                        </div>
+                        <div class="summary-card">
+                            <div class="summary-icon equity-icon">🏛️</div>
+                            <div class="summary-label">Total Ekuitas</div>
+                            <div class="summary-value text-blue-600">
+                                Rp {{ number_format($periodData['total_equity'], 0, ',', '.') }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+        @else
+            <div class="summary-card">
+                <div class="summary-icon assets-icon">
+                    💰
+                </div>
+                <div class="summary-label">Total Aset</div>
+                <div class="summary-value text-green-600">
+                    Rp {{ number_format($data['total_assets'], 0, ',', '.') }}
+                </div>
             </div>
-            <div class="summary-label">Total Aset</div>
-            <div class="summary-value text-green-600">
-                Rp {{ number_format($data['total_assets'], 0, ',', '.') }}
-            </div>
-        </div>
 
-        <div class="summary-card">
-            <div class="summary-icon liabilities-icon">
-                📊
+            <div class="summary-card">
+                <div class="summary-icon liabilities-icon">
+                    📊
+                </div>
+                <div class="summary-label">Total Kewajiban</div>
+                <div class="summary-value text-yellow-600">
+                    Rp {{ number_format($data['total_liabilities'], 0, ',', '.') }}
+                </div>
             </div>
-            <div class="summary-label">Total Kewajiban</div>
-            <div class="summary-value text-yellow-600">
-                Rp {{ number_format($data['total_liabilities'], 0, ',', '.') }}
-            </div>
-        </div>
 
-        <div class="summary-card">
-            <div class="summary-icon equity-icon">
-                🏛️
+            <div class="summary-card">
+                <div class="summary-icon equity-icon">
+                    🏛️
+                </div>
+                <div class="summary-label">Total Ekuitas</div>
+                <div class="summary-value text-blue-600">
+                    Rp {{ number_format($data['total_equity'], 0, ',', '.') }}
+                </div>
             </div>
-            <div class="summary-label">Total Ekuitas</div>
-            <div class="summary-value text-blue-600">
-                Rp {{ number_format($data['total_equity'], 0, ',', '.') }}
-            </div>
-        </div>
 
-        <div class="summary-card">
-            <div class="summary-icon ratio-icon">
-                📈
+            <div class="summary-card">
+                <div class="summary-icon ratio-icon">
+                    📈
+                </div>
+                <div class="summary-label">Rasio Lancar</div>
+                <div class="summary-value text-purple-600">
+                    {{ number_format($data['current_assets']['total'] / max($data['current_liabilities']['total'], 1), 2) }}
+                </div>
             </div>
-            <div class="summary-label">Rasio Lancar</div>
-            <div class="summary-value text-purple-600">
-                {{ number_format($data['current_assets']['total'] / max($data['current_liabilities']['total'], 1), 2) }}
-            </div>
-        </div>
+        @endif
     </div>
 
     <!-- Balance Sheet Table -->
     <div class="modern-card balance-sheet-table" style="padding: 2rem;">
-        
-        <!-- ASSETS Section -->
-        <div class="section-header assets">
-            🏦 ASET (ASSETS)
-        </div>
-        
-        <!-- Current Assets -->
-        <div class="subsection-header">
-            💵 Aset Lancar (Current Assets)
-        </div>
-        @foreach($data['current_assets']['accounts'] as $account)
-            <div class="account-row">
-                <div class="account-name">
-                    <span class="account-code">{{ $account->kode }}</span>
-                    {{ $account->nama }}
-                </div>
-                <div class="account-balance"
-                     wire:click="showAccountDetails({{ $account->id }})"
-                     title="Klik untuk detail transaksi">
-                    Rp {{ number_format($account->balance, 0, ',', '.') }}
-                </div>
-            </div>
-        @endforeach
-        <div class="subtotal-row">
-            <div>💰 Total Aset Lancar</div>
-            <div>Rp {{ number_format($data['current_assets']['total'], 0, ',', '.') }}</div>
-        </div>
-        
-        <!-- Fixed Assets -->
-        <div class="subsection-header">
-            🏢 Aset Tetap (Fixed Assets)
-        </div>
-        @foreach($data['fixed_assets']['accounts'] as $account)
-            <div class="account-row">
-                <div class="account-name">
-                    <span class="account-code">{{ $account->kode }}</span>
-                    {{ $account->nama }}
-                </div>
-                <div class="account-balance"
-                     wire:click="showAccountDetails({{ $account->id }})"
-                     title="Klik untuk detail transaksi">
-                    Rp {{ number_format($account->balance, 0, ',', '.') }}
-                </div>
-            </div>
-        @endforeach
-        <div class="subtotal-row">
-            <div>🏗️ Total Aset Tetap</div>
-            <div>Rp {{ number_format($data['fixed_assets']['total'], 0, ',', '.') }}</div>
-        </div>
-        
-        <!-- Contra Assets (Accumulated Depreciation) -->
-        @if($data['contra_assets']['accounts']->count() > 0)
-            <div class="subsection-header">
-                📉 Akumulasi Penyusutan (Accumulated Depreciation)
-            </div>
-            @foreach($data['contra_assets']['accounts'] as $account)
-                <div class="account-row">
-                    <div class="account-name">
-                        <span class="account-code">{{ $account->kode }}</span>
-                        {{ $account->nama }}
-                    </div>
-                    <div class="account-balance negative"
-                         wire:click="showAccountDetails({{ $account->id }})"
-                         title="Klik untuk detail transaksi">
-                        (Rp {{ number_format($account->balance, 0, ',', '.') }})
-                    </div>
+        @if($use_multi_period && !empty($multiPeriodData))
+            <!-- Multi-Period Display -->
+            @foreach($multiPeriodData as $period => $periodData)
+                <div class="period-section">
+                    <h2 class="period-header">{{ \Carbon\Carbon::parse($period)->format('F Y') }}</h2>
+                    @include('filament.pages.partials.balance-sheet-table', ['data' => $periodData, 'show_comparison' => false, 'comparison' => null])
                 </div>
             @endforeach
-            <div class="subtotal-row">
-                <div>📊 Total Akumulasi Penyusutan</div>
-                <div class="negative">(Rp {{ number_format($data['contra_assets']['total'], 0, ',', '.') }})</div>
-            </div>
+        @else
+            <!-- Single Period Display -->
+            @include('filament.pages.partials.balance-sheet-table', ['data' => $data, 'show_comparison' => $show_comparison, 'comparison' => $comparison ?? null])
         @endif
-        
-        <!-- Total Assets -->
-        <div class="total-row">
-            <div>🏦 TOTAL ASET</div>
-            <div>Rp {{ number_format($data['total_assets'], 0, ',', '.') }}</div>
-        </div>
-        
-        <!-- LIABILITIES Section -->
-        <div class="section-header liabilities">
-            📋 KEWAJIBAN (LIABILITIES)
-        </div>
-        
-        <!-- Current Liabilities -->
-        <div class="subsection-header">
-            💳 Kewajiban Lancar (Current Liabilities)
-        </div>
-        @foreach($data['current_liabilities']['accounts'] as $account)
-            <div class="account-row">
-                <div class="account-name">
-                    <span class="account-code">{{ $account->kode }}</span>
-                    {{ $account->nama }}
-                </div>
-                <div class="account-balance"
-                     wire:click="showAccountDetails({{ $account->id }})"
-                     title="Klik untuk detail transaksi">
-                    Rp {{ number_format($account->balance, 0, ',', '.') }}
-                </div>
-            </div>
-        @endforeach
-        <div class="subtotal-row">
-            <div>💰 Total Kewajiban Lancar</div>
-            <div>Rp {{ number_format($data['current_liabilities']['total'], 0, ',', '.') }}</div>
-        </div>
-        
-        <!-- Long-term Liabilities -->
-        <div class="subsection-header">
-            📈 Kewajiban Jangka Panjang (Long-term Liabilities)
-        </div>
-        @foreach($data['long_term_liabilities']['accounts'] as $account)
-            <div class="account-row">
-                <div class="account-name">
-                    <span class="account-code">{{ $account->kode }}</span>
-                    {{ $account->nama }}
-                </div>
-                <div class="account-balance"
-                     wire:click="showAccountDetails({{ $account->id }})"
-                     title="Klik untuk detail transaksi">
-                    Rp {{ number_format($account->balance, 0, ',', '.') }}
-                </div>
-            </div>
-        @endforeach
-        <div class="subtotal-row">
-            <div>🏦 Total Kewajiban Jangka Panjang</div>
-            <div>Rp {{ number_format($data['long_term_liabilities']['total'], 0, ',', '.') }}</div>
-        </div>
-        
-        <!-- Total Liabilities -->
-        <div class="total-row">
-            <div>📊 TOTAL KEWAJIBAN</div>
-            <div>Rp {{ number_format($data['total_liabilities'], 0, ',', '.') }}</div>
-        </div>
-        
-        <!-- EQUITY Section -->
-        <div class="section-header equity">
-            🏛️ EKUITAS (EQUITY)
-        </div>
-        
-        @foreach($data['equity']['accounts'] as $account)
-            <div class="account-row">
-                <div class="account-name">
-                    <span class="account-code">{{ $account->kode }}</span>
-                    {{ $account->nama }}
-                </div>
-                <div class="account-balance"
-                     wire:click="showAccountDetails({{ $account->id }})"
-                     title="Klik untuk detail transaksi">
-                    Rp {{ number_format($account->balance, 0, ',', '.') }}
-                </div>
-            </div>
-        @endforeach
-        
-        <!-- Retained Earnings -->
-        <div class="account-row">
-            <div class="account-name">
-                <span class="account-code">RE</span>
-                Laba Ditahan (Retained Earnings)
-            </div>
-            <div class="account-balance">
-                Rp {{ number_format($data['retained_earnings'], 0, ',', '.') }}
-            </div>
-        </div>
-        
-        <!-- Total Equity -->
-        <div class="total-row">
-            <div>🏛️ TOTAL EKUITAS</div>
-            <div>Rp {{ number_format($data['total_equity'], 0, ',', '.') }}</div>
-        </div>
-        
-        <!-- Total Liabilities + Equity -->
-        <div class="total-row" style="margin-top: 2rem; border-top: 4px double #374151; background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: white;">
-            <div>⚖️ TOTAL KEWAJIBAN & EKUITAS</div>
-            <div>Rp {{ number_format($data['total_liabilities_and_equity'], 0, ',', '.') }}</div>
-        </div>
-        
-        <!-- Balance Check -->
-        <div class="balance-check {{ $data['is_balanced'] ? 'balanced' : 'unbalanced' }}">
-            @if($data['is_balanced'])
-                ✅ <strong>Neraca Seimbang</strong> - Aset = Kewajiban + Ekuitas
-            @else
-                ⚠️ <strong>Neraca Tidak Seimbang!</strong> Selisih: Rp {{ number_format(abs($data['difference']), 0, ',', '.') }}
-            @endif
-        </div>
     </div>
 
-    <!-- Comparison Section -->
-    @if($show_comparison && $comparison)
-        <div class="mt-8 bg-white p-6 rounded-lg shadow no-print">
-            <h3 class="text-lg font-bold mb-4">Perbandingan Tanggal</h3>
-            <p class="text-sm text-gray-600 mb-4">
-                {{ \Carbon\Carbon::parse($this->as_of_date)->format('d M Y') }} vs 
-                {{ \Carbon\Carbon::parse($this->comparison_date)->format('d M Y') }}
-            </p>
-            
-            <div class="overflow-x-auto">
-                <table class="w-full">
-                    <thead>
-                        <tr class="bg-gray-100">
-                            <th class="px-4 py-2 text-left">Keterangan</th>
-                            <th class="px-4 py-2 text-right">{{ \Carbon\Carbon::parse($this->as_of_date)->format('d M Y') }}</th>
-                            <th class="px-4 py-2 text-right">{{ \Carbon\Carbon::parse($this->comparison_date)->format('d M Y') }}</th>
-                            <th class="px-4 py-2 text-right">Perubahan</th>
-                            <th class="px-4 py-2 text-right">%</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr class="border-b bg-blue-50">
-                            <td class="px-4 py-2 font-semibold">Aset Lancar</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['current_assets']['current'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['current_assets']['previous'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right {{ $comparison['current_assets']['change'] >= 0 ? 'text-green-600' : 'text-red-600' }}">
-                                Rp {{ number_format($comparison['current_assets']['change'], 0, ',', '.') }}
-                            </td>
-                            <td class="px-4 py-2 text-right {{ $comparison['current_assets']['percentage'] >= 0 ? 'text-green-600' : 'text-red-600' }}">
-                                {{ number_format($comparison['current_assets']['percentage'], 2) }}%
-                            </td>
-                        </tr>
-                        <tr class="border-b bg-blue-50">
-                            <td class="px-4 py-2 font-semibold">Aset Tetap</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['fixed_assets']['current'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['fixed_assets']['previous'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right {{ $comparison['fixed_assets']['change'] >= 0 ? 'text-green-600' : 'text-red-600' }}">
-                                Rp {{ number_format($comparison['fixed_assets']['change'], 0, ',', '.') }}
-                            </td>
-                            <td class="px-4 py-2 text-right {{ $comparison['fixed_assets']['percentage'] >= 0 ? 'text-green-600' : 'text-red-600' }}">
-                                {{ number_format($comparison['fixed_assets']['percentage'], 2) }}%
-                            </td>
-                        </tr>
-                        <tr class="border-b font-bold bg-blue-100">
-                            <td class="px-4 py-2">Total Aset</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['total_assets']['current'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['total_assets']['previous'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right {{ $comparison['total_assets']['change'] >= 0 ? 'text-green-600' : 'text-red-600' }}">
-                                Rp {{ number_format($comparison['total_assets']['change'], 0, ',', '.') }}
-                            </td>
-                            <td class="px-4 py-2 text-right {{ $comparison['total_assets']['percentage'] >= 0 ? 'text-green-600' : 'text-red-600' }}">
-                                {{ number_format($comparison['total_assets']['percentage'], 2) }}%
-                            </td>
-                        </tr>
-                        
-                        <tr class="border-b bg-yellow-50">
-                            <td class="px-4 py-2 font-semibold">Kewajiban Lancar</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['current_liabilities']['current'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['current_liabilities']['previous'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right {{ $comparison['current_liabilities']['change'] >= 0 ? 'text-red-600' : 'text-green-600' }}">
-                                Rp {{ number_format($comparison['current_liabilities']['change'], 0, ',', '.') }}
-                            </td>
-                            <td class="px-4 py-2 text-right {{ $comparison['current_liabilities']['percentage'] >= 0 ? 'text-red-600' : 'text-green-600' }}">
-                                {{ number_format($comparison['current_liabilities']['percentage'], 2) }}%
-                            </td>
-                        </tr>
-                        <tr class="border-b bg-yellow-50">
-                            <td class="px-4 py-2 font-semibold">Kewajiban Jangka Panjang</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['long_term_liabilities']['current'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['long_term_liabilities']['previous'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right {{ $comparison['long_term_liabilities']['change'] >= 0 ? 'text-red-600' : 'text-green-600' }}">
-                                Rp {{ number_format($comparison['long_term_liabilities']['change'], 0, ',', '.') }}
-                            </td>
-                            <td class="px-4 py-2 text-right {{ $comparison['long_term_liabilities']['percentage'] >= 0 ? 'text-red-600' : 'text-green-600' }}">
-                                {{ number_format($comparison['long_term_liabilities']['percentage'], 2) }}%
-                            </td>
-                        </tr>
-                        <tr class="border-b font-bold bg-yellow-100">
-                            <td class="px-4 py-2">Total Kewajiban</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['total_liabilities']['current'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['total_liabilities']['previous'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right {{ $comparison['total_liabilities']['change'] >= 0 ? 'text-red-600' : 'text-green-600' }}">
-                                Rp {{ number_format($comparison['total_liabilities']['change'], 0, ',', '.') }}
-                            </td>
-                            <td class="px-4 py-2 text-right {{ $comparison['total_liabilities']['percentage'] >= 0 ? 'text-red-600' : 'text-green-600' }}">
-                                {{ number_format($comparison['total_liabilities']['percentage'], 2) }}%
-                            </td>
-                        </tr>
-                        
-                        <tr class="border-b font-bold bg-green-100">
-                            <td class="px-4 py-2">Total Ekuitas</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['total_equity']['current'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right">Rp {{ number_format($comparison['total_equity']['previous'], 0, ',', '.') }}</td>
-                            <td class="px-4 py-2 text-right {{ $comparison['total_equity']['change'] >= 0 ? 'text-green-600' : 'text-red-600' }}">
-                                Rp {{ number_format($comparison['total_equity']['change'], 0, ',', '.') }}
-                            </td>
-                            <td class="px-4 py-2 text-right {{ $comparison['total_equity']['percentage'] >= 0 ? 'text-green-600' : 'text-red-600' }}">
-                                {{ number_format($comparison['total_equity']['percentage'], 2) }}%
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    @endif
-
     <!-- Drill-down Modal -->
-    @if($show_drill_down && $drillDownData)
-        <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 no-print"
-             wire:click="closeDrillDown">
+    @if($show_drill_down)
+        <div wire:click="closeDrillDown"
+             class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
             <div class="bg-white rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-y-auto m-4"
                  wire:click.stop>
                 

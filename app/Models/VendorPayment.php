@@ -25,11 +25,19 @@ class VendorPayment extends Model
         'diskon',
         'payment_adjustment',
         'status', //'Draft', 'Partial', 'Paid'
+        'is_import_payment',
+        'ppn_import_amount',
+        'pph22_amount',
+        'bea_masuk_amount',
     ];
 
     protected $casts = [
         'selected_invoices' => 'array',
         'invoice_receipts' => 'array',
+        'ppn_import_amount' => 'float',
+        'pph22_amount' => 'float',
+        'bea_masuk_amount' => 'float',
+        'is_import_payment' => 'boolean',
     ];
 
     public function invoice()

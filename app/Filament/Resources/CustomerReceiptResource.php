@@ -287,7 +287,8 @@ class CustomerReceiptResource extends Resource
                                     ->validationMessages([
                                         'required' => 'COA belum dipilih'
                                     ])
-                                    ->required(),
+                                    ->required(fn ($get) => $get('payment_method') !== 'Deposit')
+                                    ->hidden(fn ($get) => $get('payment_method') === 'Deposit'),
                             ]),
 
                         // Notes and Payment Method Section

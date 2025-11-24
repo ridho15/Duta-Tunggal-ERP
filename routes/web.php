@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
 use App\Livewire\Settings\Profile;
 use App\Livewire\Settings\Password;
 use App\Livewire\Settings\Appearance;
@@ -47,6 +48,12 @@ Route::middleware('auth')->group(function () {
 Route::get('/login', function () {
     return redirect('/admin');
 })->name('login');
+
+// Provide a logout route for testing compatibility
+Route::post('/logout', function () {
+    Auth::logout();
+    return redirect('/admin');
+})->name('logout');
 
 // Let Filament register its own /admin dashboard route. Previously we
 // added a compatibility redirect here but it accidentally redirected to
