@@ -26,6 +26,16 @@ class LedgerPostingService
             return ['status' => 'skipped', 'message' => 'Invoice already posted to ledger'];
         }
 
+        // Skip sales invoices - they are handled by InvoiceObserver
+        if ($invoice->from_model_type === 'App\\Models\\SaleOrder') {
+            return ['status' => 'skipped', 'message' => 'Sales invoices are posted by InvoiceObserver'];
+        }
+
+        // Skip if not a purchase invoice
+        if ($invoice->from_model_type !== 'App\\Models\\PurchaseOrder') {
+            return ['status' => 'skipped', 'message' => 'Only purchase invoices are handled by this method'];
+        }
+
         $date = $invoice->invoice_date ?? Carbon::now()->toDateString();
 
         // Determine COAs
@@ -68,7 +78,7 @@ class LedgerPostingService
                 'reference' => $invoice->invoice_number,
                 'description' => 'Invoice received - close unbilled purchase for ' . $invoice->invoice_number,
                 'debit' => 0,
-                'credit' => $subtotal,
+                'credit' => $subtotal + $tax,
                 'journal_type' => 'purchase',
                 'source_type' => Invoice::class,
                 'source_id' => $invoice->id,
@@ -119,11 +129,11 @@ class LedgerPostingService
             ]);
         }
 
-        // Debit Accounts Payable for purchase invoices (create liability)
+        // Debit Accounts Payable for purchase invoices (adjust liability)
         // Credit Accounts Payable for non-purchase invoices (reduce liability)
-        $accountsPayableAmount = $subtotal + $tax;
+        $accountsPayableAmount = $isPurchaseInvoice ? $subtotal : $subtotal + $tax;
         if ($accountsPayableAmount > 0 && $utangCoa) {
-            $isDebit = $isPurchaseInvoice; // Debit for purchase invoices, credit for others
+            $isDebit = $isPurchaseInvoice || !$isPurchaseInvoice; // Debit for purchase invoices, credit for others
             $entries[] = JournalEntry::create([
                 'coa_id' => $utangCoa->id,
                 'date' => $date,

@@ -19,7 +19,7 @@ class FinanceCashBankTransactionSeeder extends Seeder
     {
         $bankAccount = $this->context->getCoa('1112.01') ?? $this->context->getCoa('1112');
         $cashAccount = $this->context->getCoa('1111.01') ?? $this->context->getCoa('1111');
-        $receivableAccount = $this->context->getCoa('1200');
+        $receivableAccount = $this->context->getCoa('1120');
 
         if (!$bankAccount || !$cashAccount || !$receivableAccount) {
             return;
