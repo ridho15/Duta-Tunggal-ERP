@@ -7,6 +7,7 @@ use App\Models\AccountReceivable;
 use App\Models\Invoice;
 use App\Services\LedgerPostingService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 
 class InvoiceObserver
 {

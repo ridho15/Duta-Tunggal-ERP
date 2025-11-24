@@ -53,4 +53,15 @@ class PurchaseOrderItem extends Model
     {
         return $this->belongsTo(Currency::class, 'currency_id')->withDefault();
     }
+
+    public function getQuantityAttribute($value)
+    {
+        if (is_null($value)) {
+            return $value;
+        }
+
+        $float = (float) $value;
+
+        return $float == (int) $float ? (int) $float : $float;
+    }
 }

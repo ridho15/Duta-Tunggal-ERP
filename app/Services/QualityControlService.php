@@ -89,43 +89,9 @@ class QualityControlService
     public function completeQualityControl($qualityControl, $data)
     {
         $productService = app(ProductService::class);
-        // Only create stock movement immediately when QC is attached to a PurchaseReceiptItem
-        // (existing flow). When QC originates from a PurchaseOrderItem (QC-before-receipt)
-        // we defer inventory posting until receipt is created.
         if ($qualityControl->passed_quantity > 0 && $qualityControl->from_model_type === \App\Models\PurchaseReceiptItem::class) {
-            $value = null;
-            $meta = [];
-
-            $purchaseReceiptItem = $qualityControl->fromModel;
-            $unitCost = optional($purchaseReceiptItem->purchaseOrderItem)->unit_price ?? (float) ($purchaseReceiptItem->product->cost_price ?? 0);
-            $value = round($unitCost * $qualityControl->passed_quantity, 2);
-
-            $meta = array_filter([
-                'source' => 'purchase_receipt',
-                'purchase_receipt_id' => $purchaseReceiptItem->purchase_receipt_id,
-                'purchase_receipt_item_id' => $purchaseReceiptItem->id,
-                'unit_cost' => $unitCost,
-                'currency' => optional(optional($purchaseReceiptItem->purchaseOrderItem)->currency)->code,
-                'purchase_order_item_id' => optional($purchaseReceiptItem->purchaseOrderItem)->id,
-                'receipt_number' => optional($purchaseReceiptItem->purchaseReceipt)->receipt_number,
-            ]);
-
-            $productService->createStockMovement(
-                $qualityControl->product_id,
-                $qualityControl->warehouse_id,
-                $qualityControl->passed_quantity,
-                'purchase_in',
-                Carbon::now(),
-                $qualityControl->notes,
-                $qualityControl->rak_id,
-                $qualityControl,
-                $value,
-                $meta
-            );
+            \Illuminate\Support\Facades\Log::info('QC completed: deferring stock posting until Masuk Stock', ['qc_id' => $qualityControl->id, 'purchase_receipt_item_id' => optional($qualityControl->fromModel)->id]);
         }
-
-        // For QC from PurchaseOrderItem, stock movement will be created when receipt is made
-        // This ensures proper sequencing: QC → Receipt → Stock Inbound
 
         if ($qualityControl->rejected_quantity > 0) {
             $returnProductService = app(ReturnProductService::class);
@@ -177,26 +143,27 @@ class QualityControlService
         // If QC originated from a PurchaseOrderItem (new QC-before-receipt flow),
         // create PurchaseReceipt/Item from QC, create temporary procurement journal,
         // then post inventory for that created receipt item.
-        if ($qualityControl->from_model_type === \App\Models\PurchaseOrderItem::class) {
-            \Illuminate\Support\Facades\Log::info('QC from PurchaseOrderItem detected, creating receipt from QC');
-            // QC originated from PO item (QC-before-receipt flow):
-            // - create PurchaseReceipt + PurchaseReceiptItem from QC
-            // - create temporary procurement journal for the created receipt item (handled in createReceiptFromQC)
-            // - do NOT post inventory here; inventory posting is deferred to when the PurchaseReceipt is posted
-            $purchaseReceiptService = app(\App\Services\PurchaseReceiptService::class);
+        // NOTE: This code has been removed as per user request to prevent creating new data from quality control completion.
+        // if ($qualityControl->from_model_type === \App\Models\PurchaseOrderItem::class) {
+        //     \Illuminate\Support\Facades\Log::info('QC from PurchaseOrderItem detected, creating receipt from QC');
+        //     // QC originated from PO item (QC-before-receipt flow):
+        //     // - create PurchaseReceipt + PurchaseReceiptItem from QC
+        //     // - create temporary procurement journal for the created receipt item (handled in createReceiptFromQC)
+        //     // - do NOT post inventory here; inventory posting is deferred to when the PurchaseReceipt is posted
+        //     $purchaseReceiptService = app(\App\Services\PurchaseReceiptService::class);
 
-            // Create receipt and receipt item from QC (this will create the temporary procurement journal)
-            $receiptItem = $purchaseReceiptService->createReceiptFromQC($qualityControl);
+        //     // Create receipt and receipt item from QC (this will create the temporary procurement journal)
+        //     $receiptItem = $purchaseReceiptService->createReceiptFromQC($qualityControl);
 
-            if ($receiptItem) {
-                // Update receipt status based on QC items (helper on model)
-                try {
-                    $receiptItem->purchaseReceipt->updateStatusBasedOnQCItems();
-                } catch (\Throwable $e) {
-                    // ignore errors here; receipt/status update is best-effort
-                }
-            }
-        }
+        //     if ($receiptItem) {
+        //         // Update receipt status based on QC items (helper on model)
+        //         try {
+        //             $receiptItem->purchaseReceipt->updateStatusBasedOnQCItems();
+        //         } catch (\Throwable $e) {
+        //             // ignore errors here; receipt/status update is best-effort
+        //         }
+        //     }
+        // }
     }
 
     public function checkPenerimaanBarang($qualityControl)

@@ -11,6 +11,7 @@ use App\Models\PurchaseReceipt;
 use App\Models\Deposit;
 use App\Models\Supplier;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use App\Traits\JournalValidationTrait;
 
 class LedgerPostingService
@@ -23,11 +24,13 @@ class LedgerPostingService
     {
         // prevent duplicate posting
         if (JournalEntry::where('source_type', Invoice::class)->where('source_id', $invoice->id)->exists()) {
+            Log::info('Invoice already posted, skipping', ['invoice_id' => $invoice->id]);
             return ['status' => 'skipped', 'message' => 'Invoice already posted to ledger'];
         }
 
         // Skip sales invoices - they are handled by InvoiceObserver
         if ($invoice->from_model_type === 'App\\Models\\SaleOrder') {
+            Log::info('Skipping sales invoice');
             return ['status' => 'skipped', 'message' => 'Sales invoices are posted by InvoiceObserver'];
         }
 
@@ -202,7 +205,7 @@ class LedgerPostingService
         }
 
         $date = $payment->payment_date ?? Carbon::now()->toDateString();
-        $details = $payment->vendorPaymentDetail()->with('coa')->get();
+        $details = $payment->vendorPaymentDetail()->get();
 
         $total = (float) ($details->sum('amount') ?: $payment->total_payment);
 
@@ -282,13 +285,17 @@ class LedgerPostingService
 
                 $coa = $coaKey === 'default'
                     ? $defaultBankCoa
-                    : $group->first()->coa;
+                    : ChartOfAccount::find($group->first()->coa_id);
 
                 if (!$coa) {
                     $coa = $defaultBankCoa;
                 }
 
                 if (!$coa) {
+                    Log::error('No COA found for payment group', [
+                        'coaKey' => $coaKey,
+                        'group' => $group->toArray()
+                    ]);
                     continue;
                 }
 
@@ -304,18 +311,28 @@ class LedgerPostingService
                     'source_id' => $payment->id,
                 ]);
             }
-        } elseif ($cashBankAmount > 0 && $defaultBankCoa) {
-            $entries[] = JournalEntry::create([
-                'coa_id' => $defaultBankCoa->id,
-                'date' => $date,
-                'reference' => 'PAY-' . ($payment->id ?? 'N/A'),
-                'description' => 'Bank/Cash for payment id ' . $payment->id,
-                'debit' => 0,
-                'credit' => $cashBankAmount,
-                'journal_type' => 'payment',
-                'source_type' => VendorPayment::class,
-                'source_id' => $payment->id,
-            ]);
+        } elseif ($cashBankAmount > 0) {
+            // If no details or all details are deposit, use payment's coa_id or default bank coa
+            $coa = $defaultBankCoa ?: ($payment->coa_id ? ChartOfAccount::find($payment->coa_id) : null);
+            if ($coa) {
+                $entries[] = JournalEntry::create([
+                    'coa_id' => $coa->id,
+                    'date' => $date,
+                    'reference' => 'PAY-' . ($payment->id ?? 'N/A'),
+                    'description' => 'Bank/Cash for payment id ' . $payment->id,
+                    'debit' => 0,
+                    'credit' => $cashBankAmount,
+                    'journal_type' => 'payment',
+                    'source_type' => VendorPayment::class,
+                    'source_id' => $payment->id,
+                ]);
+            } else {
+                Log::error('No COA available for payment credit entry', [
+                    'payment_id' => $payment->id,
+                    'defaultBankCoa_exists' => $defaultBankCoa ? true : false,
+                    'payment_coa_id' => $payment->coa_id
+                ]);
+            }
         }
 
         if ($payment->is_import_payment && $defaultBankCoa) {

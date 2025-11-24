@@ -101,25 +101,86 @@ class AppServiceProvider extends ServiceProvider
                     if ($state === null || $state === '') {
                         return '0';
                     }
-                    // Sanitize any trailing non-digit characters first
-                    if (is_string($state)) {
-                        $digits = preg_replace('/[^\d]/', '', $state);
-                        if ($digits === '') {
-                            return '0';
+
+                    // Normalize and parse different possible input formats:
+                    // - "100.000" (thousand separator)
+                    // - "100000.00" (dot as decimal)
+                    // - "100,000.00" or "100.000,00" (mixed separators)
+                    $str = (string) $state;
+                    // Keep only digits, dots and commas
+                    $clean = preg_replace('/[^\d\.,]/', '', $str);
+                    if ($clean === '') {
+                        return '0';
+                    }
+
+                    // If both separators present, assume '.' thousands and ',' decimal
+                    if (strpos($clean, '.') !== false && strpos($clean, ',') !== false) {
+                        $clean = str_replace('.', '', $clean); // remove thousands
+                        $clean = str_replace(',', '.', $clean); // make decimal dot
+                    } elseif (substr_count($clean, '.') > 1) {
+                        // multiple dots -> dots are thousands separators
+                        $clean = str_replace('.', '', $clean);
+                    } elseif (strpos($clean, '.') !== false) {
+                        // single dot: decide if it's thousands (last group length 3)
+                        $parts = explode('.', $clean);
+                        $last = end($parts);
+                        if (strlen($last) === 3) {
+                            // treat dot as thousands separator
+                            $clean = str_replace('.', '', $clean);
                         }
-                        return number_format((int)$digits, 0, ',', '.');
+                        // otherwise keep dot as decimal separator
+                    } elseif (strpos($clean, ',') !== false) {
+                        // only comma present: decide if it's thousands (group length 3)
+                        $parts = explode(',', $clean);
+                        $last = end($parts);
+                        if (strlen($last) === 3) {
+                            // treat comma as thousands
+                            $clean = str_replace(',', '', $clean);
+                        } else {
+                            // treat comma as decimal separator
+                            $clean = str_replace(',', '.', $clean);
+                        }
                     }
-                    if (is_numeric($state)) {
-                        return number_format((int)$state, 0, ',', '.');
-                    }
-                    return '0';
+
+                    // Parse to float then format as integer rupiah string (no decimals)
+                    $value = (float) $clean;
+                    return number_format((float)$value, 0, ',', '.');
                 })
                 ->dehydrateStateUsing(function ($state) {
                     if ($state === null || $state === '') {
                         return 0;
                     }
-                    $digits = preg_replace('/[^\d]/', '', (string)$state);
-                    return $digits === '' ? 0 : (int)$digits;
+
+                    $str = (string) $state;
+                    $clean = preg_replace('/[^\d\.,]/', '', $str);
+                    if ($clean === '') {
+                        return 0;
+                    }
+
+                    if (strpos($clean, '.') !== false && strpos($clean, ',') !== false) {
+                        $clean = str_replace('.', '', $clean);
+                        $clean = str_replace(',', '.', $clean);
+                    } elseif (substr_count($clean, '.') > 1) {
+                        $clean = str_replace('.', '', $clean);
+                    } elseif (strpos($clean, '.') !== false) {
+                        $parts = explode('.', $clean);
+                        $last = end($parts);
+                        if (strlen($last) === 3) {
+                            $clean = str_replace('.', '', $clean);
+                        }
+                    } elseif (strpos($clean, ',') !== false) {
+                        $parts = explode(',', $clean);
+                        $last = end($parts);
+                        if (strlen($last) === 3) {
+                            $clean = str_replace(',', '', $clean);
+                        } else {
+                            $clean = str_replace(',', '.', $clean);
+                        }
+                    }
+
+                    // Convert to float then round to nearest whole rupiah and return int
+                    $value = (float) $clean;
+                    return (int) round($value);
                 })
                 ->helperText('Format: 500.000 (gunakan titik sebagai pemisah ribuan)');
         });

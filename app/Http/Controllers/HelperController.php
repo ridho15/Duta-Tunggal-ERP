@@ -737,7 +737,7 @@ class HelperController extends Controller
 
         // Calculate base after discount
         $subtotal = (float)$quantity * (float)$unit_price;
-        $discountAmount = $subtotal * ((float)$discount / 100.0);
+        $discountAmount = $subtotal * ((float)$discount / 100);
         $afterDiscount = $subtotal - $discountAmount;
 
         // Use centralized tax service

@@ -153,8 +153,8 @@ class ProductResource extends Resource
                         TextInput::make('sell_price')
                             ->label('Harga Jual (Rp)')
                             ->required()
-                            ->indonesianMoney()
                             ->numeric()
+                            ->indonesianMoney()
                             ->default(0),
                         TextInput::make('biaya')
                             ->label('Biaya (Rp)')

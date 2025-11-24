@@ -290,26 +290,10 @@ class OrderRequestResource extends Resource
                                 echo $pdf->stream();
                             }, 'Order_Request_' . $record->request_number . '.pdf');
                         }),
-                    Action::make('reject')
-                        ->label('Reject')
-                        ->color('danger')
-                        ->icon('heroicon-o-x-circle')
-                        ->requiresConfirmation()
-                        ->visible(function ($record) {
-                            /** @var \App\Models\User $user */
-                            $user = Auth::user();
-                            return $user && $user->hasPermissionTo('approve order request') && $record->status == 'draft';
-                        })
-                        ->action(function ($record) {
-                            $orderRequestService = app(OrderRequestService::class);
-                            $orderRequestService->reject($record);
-                            HelperController::sendNotification(isSuccess: true, title: 'Information', message: "Order request rejected");
-                        }),
-                    Action::make('approve')
-                        ->label('Approve')
-                        ->color('success')
-                        ->icon('heroicon-o-check-badge')
-                        ->requiresConfirmation()
+                    Action::make('create_purchase_order')
+                        ->label('Create Purchase Order')
+                        ->color('primary')
+                        ->icon('heroicon-o-plus')
                         ->form([
                             Select::make('supplier_id')
                                 ->label('Supplier')
@@ -356,7 +340,7 @@ class OrderRequestResource extends Resource
                         ->visible(function ($record) {
                             /** @var \App\Models\User $user */
                             $user = Auth::user();
-                            return $user && $user->hasPermissionTo('approve order request') && $record->status == 'draft';
+                            return $user && $user->hasPermissionTo('approve order request') && $record->status == 'approved' && !$record->purchaseOrder;
                         })
                         ->action(function (array $data, $record) {
                             $orderRequestService = app(OrderRequestService::class);
@@ -365,6 +349,78 @@ class OrderRequestResource extends Resource
                             if ($purchaseOrder) {
                                 HelperController::sendNotification(isSuccess: false, title: "Information", message: "PO Number sudah digunakan !");
                                 return;
+                            }
+
+                            $orderRequestService->createPurchaseOrder($record, $data);
+                            HelperController::sendNotification(isSuccess: true, title: 'Information', message: "Purchase Order Created");
+                        }),
+                    Action::make('approve')
+                        ->label('Approve')
+                        ->color('success')
+                        ->icon('heroicon-o-check-badge')
+                        ->requiresConfirmation()
+                        ->form([
+                            \Filament\Forms\Components\Toggle::make('create_purchase_order')
+                                ->label('Buat Purchase Order?')
+                                ->default(true)
+                                ->reactive(),
+                            Select::make('supplier_id')
+                                ->label('Supplier')
+                                ->preload()
+                                ->searchable()
+                                ->options(function () {
+                                    return Supplier::select(['id', 'name', 'code'])->get()->mapWithKeys(function ($supplier) {
+                                        return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
+                                    });
+                                })
+                                ->getSearchResultsUsing(function (string $search) {
+                                    return Supplier::where('name', 'like', "%{$search}%")
+                                        ->orWhere('code', 'like', "%{$search}%")
+                                        ->limit(50)
+                                        ->get()
+                                        ->mapWithKeys(function ($supplier) {
+                                            return [$supplier->id => "({$supplier->code}) {$supplier->name}"];
+                                        });
+                                })
+                                ->default(fn ($record) => $record->supplier_id)
+                                ->required(fn (\Filament\Forms\Get $get) => $get('create_purchase_order')),
+                            TextInput::make('po_number')
+                                ->label('PO Number')
+                                ->string()
+                                ->maxLength(255)
+                                ->required(fn (\Filament\Forms\Get $get) => $get('create_purchase_order'))
+                                ->suffixAction(
+                                    FormAction::make('generatePoNumber')
+                                        ->icon('heroicon-o-arrow-path')
+                                        ->action(function ($set) {
+                                            $set('po_number', HelperController::generatePoNumber());
+                                        })
+                                ),
+                            DatePicker::make('order_date')
+                                ->label('Order Date')
+                                ->required(fn (\Filament\Forms\Get $get) => $get('create_purchase_order')),
+                            DatePicker::make('expected_date')
+                                ->label('Expected Date')
+                                ->nullable(),
+                            Textarea::make('note')
+                                ->label('Note')
+                                ->nullable()
+                        ])
+                        ->visible(function ($record) {
+                            /** @var \App\Models\User $user */
+                            $user = Auth::user();
+                            return $user && $user->hasPermissionTo('approve order request') && $record->status == 'draft';
+                        })
+                        ->action(function (array $data, $record) {
+                            $orderRequestService = app(OrderRequestService::class);
+                            
+                            if ($data['create_purchase_order']) {
+                                // Check purchase order number only if creating PO
+                                $purchaseOrder = PurchaseOrder::where('po_number', $data['po_number'])->first();
+                                if ($purchaseOrder) {
+                                    HelperController::sendNotification(isSuccess: false, title: "Information", message: "PO Number sudah digunakan !");
+                                    return;
+                                }
                             }
 
                             $orderRequestService->approve($record, $data);

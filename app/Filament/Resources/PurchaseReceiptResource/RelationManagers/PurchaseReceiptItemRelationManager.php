@@ -193,29 +193,16 @@ class PurchaseReceiptItemRelationManager extends RelationManager
                         })
                         ->requiresConfirmation()
                         ->modalHeading('Masukkan ke Stock')
-                        ->modalDescription('Tindakan ini akan memposting journal entry inventory, menambah stock, dan menandai item sebagai masuk stock.')
+                        ->modalDescription('Tindakan ini akan memposting journal entry inventory dan menambah stock.')
                         ->action(function ($record) {
                             $purchaseReceiptService = app(PurchaseReceiptService::class);
                             
-                            // Create temporary procurement journal entry first
-                            $tempResult = $purchaseReceiptService->sendItemToQualityControl($record);
-                            
-                            // Post inventory journal entries
+                            // Post inventory journal entries directly (QC already done before receipt)
                             $result = $purchaseReceiptService->postItemInventoryAfterQC($record);
                             
                             if ($result['status'] === 'posted') {
                                 // Mark item as sent to stock
                                 $record->update(['is_sent' => 1]);
-                                
-                                // Send notifications
-                                if (isset($tempResult['status']) && $tempResult['status'] === 'posted') {
-                                    Filament::auth()->user()->notify(new FilamentDatabaseNotification(
-                                        title: 'Journal Entry Dibuat',
-                                        body: 'Journal entry temporary procurement: ' . $record->product->name,
-                                        icon: 'heroicon-o-document-text',
-                                        color: 'success',
-                                    ));
-                                }
                                 
                                 Filament::auth()->user()->notify(new FilamentDatabaseNotification(
                                     title: 'Journal Entry Dibuat',

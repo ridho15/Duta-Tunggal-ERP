@@ -18,7 +18,6 @@ class CreatePurchaseOrder extends CreateRecord
     {
         $data['created_by'] = Auth::id();
         $data['status'] = $data['status'] ?? 'draft';
-
         return $data;
     }
 

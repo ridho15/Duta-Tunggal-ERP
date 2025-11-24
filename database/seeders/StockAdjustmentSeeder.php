@@ -58,7 +58,7 @@ class StockAdjustmentSeeder extends Seeder
         ];
 
         foreach ($adjustments as $index => $adjustmentData) {
-            $adjustmentData['adjustment_number'] = 'ADJ-' . date('Ymd') . '-' . str_pad($index + 1, 4, '0', STR_PAD_LEFT);
+            $adjustmentData['adjustment_number'] = \App\Models\StockAdjustment::generateAdjustmentNumber();
             $adjustment = StockAdjustment::create($adjustmentData);
 
             // Create adjustment items

@@ -7,7 +7,8 @@ use App\Models\User;
 use Filament\Notifications\Notification;
 use Filament\Notifications\Actions\Action;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 
 class JournalEntryObserver
 {
@@ -23,28 +24,20 @@ class JournalEntryObserver
             ->body($body)
             ->success();
 
-        // Add a clickable View action if the Filament journal entry view route is available
-        if (Route::has('filament.resources.journal-entries.view')) {
-            $action = Action::make('View')
-                ->url(route('filament.resources.journal-entries.view', ['record' => $entry->id]));
+        // Send notification after commit
+        DB::afterCommit(function () use ($entry, $title, $body) {
+            $notification = Notification::make()
+                ->title($title)
+                ->body($body)
+                ->success()
+                ->actions([
+                    Action::make('View')
+                        ->url('/admin/journal-entries/' . $entry->id)
+                ]);
 
-            $notification->actions([$action]);
-        }
-
-        // If running in console (background jobs / tests) persist to database for all users
-        if (app()->runningInConsole()) {
             foreach (User::all() as $user) {
-                $notification->sendToDatabase($user, true);
+                $notification->sendToDatabase($user);
             }
-
-            return;
-        }
-
-        // For regular web requests, send immediate session notification and persist for current user
-        $notification->send();
-
-        if ($user = Auth::user()) {
-            $notification->sendToDatabase($user);
-        }
+        });
     }
 }

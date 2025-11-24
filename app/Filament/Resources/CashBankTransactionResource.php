@@ -15,6 +15,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Fieldset;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Grid;
+use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -22,7 +23,8 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Filament\Forms\Components\Actions\Action;
+use Filament\Forms\Components\Actions\Action as FormAction;
+use Filament\Tables\Actions\Action as TableAction;
 use Filament\Tables\Actions\BulkActionGroup;
 use Filament\Tables\Actions\DeleteBulkAction;
 use Filament\Tables\Actions\EditAction;
@@ -94,7 +96,7 @@ class CashBankTransactionResource extends Resource
                         FileUpload::make('attachment_path')->label('Lampiran')->directory('cashbank')->columnSpan(12),
                     ]),
                 ]),
-            Fieldset::make('Voucher (Opsional)')
+            Section::make('Voucher (Opsional)')
                 ->schema([
                     Grid::make(12)->schema([
                         Select::make('voucher_request_id')
@@ -185,7 +187,7 @@ class CashBankTransactionResource extends Resource
                 ])
                 ->visible(fn (callable $get) => true) // Always show but fields inside are conditionally visible
                 ->collapsible(),
-            Fieldset::make('Rincian Pembayaran ke Akun Anak')
+            Section::make('Rincian Pembayaran ke Akun Anak')
                 ->schema([
                     Placeholder::make('breakdown_info')
                         ->label('')
@@ -224,7 +226,7 @@ class CashBankTransactionResource extends Resource
                                 ->helperText('Nomor Transaksi Penerimaan Negara untuk PPH 22 Import')
                                 ->columnSpan(2)
                                 ->suffixAction(
-                                    Action::make('generateNTPN')
+                                    FormAction::make('generateNTPN')
                                         ->label('Generate')
                                         ->icon('heroicon-o-cog-6-tooth')
                                         ->tooltip('Generate NTPN untuk PPH 22 Import')
@@ -289,7 +291,7 @@ class CashBankTransactionResource extends Resource
             ->filters([])
             ->actions([
                 EditAction::make(),
-                Action::make('post_to_journal')
+                TableAction::make('post_to_journal')
                     ->label('Posting ke Jurnal')
                     ->icon('heroicon-o-document-check')
                     ->color('success')
@@ -312,13 +314,13 @@ class CashBankTransactionResource extends Resource
                                 ->send();
                         }
                     }),
-                Action::make('view_voucher_request')
+                TableAction::make('view_voucher_request')
                     ->label('Lihat Voucher Request')
                     ->icon('heroicon-o-document-text')
                     ->color('info')
                     ->url(fn (CashBankTransaction $record) => route('filament.admin.resources.voucher-requests.view', $record->voucher_request_id))
                     ->visible(fn (CashBankTransaction $record) => !is_null($record->voucher_request_id)),
-                Action::make('view_reconciliation')->label('Lihat Rekonsiliasi Bank')->icon('heroicon-o-eye')
+                TableAction::make('view_reconciliation')->label('Lihat Rekonsiliasi Bank')->icon('heroicon-o-eye')
                     ->url(fn ($record) => '/bank-reconciliations?tableFilters[coa_id][value]=' . ($record->accountCoa && str_starts_with($record->accountCoa->code, '111') ? $record->accountCoa->id : ''))
                     ->visible(fn ($record) => $record->accountCoa && str_starts_with($record->accountCoa->code, '111')),
             ])

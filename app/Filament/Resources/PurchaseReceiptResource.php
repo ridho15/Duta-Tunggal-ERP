@@ -107,6 +107,9 @@ class PurchaseReceiptResource extends Resource
                             })
                             ->afterStateUpdated(function ($set, $get, $state) {
                                 $items = [];
+                                $purchaseOrder = \App\Models\PurchaseOrder::find($state);
+                                $warehouse_id = $purchaseOrder->warehouse_id ?? null;
+                                $rak_id = $purchaseOrder->rak_id ?? null;
                                 $listPurchaseOrderItem = \App\Models\PurchaseOrderItem::where('purchase_order_id', $state)->get();
                                 foreach ($listPurchaseOrderItem as $purchaseOrderItem) {
                                     $items[] = [
@@ -116,8 +119,8 @@ class PurchaseReceiptResource extends Resource
                                         'qty_accepted' => 0,
                                         'qty_rejected' => 0,
                                         'reason_rejected' => null,
-                                        'warehouse_id' => null,
-                                        'rak_id' => null,
+                                        'warehouse_id' => $warehouse_id,
+                                        'rak_id' => $rak_id,
                                     ];
                                 }
                                 $set('purchaseReceiptItem', $items);

@@ -51,7 +51,7 @@ class StockOpnameSeeder extends Seeder
         ];
 
         foreach ($opnames as $index => $opnameData) {
-            $opnameData['opname_number'] = 'OPN-' . date('Ymd') . '-' . str_pad($index + 1, 4, '0', STR_PAD_LEFT);
+            $opnameData['opname_number'] = \App\Models\StockOpname::generateOpnameNumber();
             $opname = StockOpname::create($opnameData);
 
             // Create opname items

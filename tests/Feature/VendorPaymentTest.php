@@ -88,6 +88,14 @@ class VendorPaymentTest extends TestCase
             'is_current' => true,
         ]);
 
+        // Create COA for unbilled purchases
+        ChartOfAccount::factory()->create([
+            'code' => '2100.10',
+            'name' => 'Penerimaan Barang Belum Tertagih',
+            'type' => 'Liability',
+            'is_current' => true,
+        ]);
+
         $this->depositCoa = ChartOfAccount::factory()->create([
             'code' => '1150.01',
             'name' => 'Uang Muka Pembelian',
@@ -120,9 +128,13 @@ class VendorPaymentTest extends TestCase
             'from_model_id' => $purchaseOrder->id,
             'supplier_name' => $this->supplier->name,
             'subtotal' => 110000,
+            'tax' => 0,
             'total' => 110000,
             'status' => 'draft'
         ]);
+
+        // Ensure tax is always 0 for test consistency
+        $invoice->update(['tax' => 0, 'total' => 110000]);
 
         InvoiceItem::factory()->create([
             'invoice_id' => $invoice->id,
@@ -730,9 +742,13 @@ class VendorPaymentTest extends TestCase
             'supplier_name' => $this->supplier->name,
             
             'subtotal' => 110000,
+            'tax' => 0,
             'total' => 110000,
             'status' => 'draft'
         ]);
+
+        // Ensure tax is always 0 for test consistency
+        $invoice->update(['tax' => 0, 'total' => 110000]);
 
         InvoiceItem::factory()->create([
             'invoice_id' => $invoice->id,

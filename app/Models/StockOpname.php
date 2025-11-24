@@ -53,4 +53,29 @@ class StockOpname extends Model
     {
         return $this->morphMany(StockMovement::class, 'fromModel');
     }
+
+    /**
+     * Generate a unique opname number
+     */
+    public static function generateOpnameNumber(): string
+    {
+        $date = now()->format('Ymd');
+        $prefix = 'OPN-' . $date . '-';
+
+        // Find the latest opname number for today
+        $latest = self::where('opname_number', 'like', $prefix . '%')
+            ->orderBy('opname_number', 'desc')
+            ->first();
+
+        if ($latest) {
+            // Extract the sequential number and increment
+            $lastNumber = (int) substr($latest->opname_number, -3);
+            $nextNumber = $lastNumber + 1;
+        } else {
+            $nextNumber = 1;
+        }
+
+        // Format as 3-digit number with leading zeros
+        return $prefix . str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+    }
 }

@@ -442,16 +442,6 @@ class PurchaseReceiptService
             'is_sent' => 1, // mark as already sent (QC-origin)
         ]);
 
-        // Create temporary procurement journal for this receipt item so bookkeeping
-        // reflects items awaiting posting to inventory. This mirrors the existing
-        // flow where a receipt item is sent to QC and a temporary journal is created.
-        try {
-            $this->sendItemToQualityControl($receiptItem);
-        } catch (\Throwable $e) {
-            // If journal creation fails, log and continue: QC->receipt creation should not fail
-            Log::error('Failed to create temporary procurement journal for receipt item: ' . $e->getMessage());
-        }
-
         // Copy biaya tambahan from Purchase Order to Purchase Receipt
         $this->copyBiayaFromPurchaseOrderToReceipt($purchaseOrder, $receipt);
 

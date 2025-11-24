@@ -6,8 +6,6 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Tables\Table;
-use Filament\Forms\Components\TextInput;
 use App\Filament\Pages\ArApManagementPage;
 use App\Filament\Pages\DepositSummaryPage;
 use App\Filament\Pages\BalanceSheetPage;
@@ -32,11 +30,6 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->default()
             ->id('admin')
-            // Use a dedicated /admin path for the Filament panel to avoid
-            // clashing with the application's root routes. This ensures
-            // Filament registers its auth routes at /admin (including
-            // the native Filament login) and avoids surprises from a
-            // root-mounted panel.
             ->path('/admin')
             ->login()
             ->profile()
@@ -77,6 +70,6 @@ class AdminPanelProvider extends PanelProvider
             ->assets([
                 // Custom CSS for sale orders
                 \Filament\Support\Assets\Css::make('custom-sale-order', asset('css/custom-sale-order.css')),
-            ]);
+            ])->databaseNotifications();
     }
 }

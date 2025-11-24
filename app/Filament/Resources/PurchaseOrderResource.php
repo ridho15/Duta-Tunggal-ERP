@@ -380,6 +380,7 @@ class PurchaseOrderResource extends Resource
                                     ->label('Unit Price')
                                     ->reactive()
                                     ->required()
+                                    ->numeric()
                                     ->indonesianMoney()
                                     ->validationMessages([
                                         'required' => 'Unit price tidak boleh kosong',
@@ -402,6 +403,7 @@ class PurchaseOrderResource extends Resource
                                     ->numeric()
                                     ->required()
                                     ->maxValue(100)
+                                    ->indonesianMoney()
                                     ->validationMessages([
                                         'required' => 'Discount tidak boleh kosong. Minimal 0'
                                     ])
@@ -428,7 +430,6 @@ class PurchaseOrderResource extends Resource
                                 TextInput::make('subtotal')
                                     ->label('Sub Total')
                                     ->reactive()
-                                    ->indonesianMoney()
                                     ->prefix(function ($get) {
                                         $currency = Currency::find($get('currency_id'));
                                         if ($currency) {
@@ -439,6 +440,7 @@ class PurchaseOrderResource extends Resource
                                     })
                                     ->default(0)
                                     ->readOnly()
+                                    ->indonesianMoney()
                                     ->afterStateUpdated(function ($component, $state, $livewire) {
                                         $items = $livewire->data['purchaseOrderItem'] ?? [];
                                         $total = 0;
@@ -553,7 +555,6 @@ class PurchaseOrderResource extends Resource
                                     ->label('Total')
                                     ->numeric()
                                     ->reactive()
-                                    ->indonesianMoney()
                                     ->prefix(function ($get) {
                                         $currency = Currency::find($get('currency_id'));
                                         if ($currency) {
@@ -566,6 +567,7 @@ class PurchaseOrderResource extends Resource
                                         'numeric' => 'Total biaya tidak valid !',
                                     ])
                                     ->default(0)
+                                    ->indonesianMoney()
                                     ->afterStateUpdated(function ($component, $state, $livewire) {
                                         $items = $livewire->data['purchaseOrderItem'] ?? [];
                                         $total = 0;
@@ -591,7 +593,7 @@ class PurchaseOrderResource extends Resource
                                                     }
                                                 }
                                             }
-                                            $total += ($biaya['total'] ?? 0) * $nominal;
+                                            $total += ((int)$biaya['total'] ?? 0) * $nominal;
                                         }
 
                                         $livewire->data['total_amount'] = $total;
@@ -701,28 +703,28 @@ class PurchaseOrderResource extends Resource
                             ]),
                         TextInput::make('total_amount')
                             ->required()
-                            ->indonesianMoney()
                             ->numeric()
                             ->reactive()
                             ->readOnly()
+                            ->indonesianMoney()
                             ->helperText('Total dihitung dari item dan biaya; tampil untuk referensi saja')
-                            ->afterStateHydrated(function ($component, $record) {
-                                if (! $record) {
-                                    return;
-                                }
+                            // ->afterStateHydrated(function ($component, $record) {
+                            //     if (! $record) {
+                            //         return;
+                            //     }
 
-                                $total = 0;
-                                foreach ($record->purchaseOrderItem as $item) {
-                                    $total += \App\Http\Controllers\HelperController::hitungSubtotal((int)$item->quantity, (int)$item->unit_price, (int)$item->discount, (int)$item->tax, $item->tipe_pajak);
-                                }
+                            //     $total = 0;
+                            //     foreach ($record->purchaseOrderItem as $item) {
+                            //         $total += \App\Http\Controllers\HelperController::hitungSubtotal((int)$item->quantity, (int)$item->unit_price, (int)$item->discount, (int)$item->tax, $item->tipe_pajak);
+                            //     }
 
-                                foreach ($record->purchaseOrderBiaya as $biaya) {
-                                    $biayaAmount = $biaya->total * ($biaya->currency->to_rupiah ?? 1);
-                                    $total += $biayaAmount;
-                                }
+                            //     foreach ($record->purchaseOrderBiaya as $biaya) {
+                            //         $biayaAmount = $biaya->total * ($biaya->currency->to_rupiah ?? 1);
+                            //         $total += $biayaAmount;
+                            //     }
 
-                                $component->state($total);
-                            }),
+                            //     $component->state($total);
+                            // }),
 
                     ])
             ]);
@@ -1010,7 +1012,7 @@ class PurchaseOrderResource extends Resource
                                     Fieldset::make('Asset Parameters')->schema([
                                         DatePicker::make('usage_date')->label('Tanggal Pakai')->required()->default($record->order_date),
                                         TextInput::make('useful_life_years')->label('Umur Manfaat (Tahun)')->numeric()->required()->default(5),
-                                        TextInput::make('salvage_value')->label('Nilai Sisa')->indonesianMoney()->numeric()->default(0),
+                                        TextInput::make('salvage_value')->label('Nilai Sisa')->numeric()->default(0),
                                         Select::make('asset_coa_id')->label('COA Aset')->options(function () {
                                             return ChartOfAccount::where('type', 'Asset')->orderBy('code')->get()->mapWithKeys(fn($coa) => [$coa->id => "({$coa->code}) {$coa->name}"]);
                                         })->searchable()->required(),
@@ -1283,7 +1285,6 @@ class PurchaseOrderResource extends Resource
                             TextInput::make('other_fee')
                                 ->required()
                                 ->numeric()
-                                ->indonesianMoney()
                                 ->default(function ($record) {
                                     $otherFee = 0;
                                     foreach ($record->purchaseOrderBiaya as $biaya) {

@@ -191,7 +191,6 @@ class ViewPurchaseOrder extends ViewRecord
         }
 
         $data['total_amount'] = $total;
-
         return $data;
     }
 }
