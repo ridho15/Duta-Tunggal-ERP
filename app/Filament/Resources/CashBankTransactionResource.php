@@ -36,7 +36,7 @@ class CashBankTransactionResource extends Resource
     protected static ?string $model = CashBankTransaction::class;
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
     protected static ?string $navigationGroup = 'Finance';
-    protected static ?string $modelLabel = 'Kas & Bank';
+    protected static ?string $modelLabel = 'Transaksi Kas & Bank';
     protected static ?int $navigationSort = 6;
 
     public static function form(Form $form): Form
@@ -289,6 +289,14 @@ class CashBankTransactionResource extends Resource
                     ->limit(50),
             ])
             ->filters([])
+            ->headerActions([
+                \Filament\Tables\Actions\Action::make('switch_to_transfer')
+                    ->label('Transfer Kas & Bank')
+                    ->icon('heroicon-o-arrows-right-left')
+                    ->color('primary')
+                    ->url(fn() => \App\Filament\Resources\CashBankTransferResource::getUrl('index'))
+                    ->tooltip('Beralih ke menu Transfer Kas & Bank'),
+            ])
             ->actions([
                 EditAction::make(),
                 TableAction::make('post_to_journal')

@@ -19,8 +19,9 @@ class JournalEntryResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-book-open';
 
-    // Hide Journal Entries from sidebar navigation (Laba Rugi / Income Statement already exists)
-    protected static ?string $navigationLabel = null;
+    // Show Journal Entries in sidebar and expose the Profit & Loss page under it
+    protected static ?string $navigationLabel = 'Journal Entry';
+    protected static bool $shouldRegisterNavigation = true;
 
     protected static ?string $modelLabel = 'Journal Entry';
 
@@ -203,6 +204,9 @@ class JournalEntryResource extends Resource
             'view' => Pages\ViewJournalEntry::route('/{record}'),
             'edit' => Pages\EditJournalEntry::route('/{record}/edit'),
             'grouped' => Pages\GroupedJournalEntries::route('/grouped'),
+            // Register the Profit & Loss view under Journal Entry resource so it appears
+            // as a child page of the correct resource (keeps routes under /admin/journal-entries)
+            'profit-and-loss' => \App\Filament\Resources\Reports\ProfitAndLossResource\Pages\ViewProfitAndLoss::route('/profit-and-loss'),
         ];
     }
 }

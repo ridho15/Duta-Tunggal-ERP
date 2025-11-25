@@ -21,7 +21,9 @@ use Illuminate\Support\Collection;
 class ProfitAndLossResource extends Resource
 {
     protected static ?string $navigationIcon = 'heroicon-o-chart-bar';
-    protected static ?string $navigationLabel = null; // hidden from sidebar (merged)
+    protected static ?string $navigationLabel = null; // intentionally hidden; merged into JournalEntry navigation
+    // Ensure this report resource does not register its own navigation item
+    protected static bool $shouldRegisterNavigation = false;
     protected static ?string $navigationGroup = 'Finance';
     protected static ?int $navigationSort = 22;
     protected static ?string $model = JournalEntry::class;

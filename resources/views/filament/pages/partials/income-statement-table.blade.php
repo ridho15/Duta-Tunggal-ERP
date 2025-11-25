@@ -9,14 +9,14 @@
 @endphp
 
 <div class="overflow-x-auto">
-    <table class="w-full text-sm">
+    <table class="w-full text-sm min-w-[800px]">
         <thead class="border-b-2 border-gray-300 dark:border-gray-600">
             <tr>
-                <th class="text-left py-2 px-3 font-medium w-32">Kode Akun</th>
-                <th class="text-left py-2 px-3 font-medium">Nama Akun</th>
-                <th class="text-right py-2 px-3 font-medium w-32">Jumlah Transaksi</th>
-                <th class="text-right py-2 px-3 font-medium w-48">Jumlah (Rp)</th>
-                <th class="text-right py-2 px-3 font-medium w-32">% dari Pendapatan</th>
+                <th class="text-left py-2 px-3 font-medium w-32 min-w-[120px]">Kode Akun</th>
+                <th class="text-left py-2 px-3 font-medium min-w-[200px]">Nama Akun</th>
+                <th class="text-right py-2 px-3 font-medium w-24 min-w-[80px] hidden sm:table-cell">Jumlah Transaksi</th>
+                <th class="text-right py-2 px-3 font-medium w-40 min-w-[140px]">Jumlah (Rp)</th>
+                <th class="text-right py-2 px-3 font-medium w-24 min-w-[80px]">% dari Pendapatan</th>
             </tr>
         </thead>
         <tbody>
@@ -35,7 +35,7 @@
                         <td class="py-1.5 px-3 {{ isset($account['parent_id']) && $account['parent_id'] ? 'pl-6' : 'font-medium' }}">
                             {{ isset($account['parent_id']) && $account['parent_id'] ? '└─ ' : '' }}{{ $account['name'] }}
                         </td>
-                        <td class="text-right py-1.5 px-3 text-gray-600">{{ $account['entries_count'] }}</td>
+                        <td class="text-right py-1.5 px-3 text-gray-600 hidden sm:table-cell">{{ $account['entries_count'] }}</td>
                         <td class="text-right py-1.5 px-3">
                             <button 
                                 wire:click="showAccountDetails({{ $account['id'] }})"
@@ -57,7 +57,8 @@
                 @endforelse
             @endif
             <tr class="bg-green-200 dark:bg-green-900/40 font-bold border-t border-green-300">
-                <td colspan="3" class="py-2 px-3 text-green-800 dark:text-green-300">TOTAL PENDAPATAN USAHA</td>
+                <td colspan="2" class="py-2 px-3 text-green-800 dark:text-green-300">TOTAL PENDAPATAN USAHA</td>
+                <td class="text-right py-2 px-3 text-green-800 dark:text-green-300 hidden sm:table-cell"></td>
                 <td class="text-right py-2 px-3 text-green-800 dark:text-green-300">{{ number_format($data['sales_revenue']['total'], 0, ',', '.') }}</td>
                 <td class="text-right py-2 px-3 text-green-800 dark:text-green-300">100.0%</td>
             </tr>
@@ -77,7 +78,7 @@
                         <td class="py-1.5 px-3 {{ isset($account['parent_id']) && $account['parent_id'] ? 'pl-6' : 'font-medium' }}">
                             {{ isset($account['parent_id']) && $account['parent_id'] ? '└─ ' : '' }}{{ $account['name'] }}
                         </td>
-                        <td class="text-right py-1.5 px-3 text-gray-600">{{ $account['entries_count'] }}</td>
+                        <td class="text-right py-1.5 px-3 text-gray-600 hidden sm:table-cell">{{ $account['entries_count'] }}</td>
                         <td class="text-right py-1.5 px-3">
                             <button 
                                 wire:click="showAccountDetails({{ $account['id'] }})"
@@ -99,7 +100,8 @@
                 @endforelse
             @endif
             <tr class="bg-red-200 dark:bg-red-900/40 font-bold border-t border-red-300">
-                <td colspan="3" class="py-2 px-3 text-red-800 dark:text-red-300">TOTAL HARGA POKOK PENJUALAN</td>
+                <td colspan="2" class="py-2 px-3 text-red-800 dark:text-red-300">TOTAL HARGA POKOK PENJUALAN</td>
+                <td class="text-right py-2 px-3 text-red-800 dark:text-red-300 hidden sm:table-cell"></td>
                 <td class="text-right py-2 px-3 text-red-800 dark:text-red-300">{{ number_format($data['cogs']['total'], 0, ',', '.') }}</td>
                 <td class="text-right py-2 px-3 text-red-800 dark:text-red-300">
                     {{ $data['sales_revenue']['total'] > 0 ? number_format(($data['cogs']['total'] / $data['sales_revenue']['total']) * 100, 1) : '0.0' }}%
@@ -108,9 +110,10 @@
 
             {{-- LABA KOTOR (GROSS PROFIT) --}}
             <tr class="bg-gradient-to-r {{ $data['gross_profit'] >= 0 ? 'from-blue-200 to-blue-100' : 'from-red-200 to-red-100' }} dark:from-blue-900 dark:to-blue-800 font-bold text-base border-y-2 border-blue-400">
-                <td colspan="3" class="py-3 px-3 {{ $data['gross_profit'] >= 0 ? 'text-blue-800' : 'text-red-800' }} dark:text-blue-200">
+                <td colspan="2" class="py-3 px-3 {{ $data['gross_profit'] >= 0 ? 'text-blue-800' : 'text-red-800' }} dark:text-blue-200">
                     ⚡ LABA KOTOR (GROSS PROFIT)
                 </td>
+                <td class="text-right py-3 px-3 {{ $data['gross_profit'] >= 0 ? 'text-blue-700' : 'text-red-700' }} dark:text-blue-200 hidden sm:table-cell"></td>
                 <td class="text-right py-3 px-3 {{ $data['gross_profit'] >= 0 ? 'text-blue-700' : 'text-red-700' }} dark:text-blue-200">
                     {{ number_format($data['gross_profit'], 0, ',', '.') }}
                 </td>
@@ -134,7 +137,7 @@
                         <td class="py-1.5 px-3 {{ isset($account['parent_id']) && $account['parent_id'] ? 'pl-6' : 'font-medium' }}">
                             {{ isset($account['parent_id']) && $account['parent_id'] ? '└─ ' : '' }}{{ $account['name'] }}
                         </td>
-                        <td class="text-right py-1.5 px-3 text-gray-600">{{ $account['entries_count'] }}</td>
+                        <td class="text-right py-1.5 px-3 text-gray-600 hidden sm:table-cell">{{ $account['entries_count'] }}</td>
                         <td class="text-right py-1.5 px-3">
                             <button 
                                 wire:click="showAccountDetails({{ $account['id'] }})"
@@ -156,7 +159,8 @@
                 @endforelse
             @endif
             <tr class="bg-orange-200 dark:bg-orange-900/40 font-bold border-t border-orange-300">
-                <td colspan="3" class="py-2 px-3 text-orange-800 dark:text-orange-300">TOTAL BEBAN OPERASIONAL</td>
+                <td colspan="2" class="py-2 px-3 text-orange-800 dark:text-orange-300">TOTAL BEBAN OPERASIONAL</td>
+                <td class="text-right py-2 px-3 text-orange-800 dark:text-orange-300 hidden sm:table-cell"></td>
                 <td class="text-right py-2 px-3 text-orange-800 dark:text-orange-300">{{ number_format($data['operating_expenses']['total'], 0, ',', '.') }}</td>
                 <td class="text-right py-2 px-3 text-orange-800 dark:text-orange-300">
                     {{ $data['sales_revenue']['total'] > 0 ? number_format(($data['operating_expenses']['total'] / $data['sales_revenue']['total']) * 100, 1) : '0.0' }}%
@@ -165,9 +169,10 @@
 
             {{-- LABA OPERASIONAL (OPERATING PROFIT) --}}
             <tr class="bg-gradient-to-r {{ $data['operating_profit'] >= 0 ? 'from-indigo-200 to-indigo-100' : 'from-red-200 to-red-100' }} dark:from-indigo-900 dark:to-indigo-800 font-bold text-base border-y-2 border-indigo-400">
-                <td colspan="3" class="py-3 px-3 {{ $data['operating_profit'] >= 0 ? 'text-indigo-800' : 'text-red-800' }} dark:text-indigo-200">
+                <td colspan="2" class="py-3 px-3 {{ $data['operating_profit'] >= 0 ? 'text-indigo-800' : 'text-red-800' }} dark:text-indigo-200">
                     📊 LABA OPERASIONAL (OPERATING PROFIT)
                 </td>
+                <td class="text-right py-3 px-3 {{ $data['operating_profit'] >= 0 ? 'text-indigo-700' : 'text-red-700' }} dark:text-indigo-200 hidden sm:table-cell"></td>
                 <td class="text-right py-3 px-3 {{ $data['operating_profit'] >= 0 ? 'text-indigo-700' : 'text-red-700' }} dark:text-indigo-200">
                     {{ number_format($data['operating_profit'], 0, ',', '.') }}
                 </td>
@@ -210,7 +215,8 @@
                         @endforeach
                     @endif
                     <tr class="bg-purple-200 dark:bg-purple-900/40 font-semibold border-t border-purple-300">
-                        <td colspan="3" class="py-2 px-3 text-purple-800 dark:text-purple-300">TOTAL PENDAPATAN LAIN-LAIN</td>
+                        <td colspan="2" class="py-2 px-3 text-purple-800 dark:text-purple-300">TOTAL PENDAPATAN LAIN-LAIN</td>
+                        <td class="text-right py-2 px-3 text-purple-800 dark:text-purple-300 hidden sm:table-cell"></td>
                         <td class="text-right py-2 px-3 text-purple-800 dark:text-purple-300">{{ number_format($data['other_income']['total'], 0, ',', '.') }}</td>
                         <td class="text-right py-2 px-3 text-purple-800 dark:text-purple-300">
                             {{ $data['sales_revenue']['total'] > 0 ? number_format(($data['other_income']['total'] / $data['sales_revenue']['total']) * 100, 1) : '0.0' }}%
@@ -250,7 +256,8 @@
                         @endforeach
                     @endif
                     <tr class="bg-pink-200 dark:bg-pink-900/40 font-semibold border-t border-pink-300">
-                        <td colspan="3" class="py-2 px-3 text-pink-800 dark:text-pink-300">TOTAL BEBAN LAIN-LAIN</td>
+                        <td colspan="2" class="py-2 px-3 text-pink-800 dark:text-pink-300">TOTAL BEBAN LAIN-LAIN</td>
+                        <td class="text-right py-2 px-3 text-pink-800 dark:text-pink-300 hidden sm:table-cell"></td>
                         <td class="text-right py-2 px-3 text-pink-800 dark:text-pink-300">{{ number_format($data['other_expense']['total'], 0, ',', '.') }}</td>
                         <td class="text-right py-2 px-3 text-pink-800 dark:text-pink-300">
                             {{ $data['sales_revenue']['total'] > 0 ? number_format(($data['other_expense']['total'] / $data['sales_revenue']['total']) * 100, 1) : '0.0' }}%
@@ -288,7 +295,7 @@
                             <td class="py-1.5 px-3 {{ isset($account['parent_id']) && $account['parent_id'] ? 'pl-6' : 'font-medium' }}">
                                 {{ isset($account['parent_id']) && $account['parent_id'] ? '└─ ' : '' }}{{ $account['name'] }}
                             </td>
-                            <td class="text-right py-1.5 px-3 text-gray-600">{{ $account['entries_count'] }}</td>
+                            <td class="text-right py-1.5 px-3 text-gray-600 hidden sm:table-cell">{{ $account['entries_count'] }}</td>
                             <td class="text-right py-1.5 px-3">
                                 <button 
                                     wire:click="showAccountDetails({{ $account['id'] }})"
@@ -304,7 +311,8 @@
                     @endforeach
                 @endif
                 <tr class="bg-gray-200 dark:bg-gray-900/40 font-semibold border-t border-gray-300">
-                    <td colspan="3" class="py-2 px-3 text-gray-800 dark:text-gray-300">TOTAL PAJAK PENGHASILAN</td>
+                    <td colspan="2" class="py-2 px-3 text-gray-800 dark:text-gray-300">TOTAL PAJAK PENGHASILAN</td>
+                    <td class="text-right py-2 px-3 text-gray-800 dark:text-gray-300 hidden sm:table-cell"></td>
                     <td class="text-right py-2 px-3 text-gray-800 dark:text-gray-300">{{ number_format($data['tax_expense']['total'], 0, ',', '.') }}</td>
                     <td class="text-right py-2 px-3 text-gray-800 dark:text-gray-300">
                         {{ $data['sales_revenue']['total'] > 0 ? number_format(($data['tax_expense']['total'] / $data['sales_revenue']['total']) * 100, 1) : '0.0' }}%
@@ -314,9 +322,10 @@
 
             {{-- LABA BERSIH (NET PROFIT) --}}
             <tr class="bg-gradient-to-r {{ $data['is_profit'] ? 'from-blue-300 to-blue-200' : 'from-orange-300 to-orange-200' }} dark:from-blue-800 dark:to-blue-700 font-bold text-lg border-y-4 {{ $data['is_profit'] ? 'border-blue-500' : 'border-orange-500' }}">
-                <td colspan="3" class="py-4 px-3 {{ $data['is_profit'] ? 'text-blue-900' : 'text-orange-900' }} dark:text-blue-100">
+                <td colspan="2" class="py-4 px-3 {{ $data['is_profit'] ? 'text-blue-900' : 'text-orange-900' }} dark:text-blue-100">
                     🏆 LABA BERSIH (NET PROFIT)
                 </td>
+                <td class="text-right py-4 px-3 {{ $data['is_profit'] ? 'text-blue-900' : 'text-orange-900' }} dark:text-blue-100 hidden sm:table-cell"></td>
                 <td class="text-right py-4 px-3 {{ $data['is_profit'] ? 'text-blue-900' : 'text-orange-900' }} dark:text-blue-100">
                     {{ number_format($data['net_profit'], 0, ',', '.') }}
                 </td>

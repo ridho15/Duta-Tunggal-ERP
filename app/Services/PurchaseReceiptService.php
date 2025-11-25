@@ -296,13 +296,13 @@ class PurchaseReceiptService
             'source_id' => $item->id,
         ]);
 
-        // Credit unbilled purchase liability (close temporary procurement position)
-        // Use the product-specific unbilled purchase COA or fallback liability COA
+        // Credit temporary procurement position (close temporary procurement)
+        // Use the temporary procurement COA to close the position created when item was sent to QC
         $entries[] = JournalEntry::create([
-            'coa_id' => $unbilledPurchaseCoa->id,
+            'coa_id' => $temporaryProcurementCoa->id,
             'date' => $date,
             'reference' => $item->purchaseReceipt->receipt_number,
-            'description' => 'Inventory Liability - QC Approved: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
+            'description' => 'Close Temporary Procurement - QC Approved: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
             'debit' => 0,
             'credit' => round($amount, 2),
             'journal_type' => 'inventory',
@@ -316,8 +316,16 @@ class PurchaseReceiptService
 
         // Create stock movement so the StockMovementObserver will update inventory quantities.
         // Avoid duplicate stock movements for the same receipt item.
+        // Also check if stock movement was already created from QC completion.
         $existingMovement = StockMovement::where('from_model_type', PurchaseReceiptItem::class)
             ->where('from_model_id', $item->id)
+            ->orWhere(function ($query) use ($item) {
+                $query->where('from_model_type', \App\Models\QualityControl::class)
+                    ->whereHas('fromModel', function ($q) use ($item) {
+                        $q->where('from_model_type', \App\Models\PurchaseOrderItem::class)
+                          ->where('from_model_id', $item->purchase_order_item_id);
+                    });
+            })
             ->first();
 
         if (! $existingMovement) {
@@ -480,6 +488,11 @@ class PurchaseReceiptService
         // Copy biaya tambahan from Purchase Order to Purchase Receipt
         $this->copyBiayaFromPurchaseOrderToReceipt($purchaseOrder, $receipt);
 
+        // Create temporary procurement journal entries for the accepted quantity
+        if ($receiptItem->qty_accepted > 0) {
+            $this->createTemporaryProcurementEntriesForReceiptItem($receiptItem);
+        }
+
         // Since QC is already completed, automatically process stock movement and invoice
         try {
             $result = $this->processStockMovementAndInvoiceForCompletedQC($receiptItem, $qc);
@@ -490,7 +503,101 @@ class PurchaseReceiptService
             Log::error('Stack trace: ' . $e->getTraceAsString());
         }
 
+        // Set receipt status to completed since QC is done and processing is complete
+        $receipt->update(['status' => 'completed']);
+
+        // Post inventory journal entries since receipt is now completed
+        $this->postItemInventoryAfterQC($receiptItem);
+
         return $receiptItem;
+    }
+
+    /**
+     * Create temporary procurement journal entries for a receipt item created from QC.
+     * This mimics the sendItemToQualityControl logic but for QC-origin receipt items.
+     */
+    protected function createTemporaryProcurementEntriesForReceiptItem(PurchaseReceiptItem $item): array
+    {
+        // prevent duplicate posting
+        if (JournalEntry::where('source_type', PurchaseReceiptItem::class)
+            ->where('source_id', $item->id)
+            ->where('description', 'like', '%Temporary Procurement%')
+            ->exists()
+        ) {
+            return ['status' => 'skipped', 'message' => 'Temporary procurement entries already exist'];
+        }
+
+        $item->loadMissing([
+            'purchaseOrderItem',
+            'product.temporaryProcurementCoa',
+            'product.unbilledPurchaseCoa',
+            'purchaseReceipt.currency'
+        ]);
+
+        $qtyAccepted = max(0, $item->qty_accepted ?? 0);
+        if ($qtyAccepted <= 0) {
+            return ['status' => 'skipped', 'message' => 'No accepted quantity'];
+        }
+
+        $poItem = $item->purchaseOrderItem;
+        $unitPrice = $poItem?->unit_price ?? 0;
+        if ($unitPrice <= 0) {
+            return ['status' => 'skipped', 'message' => 'Invalid unit price'];
+        }
+
+        $amount = round($qtyAccepted * $unitPrice, 2);
+        if ($amount <= 0) {
+            return ['status' => 'skipped', 'message' => 'Invalid amount'];
+        }
+
+        $product = $item->product;
+        $temporaryProcurementCoa = $product?->temporaryProcurementCoa?->exists ? $product->temporaryProcurementCoa : null;
+
+        if (! $temporaryProcurementCoa) {
+            return ['status' => 'skipped', 'message' => 'No temporary procurement COA configured for product'];
+        }
+
+        // Find unbilled purchase COA from product configuration. If not set on product,
+        // prefer liability COA for unbilled purchases created at receipt time
+        $unbilledPurchaseCoa = $product?->unbilledPurchaseCoa?->exists ? $product->unbilledPurchaseCoa : $this->resolveCoaByCodes(['2100.10', '2190.10', '1180.01']);
+        if (! $unbilledPurchaseCoa) {
+            return ['status' => 'skipped', 'message' => 'No unbilled purchase COA configured for product and no default liability COA found'];
+        }
+
+        $date = $item->purchaseReceipt->receipt_date ?? Carbon::now()->toDateString();
+
+        // Create transaction ID for double-entry bookkeeping
+        $transactionId = (string) Str::uuid();
+
+        // Debit temporary procurement position
+        $debitEntry = JournalEntry::create([
+            'coa_id' => $temporaryProcurementCoa->id,
+            'date' => $date,
+            'reference' => $item->purchaseReceipt->receipt_number,
+            'description' => 'Temporary Procurement - From QC: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
+            'debit' => round($amount, 2),
+            'credit' => 0,
+            'journal_type' => 'procurement',
+            'source_type' => PurchaseReceiptItem::class,
+            'source_id' => $item->id,
+            'transaction_id' => $transactionId,
+        ]);
+
+        // Credit unbilled purchase liability
+        $creditEntry = JournalEntry::create([
+            'coa_id' => $unbilledPurchaseCoa->id,
+            'date' => $date,
+            'reference' => $item->purchaseReceipt->receipt_number,
+            'description' => 'Temporary Procurement - From QC: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
+            'debit' => 0,
+            'credit' => round($amount, 2),
+            'journal_type' => 'procurement',
+            'source_type' => PurchaseReceiptItem::class,
+            'source_id' => $item->id,
+            'transaction_id' => $transactionId,
+        ]);
+
+        return ['status' => 'posted', 'entries' => [$debitEntry, $creditEntry]];
     }
 
     /**

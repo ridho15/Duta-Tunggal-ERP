@@ -749,97 +749,54 @@ class PurchaseReceiptFlowTest extends TestCase
             'status' => 'approved'
         ]);
 
-        // 2. CREATE PURCHASE RECEIPT
-        $purchaseReceipt = PurchaseReceipt::factory()->create([
-            'receipt_number' => 'RN-QC-TEST-001',
-            'purchase_order_id' => $purchaseOrder->id,
-            'receipt_date' => now(),
-            'received_by' => $this->user->id,
-            'status' => 'draft', // Start with draft status since no items sent to QC yet
-            'currency_id' => $this->currency->id,
-            'other_cost' => 0,
-        ]);
-
-        $receiptItem = PurchaseReceiptItem::factory()->create([
-            'purchase_receipt_id' => $purchaseReceipt->id,
-            'purchase_order_item_id' => $poItem->id,
-            'product_id' => $this->product->id,
-            'qty_received' => 5,
-            'qty_accepted' => 5,
-            'qty_rejected' => 0,
-            'warehouse_id' => $this->warehouse->id,
-            'is_sent' => false, // Initially not sent to QC
-        ]);
-
-        $this->assertDatabaseHas('purchase_receipts', [
-            'receipt_number' => 'RN-QC-TEST-001',
-            'status' => 'draft' // Initially draft since no items sent to QC yet
-        ]);
-
-        $this->assertDatabaseHas('purchase_receipt_items', [
-            'purchase_receipt_id' => $purchaseReceipt->id,
-            'qty_received' => 5,
-            'is_sent' => false
-        ]);
-
-        // 3. SEND ITEM TO QC - This should create temporary procurement journal entry
+        // 2. CREATE QC FROM PO ITEM (NEW FLOW)
         $qualityControlService = app(QualityControlService::class);
-        $purchaseReceiptService = app(PurchaseReceiptService::class);
 
-        // Before sending to QC, ensure no QC records exist
+        // Before creating QC, ensure no QC records exist
         $this->assertDatabaseCount('quality_controls', 0);
 
-        // Before sending to QC, ensure no temporary procurement journal entries exist
-        $tempProcurementEntries = JournalEntry::where('description', 'like', '%Temporary Procurement%')
-            ->where('source_type', PurchaseReceiptItem::class)
-            ->where('source_id', $receiptItem->id)
-            ->get();
-        $this->assertCount(0, $tempProcurementEntries);
-
-        // Send item to QC using both services (like the UI does)
-        // First create the journal entries
-        $journalResult = $purchaseReceiptService->sendItemToQualityControl($receiptItem);
-        $this->assertEquals('posted', $journalResult['status']);
-        $this->assertCount(2, $journalResult['entries']); // Debit temporary procurement + Credit unbilled purchase
-
-        // Then create the QC record
-        $qcRecord = $qualityControlService->createQCFromPurchaseReceiptItem($receiptItem, [
-            'inspected_by' => $this->user->id
+        // Create QC from PO item (this is the new flow)
+        $qcRecord = $qualityControlService->createQCFromPurchaseOrderItem($poItem, [
+            'inspected_by' => $this->user->id,
+            'passed_quantity' => 5,
+            'rejected_quantity' => 0,
+            'warehouse_id' => $this->warehouse->id,
         ]);
 
-        // Update receipt item to mark as sent to QC (this is done in the UI)
-        $receiptItem->update(['is_sent' => true]);
-
-        // Update purchase receipt status based on QC items sent
-        $purchaseReceipt->updateStatusBasedOnQCItems();
-
-        // Debug: Check if QC record was created
+        // 3. VERIFY QC DATA CREATION
+        $this->assertDatabaseCount('quality_controls', 1);
         $this->assertNotNull($qcRecord, 'QC record should be created and returned');
 
-        // If qcRecord is null, find it manually
-        if (!$qcRecord) {
-            $qcRecord = \App\Models\QualityControl::where('from_model_type', PurchaseReceiptItem::class)
-                ->where('from_model_id', $receiptItem->id)
-                ->first();
-        }
-
-        // 4. VERIFY QC DATA CREATION
-        $this->assertDatabaseCount('quality_controls', 1);
-        $this->assertNotNull($qcRecord, 'QC record should exist');
-
-        $this->assertEquals($receiptItem->id, $qcRecord->from_model_id);
-        $this->assertEquals(PurchaseReceiptItem::class, $qcRecord->from_model_type);
+        $this->assertEquals($poItem->id, $qcRecord->from_model_id);
+        $this->assertEquals(PurchaseOrderItem::class, $qcRecord->from_model_type);
         $this->assertEquals($this->product->id, $qcRecord->product_id);
         $this->assertEquals(5, $qcRecord->passed_quantity);
+        $this->assertEquals(0, $qcRecord->rejected_quantity);
         $this->assertEquals(0, $qcRecord->status); // pending status
         $this->assertEquals($this->user->id, $qcRecord->inspected_by);
         $this->assertNotNull($qcRecord->qc_number);
 
-        // Verify receipt item is marked as sent to QC
-        $receiptItem->refresh();
-        $this->assertEquals(1, $receiptItem->is_sent, 'Receipt item should be marked as sent to QC');
+        // 4. COMPLETE QC - This should create receipt and temporary procurement entries
+        $qualityControlService->completeQualityControl($qcRecord, []);
 
-        // 5. VERIFY TEMPORARY PROCUREMENT JOURNAL ENTRIES
+        // Verify receipt was created
+        $this->assertDatabaseHas('purchase_receipts', [
+            'purchase_order_id' => $purchaseOrder->id,
+        ]);
+
+        $purchaseReceipt = PurchaseReceipt::where('purchase_order_id', $purchaseOrder->id)->first();
+        $this->assertNotNull($purchaseReceipt);
+
+        // Verify receipt item was created
+        $this->assertDatabaseHas('purchase_receipt_items', [
+            'purchase_receipt_id' => $purchaseReceipt->id,
+            'purchase_order_item_id' => $poItem->id,
+        ]);
+
+        $receiptItem = PurchaseReceiptItem::where('purchase_receipt_id', $purchaseReceipt->id)->first();
+        $this->assertNotNull($receiptItem);
+
+        // 5. VERIFY TEMPORARY PROCUREMENT JOURNAL ENTRIES WERE CREATED
         $tempProcurementEntries = JournalEntry::where('description', 'like', '%Temporary Procurement%')
             ->where('source_type', PurchaseReceiptItem::class)
             ->where('source_id', $receiptItem->id)
@@ -848,6 +805,57 @@ class PurchaseReceiptFlowTest extends TestCase
         $this->assertCount(2, $tempProcurementEntries, 'Should have debit and credit entries for temporary procurement');
 
         // Find debit entry (temporary procurement expense)
+        $debitEntry = $tempProcurementEntries->where('debit', '>', 0)->first();
+        $this->assertNotNull($debitEntry);
+        $this->assertEquals(250000.0, (float) $debitEntry->debit); // 5 * 50000
+        $this->assertEquals($this->product->temporary_procurement_coa_id, $debitEntry->coa_id);
+
+        // Find credit entry (unbilled purchase)
+        $creditEntry = $tempProcurementEntries->where('credit', '>', 0)->first();
+        $this->assertNotNull($creditEntry);
+        $this->assertEquals(250000.0, (float) $creditEntry->credit); // 5 * 50000
+        $this->assertEquals($this->product->unbilled_purchase_coa_id, $creditEntry->coa_id);
+
+        // 6. POST THE RECEIPT - This should create inventory and close temporary procurement
+        $purchaseReceiptService = app(PurchaseReceiptService::class);
+        $postResult = $purchaseReceiptService->postPurchaseReceipt($purchaseReceipt);
+
+        $this->assertEquals('posted', $postResult['status']);
+
+        // Verify inventory was created
+        $this->assertDatabaseHas('inventory_stocks', [
+            'product_id' => $this->product->id,
+            'warehouse_id' => $this->warehouse->id,
+            'qty_available' => 5,
+        ]);
+
+        // Verify inventory journal entries were created (closing temporary procurement)
+        $inventoryEntries = JournalEntry::where('description', 'like', '%Inventory from QC%')
+            ->where('source_type', PurchaseReceiptItem::class)
+            ->where('source_id', $receiptItem->id)
+            ->get();
+
+        $this->assertCount(2, $inventoryEntries, 'Should have debit inventory and credit temporary procurement entries');
+
+        // Find debit entry (inventory)
+        $inventoryDebitEntry = $inventoryEntries->where('debit', '>', 0)->first();
+        $this->assertNotNull($inventoryDebitEntry);
+        $this->assertEquals(250000.0, (float) $inventoryDebitEntry->debit);
+        $this->assertEquals($this->product->inventory_coa_id, $inventoryDebitEntry->coa_id);
+
+        // Find credit entry (temporary procurement closure)
+        $inventoryCreditEntry = $inventoryEntries->where('credit', '>', 0)->first();
+        $this->assertNotNull($inventoryCreditEntry);
+        $this->assertEquals(250000.0, (float) $inventoryCreditEntry->credit);
+        $this->assertEquals($this->product->temporary_procurement_coa_id, $inventoryCreditEntry->coa_id);
+
+        // 7. VERIFY PO STATUS WAS UPDATED TO COMPLETED
+        $purchaseOrder->refresh();
+        $this->assertEquals('completed', $purchaseOrder->status);
+
+        // 8. VERIFY RECEIPT STATUS WAS UPDATED
+        $purchaseReceipt->refresh();
+        $this->assertEquals('posted', $purchaseReceipt->status);
         $debitEntry = $tempProcurementEntries->first(fn ($entry) => (float) $entry->debit > 0);
         $this->assertNotNull($debitEntry, 'Should have a debit entry for temporary procurement');
         $this->assertEquals(250000.0, (float) $debitEntry->debit); // 5 * 50000

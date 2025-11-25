@@ -97,15 +97,6 @@ class InvoiceObserver
         $tax = (float) $invoice->tax;
         $otherFeeTotal = $invoice->getOtherFeeTotalAttribute();
 
-        // Debug logging
-        Log::info('InvoiceObserver Debug', [
-            'invoice_id' => $invoice->id,
-            'subtotal' => $subtotal,
-            'tax' => $tax,
-            'otherFeeTotal' => $otherFeeTotal,
-            'total' => $invoice->total,
-        ]);
-
         // DEBIT: Accounts Receivable (customer owes money)
         \App\Models\JournalEntry::create([
             'coa_id' => $arCoa->id,

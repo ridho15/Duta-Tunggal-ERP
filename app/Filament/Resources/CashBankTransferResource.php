@@ -29,7 +29,7 @@ class CashBankTransferResource extends Resource
     protected static ?string $model = CashBankTransfer::class;
     protected static ?string $navigationIcon = 'heroicon-o-arrows-right-left';
     protected static ?string $navigationGroup = 'Finance';
-    protected static ?string $modelLabel = 'Transfer Kas/Bank';
+    protected static ?string $modelLabel = 'Transfer Kas & Bank';
     protected static ?int $navigationSort = 7;
 
     public static function shouldRegisterNavigation(): bool
@@ -122,6 +122,14 @@ class CashBankTransferResource extends Resource
                     ->toggleable(),
                 BadgeColumn::make('status')->label('Status')
                     ->colors(['secondary' => 'draft', 'success' => 'posted', 'info' => 'reconciled']),
+            ])
+            ->headerActions([
+                \Filament\Tables\Actions\Action::make('switch_to_transaction')
+                    ->label('Transaksi Kas & Bank')
+                    ->icon('heroicon-o-banknotes')
+                    ->color('primary')
+                    ->url(fn() => \App\Filament\Resources\CashBankTransactionResource::getUrl('index'))
+                    ->tooltip('Beralih ke menu Transaksi Kas & Bank'),
             ])
             ->actions([
                 EditAction::make(),

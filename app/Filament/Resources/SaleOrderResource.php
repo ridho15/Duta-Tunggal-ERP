@@ -115,6 +115,7 @@ class SaleOrderResource extends Resource
                                             'discount' => $item->discount,
                                             'tax' => $item->tax,
                                             'notes' => $item->notes,
+                                            'warehouse_id' => $item->warehouse_id,
                                             'subtotal' => $item->quantity * ($item->unit_price + $item->tax - $item->discount)
                                         ]);
                                     }

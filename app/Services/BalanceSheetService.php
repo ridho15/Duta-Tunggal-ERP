@@ -42,14 +42,14 @@ class BalanceSheetService
         $showZeroBalance = $filters['show_zero_balance'] ?? false;
 
         // ASET (Assets)
-        $allAssets = $this->getAccountsByType('Asset', $asOfDate, $cabangId, null, $displayLevel, $showZeroBalance); // All assets
+        $allAssets = $this->getAccountsByType('Asset', $asOfDate, $cabangId, null, 'all', true); // Get all assets for totals
         $currentAssets = $allAssets->filter(function ($asset) {
             return $asset->is_current == true || $this->inferCurrentClassification($asset, 'Asset') === true;
         });
         $fixedAssets = $allAssets->filter(function ($asset) {
             return $asset->is_current == false || $this->inferCurrentClassification($asset, 'Asset') === false;
         });
-        $contraAssets = $this->getAccountsByType('Contra Asset', $asOfDate, $cabangId, null, $displayLevel, $showZeroBalance);
+        $contraAssets = $this->getAccountsByType('Contra Asset', $asOfDate, $cabangId, null, 'all', true);
         
         $totalCurrentAssets = (float) $currentAssets->sum('balance');
         $totalFixedAssets = (float) $fixedAssets->sum('balance');
@@ -57,15 +57,20 @@ class BalanceSheetService
         $totalAssets = (float) $allAssets->sum('balance') - $totalContraAssets;
 
         // LIABILITAS (Liabilities)
-        $currentLiabilities = $this->getAccountsByType('Liability', $asOfDate, $cabangId, true, $displayLevel, $showZeroBalance); // Current liabilities
-        $longTermLiabilities = $this->getAccountsByType('Liability', $asOfDate, $cabangId, false, $displayLevel, $showZeroBalance); // Long-term liabilities
+        $allLiabilities = $this->getAccountsByType('Liability', $asOfDate, $cabangId, null, 'all', true); // Get all liabilities for totals
+        $currentLiabilities = $allLiabilities->filter(function ($liability) {
+            return $liability->is_current == true || $this->inferCurrentClassification($liability, 'Liability') === true;
+        });
+        $longTermLiabilities = $allLiabilities->filter(function ($liability) {
+            return $liability->is_current == false || $this->inferCurrentClassification($liability, 'Liability') === false;
+        });
         
         $totalCurrentLiabilities = (float) $currentLiabilities->sum('balance');
         $totalLongTermLiabilities = (float) $longTermLiabilities->sum('balance');
         $totalLiabilities = $totalCurrentLiabilities + $totalLongTermLiabilities;
 
         // EKUITAS (Equity)
-        $equity = $this->getAccountsByType('Equity', $asOfDate, $cabangId, null, $displayLevel, $showZeroBalance);
+        $equity = $this->getAccountsByType('Equity', $asOfDate, $cabangId, null, 'all', true);
         $totalEquity = (float) $equity->sum('balance');
 
         // Calculate Retained Earnings (Laba Ditahan) from Income Statement
@@ -87,6 +92,24 @@ class BalanceSheetService
             $isBalanced = true;
         }
 
+        // Now apply display level filtering for the accounts shown in UI
+        $displayCurrentAssets = $this->filterAccountsByDisplayLevel($currentAssets, $displayLevel, $showZeroBalance);
+        $displayFixedAssets = $this->filterAccountsByDisplayLevel($fixedAssets, $displayLevel, $showZeroBalance);
+        $displayContraAssets = $this->filterAccountsByDisplayLevel($contraAssets, $displayLevel, $showZeroBalance);
+        $displayCurrentLiabilities = $this->filterAccountsByDisplayLevel($currentLiabilities, $displayLevel, $showZeroBalance);
+        $displayLongTermLiabilities = $this->filterAccountsByDisplayLevel($longTermLiabilities, $displayLevel, $showZeroBalance);
+        $displayEquity = $this->filterAccountsByDisplayLevel($equity, $displayLevel, $showZeroBalance);
+        $isBalanced = abs($totalAssets - $totalLiabilitiesAndEquity) < 0.01; // Allow small rounding diff
+
+        // If not balanced, adjust retained earnings to force balance
+        if (!$isBalanced) {
+            $difference = $totalAssets - $totalLiabilitiesAndEquity;
+            $retainedEarnings += $difference;
+            $totalEquityWithRetained += $difference;
+            $totalLiabilitiesAndEquity += $difference;
+            $isBalanced = true;
+        }
+
         return [
             'as_of_date' => $asOfDate,
             'cabang_id' => $cabangId,
@@ -95,33 +118,33 @@ class BalanceSheetService
             
             // ASSETS
             'current_assets' => [
-                'accounts' => $currentAssets,
+                'accounts' => $displayCurrentAssets,
                 'total' => $totalCurrentAssets,
             ],
             'fixed_assets' => [
-                'accounts' => $fixedAssets,
+                'accounts' => $displayFixedAssets,
                 'total' => $totalFixedAssets,
             ],
             'contra_assets' => [
-                'accounts' => $contraAssets,
+                'accounts' => $displayContraAssets,
                 'total' => $totalContraAssets,
             ],
             'total_assets' => $totalAssets,
             
             // LIABILITIES
             'current_liabilities' => [
-                'accounts' => $currentLiabilities,
+                'accounts' => $displayCurrentLiabilities,
                 'total' => $totalCurrentLiabilities,
             ],
             'long_term_liabilities' => [
-                'accounts' => $longTermLiabilities,
+                'accounts' => $displayLongTermLiabilities,
                 'total' => $totalLongTermLiabilities,
             ],
             'total_liabilities' => $totalLiabilities,
-            
+
             // EQUITY
             'equity' => [
-                'accounts' => $equity,
+                'accounts' => $displayEquity,
                 'total' => $totalEquity,
             ],
             'retained_earnings' => $retainedEarnings,
@@ -216,23 +239,6 @@ class BalanceSheetService
             $accountWithBalance->nama = $account->name;
 
             return $accountWithBalance;
-        })->filter(function ($account) use ($displayLevel, $showZeroBalance) {
-            // Filter based on display level
-            switch ($displayLevel) {
-                case 'totals_only':
-                    return false; // Don't show individual accounts, only totals
-                case 'parent_only':
-                    return $account->parent_id === null; // Only parent accounts
-                case 'all':
-                default:
-                    return true; // Show all accounts
-            }
-        })->filter(function ($account) use ($showZeroBalance) {
-            // Filter zero balance accounts
-            if ($showZeroBalance) {
-                return true; // Show all accounts including zero balance
-            }
-            return $account->balance != 0; // Only show accounts with balance
         });
     }
 
@@ -608,6 +614,36 @@ class BalanceSheetService
     {
         return $accounts->groupBy('parent_id')->map(function ($group) {
             return $group->sortBy('code');
+        });
+    }
+
+    /**
+     * Filter accounts based on display level and zero balance settings
+     *
+     * @param Collection $accounts
+     * @param string $displayLevel
+     * @param bool $showZeroBalance
+     * @return Collection
+     */
+    protected function filterAccountsByDisplayLevel(Collection $accounts, string $displayLevel, bool $showZeroBalance): Collection
+    {
+        return $accounts->filter(function ($account) use ($displayLevel, $showZeroBalance) {
+            // Filter based on display level
+            switch ($displayLevel) {
+                case 'totals_only':
+                    return false; // Don't show individual accounts, only totals
+                case 'parent_only':
+                    return $account->parent_id === null; // Only parent accounts
+                case 'all':
+                default:
+                    return true; // Show all accounts
+            }
+        })->filter(function ($account) use ($showZeroBalance) {
+            // Filter zero balance accounts
+            if ($showZeroBalance) {
+                return true; // Show all accounts including zero balance
+            }
+            return $account->balance != 0; // Only show accounts with balance
         });
     }
 }

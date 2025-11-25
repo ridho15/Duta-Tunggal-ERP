@@ -105,8 +105,10 @@ class LedgerPostingService
             ]);
         }
 
-        // Debit PPN Masukan for purchase invoices only.
-        if ($isPurchaseInvoice && !$isImportPurchase && $tax > 0 && $ppnMasukanCoa) {
+        // Debit PPN Masukan for import purchases or non-procurement invoices only.
+        // For local purchases, PPN is already included in the price, so no separate PPN Masukan entry needed.
+        if (($isPurchaseInvoice && $isImportPurchase && $tax > 0 && $ppnMasukanCoa) ||
+            (!$isPurchaseInvoice && !$isGoodsReceiptInvoice && $tax > 0 && $ppnMasukanCoa)) {
             $entries[] = JournalEntry::create([
                 'coa_id' => $ppnMasukanCoa->id,
                 'date' => $date,
