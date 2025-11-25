@@ -56,6 +56,7 @@ class DatabaseSeeder extends Seeder
             PurchaseOrderItemSeeder::class, // ✅ TAMBAHKAN: Purchase order items
             SaleOrderSeeder::class, // ✅ TAMBAHKAN: Sales orders
             SaleOrderItemSeeder::class, // ✅ TAMBAHKAN: Sales order items
+            CompleteSalesFlowSeeder::class, // ✅ TAMBAHKAN: Complete sales flow with approved quotation, SO, and DO
             
             // Operations
             DeliveryOrderSeeder::class,

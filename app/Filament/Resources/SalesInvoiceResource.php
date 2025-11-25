@@ -83,28 +83,6 @@ class SalesInvoiceResource extends Resource
                                                 $query->where('status', 'completed');
                                             })
                                             ->get()
-                                            // ->filter(function ($so) {
-                                            //     // Check if all DOs are invoiced
-                                            //     $allDOIds = $so->deliverySalesOrder()
-                                            //         ->with('deliveryOrder')
-                                            //         ->get()
-                                            //         ->pluck('deliveryOrder.id')
-                                            //         ->filter()
-                                            //         ->toArray();
-                                                
-                                            //     if (empty($allDOIds)) return false;
-                                                
-                                            //     $invoicedDOIds = Invoice::where('from_model_type', 'App\Models\SaleOrder')
-                                            //         ->whereNotNull('delivery_orders')
-                                            //         ->get()
-                                            //         ->pluck('delivery_orders')
-                                            //         ->flatten()
-                                            //         ->intersect($allDOIds)
-                                            //         ->unique()
-                                            //         ->toArray();
-                                                
-                                            //     return count($invoicedDOIds) < count($allDOIds);
-                                            // })
                                             ->mapWithKeys(function ($so) {
                                                 return [$so->id => $so->so_number];
                                             });
