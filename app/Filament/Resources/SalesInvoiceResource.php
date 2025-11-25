@@ -79,9 +79,6 @@ class SalesInvoiceResource extends Resource
                                         
                                         return SaleOrder::where('customer_id', $customerId)
                                             ->where('status', 'completed')
-                                            ->whereHas('deliverySalesOrder.deliveryOrder', function ($query) {
-                                                $query->whereIn('status', ['completed', 'approved']);
-                                            })
                                             ->get()
                                             ->mapWithKeys(function ($so) {
                                                 return [$so->id => $so->so_number];

@@ -130,7 +130,7 @@ class DeliveryOrderResource extends Resource
                             })
                             ->relationship('salesOrders', 'so_number', function (Builder $query) {
                                 $query->where('tipe_pengiriman', 'Kirim Langsung')
-                                      ->where('status', 'confirmed')
+                                      ->whereIn('status', ['confirmed', 'completed'])
                                       ->whereNotNull('warehouse_confirmed_at');
                             })
                             ->multiple()
