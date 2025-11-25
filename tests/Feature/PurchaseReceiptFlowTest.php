@@ -797,7 +797,7 @@ class PurchaseReceiptFlowTest extends TestCase
         $this->assertNotNull($receiptItem);
 
         // 5. VERIFY TEMPORARY PROCUREMENT JOURNAL ENTRIES WERE CREATED
-        $tempProcurementEntries = JournalEntry::where('description', 'like', '%Temporary Procurement%')
+        $tempProcurementEntries = JournalEntry::where('description', 'like', '%Temporary Procurement Entry%')
             ->where('source_type', PurchaseReceiptItem::class)
             ->where('source_id', $receiptItem->id)
             ->get();

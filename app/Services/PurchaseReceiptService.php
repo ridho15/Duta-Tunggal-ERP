@@ -270,11 +270,9 @@ class PurchaseReceiptService
         }
 
         $product = $item->product;
-        $inventoryCoa = $product?->inventoryCoa?->exists ? $product->inventoryCoa : $this->resolveCoaByCodes(['1140.10', '1140.01']);
-        $temporaryProcurementCoa = $product?->temporaryProcurementCoa?->exists ? $product->temporaryProcurementCoa : null;
-        // Prefer liability COA for unbilled purchases created at receipt time
-        // Try 2100.10 (Penerimaan Barang Belum Tertagih), then 2190.10 (Pembelian Belum Tertagih), then legacy 1180.01
-        $unbilledPurchaseCoa = $product?->unbilledPurchaseCoa?->exists ? $product->unbilledPurchaseCoa : $this->resolveCoaByCodes(['2100.10', '2190.10', '1180.01']);
+        $inventoryCoa = $this->resolveCoaByCodes(['1140.10', '1140.01']);
+        $temporaryProcurementCoa = $this->resolveCoaByCodes(['1180.01', '1400.01']);
+        $unbilledPurchaseCoa = $this->resolveCoaByCodes(['2100.10', '2190.10', '1180.01']);
 
         if (! $inventoryCoa || ! $temporaryProcurementCoa || ! $unbilledPurchaseCoa) {
             return ['status' => 'skipped', 'message' => 'Missing required COA configuration'];
@@ -288,7 +286,7 @@ class PurchaseReceiptService
             'coa_id' => $inventoryCoa->id,
             'date' => $date,
             'reference' => $item->purchaseReceipt->receipt_number,
-            'description' => 'Inventory Stock - QC Approved: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
+            'description' => 'Debit inventory for receipt item ' . $item->id,
             'debit' => round($amount, 2),
             'credit' => 0,
             'journal_type' => 'inventory',
@@ -302,7 +300,7 @@ class PurchaseReceiptService
             'coa_id' => $temporaryProcurementCoa->id,
             'date' => $date,
             'reference' => $item->purchaseReceipt->receipt_number,
-            'description' => 'Close Temporary Procurement - QC Approved: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
+            'description' => 'Inventory Posting - Credit temporary procurement for receipt item ' . $item->id,
             'debit' => 0,
             'credit' => round($amount, 2),
             'journal_type' => 'inventory',
@@ -574,7 +572,7 @@ class PurchaseReceiptService
             'coa_id' => $temporaryProcurementCoa->id,
             'date' => $date,
             'reference' => $item->purchaseReceipt->receipt_number,
-            'description' => 'Temporary Procurement - From QC: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
+            'description' => 'Temporary Procurement Entry - From QC: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
             'debit' => round($amount, 2),
             'credit' => 0,
             'journal_type' => 'procurement',
@@ -588,7 +586,7 @@ class PurchaseReceiptService
             'coa_id' => $unbilledPurchaseCoa->id,
             'date' => $date,
             'reference' => $item->purchaseReceipt->receipt_number,
-            'description' => 'Temporary Procurement - From QC: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
+            'description' => 'Temporary Procurement Entry - From QC: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
             'debit' => 0,
             'credit' => round($amount, 2),
             'journal_type' => 'procurement',

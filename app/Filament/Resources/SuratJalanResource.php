@@ -84,7 +84,7 @@ class SuratJalanResource extends Resource
                             ->searchable()
                             ->preload()
                             ->relationship('deliveryOrder', 'do_number', function (Builder $query) {
-                                $query->whereIn('status', ['approved']);
+                                $query->whereIn('status', ['approved', 'completed']);
                             })
                             ->multiple()
                     ])
