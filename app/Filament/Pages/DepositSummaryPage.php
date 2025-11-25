@@ -16,15 +16,16 @@ class DepositSummaryPage extends Page implements HasTable
 {
     use InteractsWithTable;
 
-    protected static ?string $navigationIcon = 'heroicon-o-banknotes';
+    // Hide from sidebar navigation — accessible only via the button on Deposit resource
+    protected static ?string $navigationIcon = null;
 
     protected static string $view = 'filament.pages.deposit-summary-page';
 
-    protected static ?string $navigationGroup = 'Finance';
+    protected static ?string $navigationGroup = null;
 
-    protected static ?string $navigationLabel = 'Deposit Summary';
+    protected static ?string $navigationLabel = null;
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = null;
 
     public function table(Table $table): Table
     {

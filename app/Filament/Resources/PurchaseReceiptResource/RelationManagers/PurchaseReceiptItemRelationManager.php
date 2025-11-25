@@ -178,32 +178,53 @@ class PurchaseReceiptItemRelationManager extends RelationManager
                     EditAction::make()
                         ->color('success')
                         ->hidden(function ($record) {
-                            return $record->is_sent == 1 || $record->qualityControl()->where('status', 1)->exists();
+                            return $record->is_sent == 1;
                         }),
                     DeleteAction::make()
                         ->hidden(function ($record) {
-                            return $record->is_sent == 1 || $record->qualityControl()->where('status', 1)->exists();
+                            return $record->is_sent == 1;
                         }),
                     Action::make('masuk_stock')
                         ->label('Masuk Stock')
                         ->color('success')
                         ->icon('heroicon-o-archive-box-arrow-down')
                         ->visible(function ($record) {
-                            return $record->qualityControl()->where('status', 1)->exists() && $record->is_sent == 0;
+                            return $record->is_sent == 0;
                         })
                         ->requiresConfirmation()
                         ->modalHeading('Masukkan ke Stock')
                         ->modalDescription('Tindakan ini akan memposting journal entry inventory dan menambah stock.')
                         ->action(function ($record) {
                             $purchaseReceiptService = app(PurchaseReceiptService::class);
-                            
-                            // Post inventory journal entries directly (QC already done before receipt)
+
+                            // New flow: QC is done before/alongside receipt. Ensure a completed QC exists.
+                            $qc = $record->qualityControl;
+
+                            if (! $qc || ! $qc->exists) {
+                                HelperController::sendNotification(
+                                    isSuccess: false,
+                                    title: "Error",
+                                    message: 'Quality Control record tidak ditemukan. Lakukan QC sebelum memasukkan ke stock.'
+                                );
+                                return;
+                            }
+
+                            if ($qc->status != 1) {
+                                HelperController::sendNotification(
+                                    isSuccess: false,
+                                    title: "Error",
+                                    message: 'Quality Control belum selesai. Selesaikan QC terlebih dahulu.'
+                                );
+                                return;
+                            }
+
+                            // QC exists and is completed — proceed to post inventory (this closes temporary procurement)
                             $result = $purchaseReceiptService->postItemInventoryAfterQC($record);
-                            
-                            if ($result['status'] === 'posted') {
-                                // Mark item as sent to stock
+
+                            if (isset($result['status']) && $result['status'] === 'posted') {
+                                // Mark item as sent to stock (idempotent)
                                 $record->update(['is_sent' => 1]);
-                                
+
                                 Filament::auth()->user()->notify(new FilamentDatabaseNotification(
                                     title: 'Journal Entry Dibuat',
                                     body: 'Journal entry inventory: ' . $record->product->name . ' masuk stock',
@@ -211,23 +232,26 @@ class PurchaseReceiptItemRelationManager extends RelationManager
                                     color: 'success',
                                     actions: [
                                         [
+                                            'name' => 'view_detail',
                                             'label' => 'Lihat Detail',
-                                            'url' => '/admin/resources/journal-entries?tableSearch=' . urlencode($record->purchaseReceipt->receipt_number),
+                                            'url' => '/admin/journal-entries?tableSearch=' . urlencode($record->purchaseReceipt->receipt_number),
                                             'markAsRead' => true,
                                         ]
                                     ]
                                 ));
-                                
+
                                 HelperController::sendNotification(
-                                    isSuccess: true, 
-                                    title: "Success", 
+                                    isSuccess: true,
+                                    title: "Success",
                                     message: "Item berhasil masuk stock, stock bertambah, dan journal entry dibuat"
                                 );
                             } else {
+                                // If posting inventory failed, surface the message
+                                $message = $result['message'] ?? 'Gagal saat memposting inventory';
                                 HelperController::sendNotification(
-                                    isSuccess: false, 
-                                    title: "Error", 
-                                    message: $result['message']
+                                    isSuccess: false,
+                                    title: "Error",
+                                    message: $message
                                 );
                             }
                         }),

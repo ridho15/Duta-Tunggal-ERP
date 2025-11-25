@@ -184,3 +184,90 @@
     <p>{{ $message ?? 'Silakan pilih supplier terlebih dahulu untuk melihat invoice' }}</p>
 </div>
 @endif
+
+<script>
+function toggleAllVendorInvoices(checkbox) {
+    const checkboxes = document.querySelectorAll('.vendor-invoice-checkbox');
+    checkboxes.forEach(cb => {
+        cb.checked = checkbox.checked;
+        handleVendorCheckboxChange(cb);
+    });
+    updateSelectedVendorInvoices();
+}
+
+function handleVendorCheckboxChange(checkbox) {
+    const row = checkbox.closest('tr');
+    const receiptInput = row.querySelector('.vendor-receipt-input');
+    const balanceInput = row.querySelector('.vendor-balance-input');
+    const adjustmentInput = row.querySelector('.vendor-adjustment-input');
+    const descInput = row.querySelector('.vendor-adjustment-desc-input');
+    
+    if (checkbox.checked) {
+        const remaining = parseFloat(checkbox.dataset.remaining) || 0;
+        receiptInput.value = remaining;
+        balanceInput.value = 0;
+        adjustmentInput.disabled = false;
+        descInput.disabled = false;
+    } else {
+        receiptInput.value = '';
+        balanceInput.value = checkbox.dataset.remaining || '';
+        adjustmentInput.value = '';
+        adjustmentInput.disabled = true;
+        descInput.value = '';
+        descInput.disabled = true;
+    }
+    
+    updateTotalPayment();
+}
+
+function updateVendorReceiptAmount(invoiceId, amount) {
+    const checkbox = document.querySelector(`.vendor-invoice-checkbox[value="${invoiceId}"]`);
+    if (checkbox) {
+        const row = checkbox.closest('tr');
+        const balanceInput = row.querySelector('.vendor-balance-input');
+        const remaining = parseFloat(checkbox.dataset.remaining) || 0;
+        const payment = parseFloat(amount) || 0;
+        balanceInput.value = Math.max(0, remaining - payment);
+    }
+    updateTotalPayment();
+}
+
+function updateSelectedVendorInvoices() {
+    const selectedCheckboxes = document.querySelectorAll('.vendor-invoice-checkbox:checked');
+    const selectedIds = Array.from(selectedCheckboxes).map(cb => parseInt(cb.value));
+    
+    // Update Filament form state using $wire
+    if (window.$wire) {
+        window.$wire.set('selected_invoices', selectedIds);
+    }
+    
+    updateTotalPayment();
+}
+
+function updateTotalPayment() {
+    const selectedCheckboxes = document.querySelectorAll('.vendor-invoice-checkbox:checked');
+    let total = 0;
+    
+    selectedCheckboxes.forEach(checkbox => {
+        const row = checkbox.closest('tr');
+        const receiptInput = row.querySelector('.vendor-receipt-input');
+        const adjustmentInput = row.querySelector('.vendor-adjustment-input');
+        
+        const receiptAmount = parseFloat(receiptInput.value) || 0;
+        const adjustmentAmount = parseFloat(adjustmentInput.value) || 0;
+        
+        total += receiptAmount + adjustmentAmount;
+    });
+    
+    // Update Filament form state
+    if (window.$wire) {
+        window.$wire.set('total_payment', total);
+    }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    updateSelectedVendorInvoices();
+    updateTotalPayment();
+});
+</script>

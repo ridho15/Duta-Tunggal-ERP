@@ -6,6 +6,7 @@ use App\Models\PurchaseReceipt;
 use App\Models\PurchaseReceiptItem;
 use App\Models\JournalEntry;
 use App\Models\ChartOfAccount;
+use App\Models\StockMovement;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -146,9 +147,10 @@ class PurchaseReceiptService
     {
         // prevent duplicate posting
         if (JournalEntry::where('source_type', PurchaseReceiptItem::class)
-                       ->where('source_id', $item->id)
-                       ->where('description', 'like', '%Temporary Procurement%')
-                       ->exists()) {
+            ->where('source_id', $item->id)
+            ->where('description', 'like', '%Temporary Procurement%')
+            ->exists()
+        ) {
             return ['status' => 'skipped', 'message' => 'Item already sent to quality control'];
         }
 
@@ -236,9 +238,10 @@ class PurchaseReceiptService
     {
         // prevent duplicate posting
         if (JournalEntry::where('source_type', PurchaseReceiptItem::class)
-                       ->where('source_id', $item->id)
-                       ->where('description', 'like', '%Inventory Stock%')
-                       ->exists()) {
+            ->where('source_id', $item->id)
+            ->where('description', 'like', '%Inventory Stock%')
+            ->exists()
+        ) {
             return ['status' => 'skipped', 'message' => 'Item inventory already posted'];
         }
 
@@ -269,14 +272,13 @@ class PurchaseReceiptService
         $product = $item->product;
         $inventoryCoa = $product?->inventoryCoa?->exists ? $product->inventoryCoa : $this->resolveCoaByCodes(['1140.10', '1140.01']);
         $temporaryProcurementCoa = $product?->temporaryProcurementCoa?->exists ? $product->temporaryProcurementCoa : null;
-    // Prefer liability COA for unbilled purchases created at receipt time
-    // Try 2100.10 (Penerimaan Barang Belum Tertagih), then 2190.10 (Pembelian Belum Tertagih), then legacy 1180.01
-    $unbilledPurchaseCoa = $product?->unbilledPurchaseCoa?->exists ? $product->unbilledPurchaseCoa : $this->resolveCoaByCodes(['2100.10', '2190.10', '1180.01']);
+        // Prefer liability COA for unbilled purchases created at receipt time
+        // Try 2100.10 (Penerimaan Barang Belum Tertagih), then 2190.10 (Pembelian Belum Tertagih), then legacy 1180.01
+        $unbilledPurchaseCoa = $product?->unbilledPurchaseCoa?->exists ? $product->unbilledPurchaseCoa : $this->resolveCoaByCodes(['2100.10', '2190.10', '1180.01']);
 
         if (! $inventoryCoa || ! $temporaryProcurementCoa || ! $unbilledPurchaseCoa) {
             return ['status' => 'skipped', 'message' => 'Missing required COA configuration'];
         }
-
         $date = $item->purchaseReceipt->receipt_date ?? Carbon::now()->toDateString();
 
         $entries = [];
@@ -294,12 +296,13 @@ class PurchaseReceiptService
             'source_id' => $item->id,
         ]);
 
-        // Credit temporary procurement position to close it
+        // Credit unbilled purchase liability (close temporary procurement position)
+        // Use the product-specific unbilled purchase COA or fallback liability COA
         $entries[] = JournalEntry::create([
-            'coa_id' => $temporaryProcurementCoa->id,
+            'coa_id' => $unbilledPurchaseCoa->id,
             'date' => $date,
             'reference' => $item->purchaseReceipt->receipt_number,
-            'description' => 'Close Temporary Procurement - QC Approved: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
+            'description' => 'Inventory Liability - QC Approved: ' . $product->name . ' (' . $qtyAccepted . ' ' . $product->unit . ')',
             'debit' => 0,
             'credit' => round($amount, 2),
             'journal_type' => 'inventory',
@@ -309,6 +312,38 @@ class PurchaseReceiptService
 
         if (! $this->validateJournalBalance($entries)) {
             return ['status' => 'error', 'message' => 'Journal entries are not balanced'];
+        }
+
+        // Create stock movement so the StockMovementObserver will update inventory quantities.
+        // Avoid duplicate stock movements for the same receipt item.
+        $existingMovement = StockMovement::where('from_model_type', PurchaseReceiptItem::class)
+            ->where('from_model_id', $item->id)
+            ->first();
+
+        if (! $existingMovement) {
+            $meta = [
+                'source' => 'purchase_receipt',
+                'purchase_receipt_id' => $item->purchase_receipt_id,
+                'purchase_receipt_item_id' => $item->id,
+                'unit_cost' => $unitPrice,
+                'currency' => optional($item->purchaseReceipt->currency)->code,
+                'purchase_order_item_id' => $poItem?->id,
+                'receipt_number' => $item->purchaseReceipt->receipt_number,
+            ];
+
+            StockMovement::create([
+                'product_id' => $product->id,
+                'warehouse_id' => $item->warehouse_id,
+                'quantity' => $qtyAccepted,
+                'value' => $amount,
+                'type' => 'purchase_in',
+                'date' => $date,
+                'notes' => 'Stock inbound from QC-approved receipt: ' . $item->purchaseReceipt->receipt_number,
+                'meta' => $meta,
+                'rak_id' => $item->rak_id ?? null,
+                'from_model_type' => PurchaseReceiptItem::class,
+                'from_model_id' => $item->id,
+            ]);
         }
 
         return ['status' => 'posted', 'entries' => $entries];

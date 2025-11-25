@@ -24,7 +24,11 @@ class CreatePurchaseReceipt extends CreateRecord
             });
 
             if ($itemsWithoutQC->count() > 0) {
-                throw new \Exception('Tidak dapat membuat Purchase Receipt. ' . $itemsWithoutQC->count() . ' item belum memiliki Quality Control. Silakan buat QC terlebih dahulu.');
+                \Filament\Notifications\Notification::make()
+                    ->title('QC Belum Lengkap')
+                    ->body($itemsWithoutQC->count() . ' item belum memiliki Quality Control. Silakan buat QC terlebih dahulu.')
+                    ->warning()
+                    ->send();
             }
         }
 

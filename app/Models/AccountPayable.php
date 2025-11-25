@@ -48,6 +48,11 @@ class AccountPayable extends Model
         return $this->morphOne(AgeingSchedule::class, 'from_model')->withDefault();
     }
 
+    public function vendorPaymentDetails()
+    {
+        return $this->hasMany(VendorPaymentDetail::class, 'invoice_id', 'invoice_id');
+    }
+
     public function getRemainingAttribute($value)
     {
         // Calculate remaining as total - paid (can be negative for overpayments)

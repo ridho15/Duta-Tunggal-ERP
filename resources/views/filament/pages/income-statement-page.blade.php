@@ -183,6 +183,15 @@
                 <x-heroicon-o-currency-dollar class="w-8 h-8 text-green-500" />
             </div>
         </div>
+        <div class="space-x-2">
+            <a
+                href="/admin/reports/profit-and-losses"
+                class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md text-sm"
+                title="Buka Profit &amp; Loss (halaman tersembunyi)"
+            >
+                📈 Profit & Loss
+            </a>
+        </div>
 
         {{-- 2. Gross Profit --}}
         <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4">

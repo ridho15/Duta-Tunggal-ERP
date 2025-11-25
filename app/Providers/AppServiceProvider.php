@@ -63,6 +63,7 @@ use Illuminate\Foundation\AliasLoader;
 use Illuminate\Support\ServiceProvider;
 use Filament\Tables\Table;
 use Filament\Forms\Components\TextInput;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -181,8 +182,8 @@ class AppServiceProvider extends ServiceProvider
                     // Convert to float then round to nearest whole rupiah and return int
                     $value = (float) $clean;
                     return (int) round($value);
-                })
-                ->helperText('Format: 500.000 (gunakan titik sebagai pemisah ribuan)');
+                });
+                // ->helperText('Format: 500.000 (gunakan titik sebagai pemisah ribuan)');
         });
 
         \Illuminate\Support\Facades\Log::info('indonesianMoney macro registered in AppServiceProvider');
@@ -210,5 +211,16 @@ class AppServiceProvider extends ServiceProvider
         PurchaseOrder::observe(PurchaseOrderObserver::class);
         Product::observe(ProductObserver::class);
         JournalEntry::observe(JournalEntryObserver::class);
+
+        // Override Filament's database-notifications Livewire component with
+        // our local subclass to ensure it exposes a public `$data` property.
+        // This avoids Livewire trying to set a non-existent `$data` property
+        // on the vendor component when payloads are mapped incorrectly.
+        Livewire::component('database-notifications', \App\Livewire\DatabaseNotifications::class);
+        // Filament prefixes some component names (for example when used
+        // inside panels). Register the prefixed name as well so any
+        // Livewire updates targeting the prefixed component are handled
+        // by our wrapper too.
+        Livewire::component('filament.livewire.database-notifications', \App\Livewire\DatabaseNotifications::class);
     }
 }

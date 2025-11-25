@@ -5,7 +5,9 @@ namespace App\Observers;
 use App\Models\ChartOfAccount;
 use App\Models\InventoryStock;
 use App\Models\JournalEntry;
+use App\Models\StockMovement;
 use Illuminate\Support\Facades\Log;
+use Carbon\Carbon;
 
 class InventoryStockObserver
 {
@@ -43,6 +45,24 @@ class InventoryStockObserver
         }
         if (!$equityCoa) {
             return; // No equity COA found
+        }
+
+        // If this InventoryStock was created by an operational inbound StockMovement
+        // (e.g. purchase_in, transfer_in, manufacture_in, adjustment_in) within
+        // a short timeframe, skip creating an opening_balance journal here because
+        // the purchase/adjustment flow already created accounting entries.
+        $recentInbound = StockMovement::where('product_id', $inventoryStock->product_id)
+            ->where('warehouse_id', $inventoryStock->warehouse_id)
+            ->whereIn('type', ['purchase_in', 'transfer_in', 'manufacture_in', 'adjustment_in'])
+            ->where('created_at', '<=', $inventoryStock->created_at)
+            ->where('created_at', '>=', Carbon::parse($inventoryStock->created_at)->subSeconds(10))
+            ->first();
+
+        if ($recentInbound) {
+            // It looks like this inventory record was created as part of an operational
+            // stock inbound (e.g. a purchase receipt). Do not create an opening_balance
+            // journal to avoid duplicate accounting postings.
+            return;
         }
 
         // Create journal entry for opening inventory balance

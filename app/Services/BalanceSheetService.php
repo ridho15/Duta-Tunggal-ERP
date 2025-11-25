@@ -44,10 +44,10 @@ class BalanceSheetService
         // ASET (Assets)
         $allAssets = $this->getAccountsByType('Asset', $asOfDate, $cabangId, null, $displayLevel, $showZeroBalance); // All assets
         $currentAssets = $allAssets->filter(function ($asset) {
-            return $asset->is_current === true || $this->inferCurrentClassification($asset, 'Asset') === true;
+            return $asset->is_current == true || $this->inferCurrentClassification($asset, 'Asset') === true;
         });
         $fixedAssets = $allAssets->filter(function ($asset) {
-            return $asset->is_current === false || $this->inferCurrentClassification($asset, 'Asset') === false;
+            return $asset->is_current == false || $this->inferCurrentClassification($asset, 'Asset') === false;
         });
         $contraAssets = $this->getAccountsByType('Contra Asset', $asOfDate, $cabangId, null, $displayLevel, $showZeroBalance);
         

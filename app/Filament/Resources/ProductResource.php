@@ -79,7 +79,7 @@ class ProductResource extends Resource
         'cogs' => '5100.10',
         'purchase_return' => '5120.10',
         'unbilled_purchase' => '2190.10',
-        'temporary_procurement' => '1400.01',
+        'temporary_procurement' => '2100.10',
     ];
 
     public static function form(Form $form): Form

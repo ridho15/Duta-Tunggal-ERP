@@ -494,12 +494,36 @@ class VendorPaymentResource extends Resource
                     ->label('AP Status')
                     ->getStateUsing(function ($record) {
                         $invoiceIds = $record->selected_invoices ?? [$record->invoice_id];
+
+                        // Normalize selected_invoices which may be stored as JSON string, CSV string, single id, or array
+                        if (is_string($invoiceIds)) {
+                            $decoded = json_decode($invoiceIds, true);
+                            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                                $invoiceIds = $decoded;
+                            } else {
+                                $trim = trim($invoiceIds);
+                                if ($trim === '') {
+                                    $invoiceIds = [];
+                                } elseif (str_contains($trim, ',')) {
+                                    $invoiceIds = array_filter(array_map('trim', explode(',', $trim)));
+                                } elseif (is_numeric($trim)) {
+                                    $invoiceIds = [(int) $trim];
+                                } else {
+                                    $invoiceIds = [];
+                                }
+                            }
+                        }
+
+                        if (!is_array($invoiceIds)) {
+                            $invoiceIds = $invoiceIds ? [$invoiceIds] : [];
+                        }
+
                         if (empty($invoiceIds)) return 'No Invoices';
-                        
+
                         $totalRemaining = 0;
                         $allPaid = true;
                         $hasData = false;
-                        
+
                         foreach ($invoiceIds as $invoiceId) {
                             if ($invoiceId) {
                                 $ap = \App\Models\AccountPayable::where('invoice_id', $invoiceId)->first();

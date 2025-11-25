@@ -19,7 +19,8 @@ class JournalEntryResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-book-open';
 
-    protected static ?string $navigationLabel = 'Journal Entries';
+    // Hide Journal Entries from sidebar navigation (Laba Rugi / Income Statement already exists)
+    protected static ?string $navigationLabel = null;
 
     protected static ?string $modelLabel = 'Journal Entry';
 
@@ -91,7 +92,11 @@ class JournalEntryResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('date')
                     ->label('Date')
-                    ->date()
+                    ->dateTime('d M Y')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label('Created At')
+                    ->dateTime('d M Y H:i')
                     ->sortable(),
                 
                 Tables\Columns\TextColumn::make('coa.code')

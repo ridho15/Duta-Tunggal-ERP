@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\AccountPayable;
 use App\Models\PurchaseOrder;
 use App\Models\VendorPaymentDetail;
+use App\Services\LedgerPostingService;
 use Filament\Actions;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Log;
@@ -203,11 +204,7 @@ class CreateVendorPayment extends CreateRecord
                             'status' => $newStatus
                         ]);
                         
-                        $accountPayable->update([
-                            'paid' => $newPaid,
-                            'remaining' => $newRemaining,
-                            'status' => $newStatus
-                        ]);
+                        // AccountPayable will be updated by VendorPaymentDetailObserver
                     }
                 }
             }
@@ -244,15 +241,7 @@ class CreateVendorPayment extends CreateRecord
                                 'payment_date' => $record->payment_date,
                             ]);
                             
-                            // Update account payable
-                            $newPaid = $accountPayable->paid + $paymentForThisInvoice;
-                            $newRemaining = max(0, $accountPayable->total - $newPaid);
-                            
-                            $accountPayable->update([
-                                'paid' => $newPaid,
-                                'remaining' => $newRemaining,
-                                'status' => $newRemaining <= 0 ? 'Lunas' : 'Belum Lunas'
-                            ]);
+                            // AccountPayable will be updated by VendorPaymentDetailObserver
                         }
                     }
                 }
@@ -274,14 +263,7 @@ class CreateVendorPayment extends CreateRecord
                         'payment_date' => $record->payment_date,
                     ]);
                     
-                    $newPaid = $accountPayable->paid + $paymentAmount;
-                    $newRemaining = max(0, $accountPayable->total - $newPaid);
-                    
-                    $accountPayable->update([
-                        'paid' => $newPaid,
-                        'remaining' => $newRemaining,
-                        'status' => $newRemaining <= 0 ? 'Lunas' : 'Belum Lunas'
-                    ]);
+                    // AccountPayable will be updated by VendorPaymentDetailObserver
                 }
             }
         }
@@ -290,5 +272,9 @@ class CreateVendorPayment extends CreateRecord
         if (method_exists($record, 'recalculateTotalPayment')) {
             $record->recalculateTotalPayment();
         }
+
+        // Automatically post journal entries for the vendor payment
+        $ledgerService = new LedgerPostingService();
+        $ledgerService->postVendorPayment($record);
     }
 }

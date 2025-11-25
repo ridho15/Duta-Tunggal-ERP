@@ -43,6 +43,7 @@ class DepositLogRelationManager extends RelationManager
                             'add' => 'info',
                             'return' => 'warning',
                             'cancel' => 'danger',
+                            'edit' => 'warning',
                             'adjustment' => 'gray'
                         };
                     })
@@ -53,6 +54,7 @@ class DepositLogRelationManager extends RelationManager
                             'add' => 'ADDED',
                             'return' => 'RETURNED',
                             'cancel' => 'CANCELLED',
+                            'edit' => 'EDITED',
                             'adjustment' => 'ADJUSTMENT',
                             default => Str::upper($state)
                         };

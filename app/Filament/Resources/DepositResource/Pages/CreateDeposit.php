@@ -7,6 +7,8 @@ use App\Http\Controllers\HelperController;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
 use Filament\Actions;
+use Filament\Notifications\Notification;
+use App\Services\DepositNumberGenerator;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Auth;
 
@@ -26,6 +28,25 @@ class CreateDeposit extends CreateRecord
         $data['created_by'] = Auth::id();
 
         return $data;
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Actions\Action::make('generate_deposit_number')
+                ->label('Generate Nomor')
+                ->icon('heroicon-o-arrow-path')
+                ->action(function () {
+                    $number = app(DepositNumberGenerator::class)->generate();
+                    // Fill the form deposit_number field with generated value
+                    $this->form->fill([ 'deposit_number' => $number ]);
+
+                    Notification::make()
+                        ->title('Nomor deposit ter-generate: ' . $number)
+                        ->success()
+                        ->send();
+                }),
+        ];
     }
 
     protected function afterCreate(): void

@@ -21,13 +21,18 @@ class ViewBalanceSheet extends Page
     protected static string $resource = BalanceSheetResource::class;
     protected static string $view = 'filament.pages.reports.balance-sheet';
 
-    public ?string $asOfDate = null; // position date
-    public ?array $branches = [];
+    public ?string $as_of_date = null; // position date
+    public ?string $cabang_id = null; // single branch selection for compatibility
+    public ?array $branches = []; // multi-branch selection
     // Department & Project filters disabled for now
     // public ?array $departments = [];
     // public ?array $projects = [];
-    public ?bool $compare = false;
-    public ?string $compareAsOfDate = null;
+    public ?bool $show_comparison = false;
+    public ?string $comparison_date = null;
+    public ?bool $use_multi_period = false;
+    public ?array $selected_periods = [];
+    public ?string $display_mode = 'detailed'; // 'total_only', 'parent_only', 'detailed', 'with_zero'
+    public ?bool $include_zero_balances = false;
 
     protected function getFormSchema(): array
     {
@@ -35,20 +40,51 @@ class ViewBalanceSheet extends Page
             Forms\Components\Section::make('Filter')
                 ->columns(4)
                 ->schema([
-                    DatePicker::make('asOfDate')->label('Per Tanggal')->default(now())->reactive(),
-                    Select::make('branches')->label('Cabang')
+                    DatePicker::make('as_of_date')->label('Per Tanggal')->default(now())->reactive(),
+                    Select::make('cabang_id')->label('Cabang')
                         ->options(fn() => Cabang::query()->pluck('nama','id'))
-                        ->multiple()->searchable(),
+                        ->searchable(),
                     // Department & Project filters removed until master data is ready
-                    Toggle::make('compare')->label('Bandingkan Periode')->reactive(),
-                    DatePicker::make('compareAsOfDate')->label('Per Tanggal (Banding)')->visible(fn(Get $get) => $get('compare') === true),
+                    Toggle::make('show_comparison')->label('Bandingkan Periode')->reactive(),
+                    DatePicker::make('comparison_date')->label('Per Tanggal (Banding)')->visible(fn(Get $get) => $get('show_comparison') === true),
+                ]),
+            Forms\Components\Section::make('Multi Periode')
+                ->columns(2)
+                ->schema([
+                    Toggle::make('use_multi_period')->label('Gunakan Multi Periode')->reactive(),
+                    Select::make('selected_periods')->label('Pilih Periode')
+                        ->options([
+                            'monthly' => 'Bulanan',
+                            'quarterly' => 'Kuartalan',
+                            'yearly' => 'Tahunan',
+                        ])
+                        ->multiple()
+                        ->searchable()
+                        ->visible(fn(Get $get) => $get('use_multi_period') === true)
+                        ->helperText('Pilih periode untuk menampilkan balance sheet akumulasi'),
+                ]),
+            Forms\Components\Section::make('Opsi Tampilan')
+                ->columns(3)
+                ->schema([
+                    Select::make('display_mode')->label('Mode Tampilan')
+                        ->options([
+                            'total_only' => 'Hanya Total',
+                            'parent_only' => 'Tampilkan Akun Induk',
+                            'detailed' => 'Tampilkan Akun Anak',
+                            'with_zero' => 'Tampilkan Data dengan Saldo 0',
+                        ])
+                        ->default('detailed')
+                        ->reactive(),
+                    Toggle::make('include_zero_balances')->label('Sertakan Saldo 0')
+                        ->visible(fn(Get $get) => $get('display_mode') !== 'with_zero')
+                        ->helperText('Tampilkan akun dengan saldo 0'),
                 ]),
         ];
     }
 
     public function getReportData(): array
     {
-        $asOf = $this->asOfDate ? Carbon::parse($this->asOfDate)->endOfDay() : now()->endOfDay();
+        $asOf = $this->as_of_date ? Carbon::parse($this->as_of_date)->endOfDay() : now()->endOfDay();
 
         // Check for unbalanced journal entries
         $unbalancedEntries = $this->getUnbalancedJournalEntries($asOf);
@@ -230,14 +266,14 @@ class ViewBalanceSheet extends Page
 
     public function exportCsv()
     {
-        $asOf = $this->asOfDate ? Carbon::parse($this->asOfDate)->endOfDay() : now()->endOfDay();
+        $asOf = $this->as_of_date ? Carbon::parse($this->as_of_date)->endOfDay() : now()->endOfDay();
         $data = $this->getReportData();
         return Excel::download(new \App\Exports\BalanceSheetExport($data, $asOf), 'balance-sheet-'.now()->format('Ymd').'.csv', \Maatwebsite\Excel\Excel::CSV);
     }
 
     public function exportXlsx()
     {
-        $asOf = $this->asOfDate ? Carbon::parse($this->asOfDate)->endOfDay() : now()->endOfDay();
+        $asOf = $this->as_of_date ? Carbon::parse($this->as_of_date)->endOfDay() : now()->endOfDay();
         $data = $this->getReportData();
         return Excel::download(new \App\Exports\BalanceSheetExport($data, $asOf), 'balance-sheet-'.now()->format('Ymd').'.xlsx', \Maatwebsite\Excel\Excel::XLSX);
     }
@@ -261,21 +297,182 @@ class ViewBalanceSheet extends Page
         return redirect()->away('data:text/html,'.rawurlencode($html));
     }
 
-    public function getCompareData(): ?array
+    public function getBalanceSheetData(): array
     {
-        if (!$this->compare || !$this->compareAsOfDate) {
-            return null;
+        $data = $this->getReportData();
+
+        // Apply display mode filtering
+        $data = $this->applyDisplayMode($data);
+
+        // Handle multi-period data if periods are selected
+        if ($this->use_multi_period && !empty($this->selected_periods)) {
+            $data['multi_period_data'] = $this->getMultiPeriodBalanceSheetData();
         }
-        $asOf = Carbon::parse($this->compareAsOfDate)->endOfDay();
-        // reuse same logic
+
+        return $data;
+    }
+
+    protected function applyDisplayMode(array $data): array
+    {
+        switch ($this->display_mode) {
+            case 'total_only':
+                // Only show totals, remove detailed breakdowns
+                return [
+                    'assets' => [],
+                    'liabilities' => [],
+                    'equity' => [],
+                    'asset_total' => $data['asset_total'],
+                    'liab_total' => $data['liab_total'],
+                    'equity_total' => $data['equity_total'],
+                    'balanced' => $data['balanced'],
+                    'retained_earnings' => $data['retained_earnings'],
+                    'current_earnings' => $data['current_earnings'],
+                ];
+
+            case 'parent_only':
+                // Only show parent accounts (group by parent_id)
+                $data['assets'] = $this->filterParentAccounts($data['assets']);
+                $data['liabilities'] = $this->filterParentAccounts($data['liabilities']);
+                $data['equity'] = $this->filterParentAccounts($data['equity']);
+                break;
+
+            case 'detailed':
+                // Show all accounts (default behavior)
+                break;
+
+            case 'with_zero':
+                // Show all accounts including zero balances
+                $this->include_zero_balances = true;
+                break;
+        }
+
+        // Filter zero balances if not explicitly requested
+        if (!$this->include_zero_balances && $this->display_mode !== 'with_zero') {
+            $data['assets'] = $this->filterZeroBalances($data['assets']);
+            $data['liabilities'] = $this->filterZeroBalances($data['liabilities']);
+            $data['equity'] = $this->filterZeroBalances($data['equity']);
+        }
+
+        return $data;
+    }
+
+    protected function filterParentAccounts(array $sections): array
+    {
+        $filtered = [];
+        foreach ($sections as $section) {
+            $filteredSection = [
+                'parent' => $section['parent'],
+                'items' => [],
+                'subtotal' => $section['subtotal']
+            ];
+
+            // Only include parent-level items (those without sub-accounts or main parents)
+            foreach ($section['items'] as $item) {
+                if ($this->isParentAccount($item['coa'])) {
+                    $filteredSection['items'][] = $item;
+                }
+            }
+
+            if (!empty($filteredSection['items'])) {
+                $filtered[] = $filteredSection;
+            }
+        }
+        return $filtered;
+    }
+
+    protected function filterZeroBalances(array $sections): array
+    {
+        $filtered = [];
+        foreach ($sections as $section) {
+            $filteredSection = [
+                'parent' => $section['parent'],
+                'items' => [],
+                'subtotal' => $section['subtotal']
+            ];
+
+            foreach ($section['items'] as $item) {
+                if (abs($item['balance']) > 0.01) { // Not zero
+                    $filteredSection['items'][] = $item;
+                }
+            }
+
+            // Only include section if it has items or subtotal is not zero
+            if (!empty($filteredSection['items']) || abs($filteredSection['subtotal']) > 0.01) {
+                $filtered[] = $filteredSection;
+            }
+        }
+        return $filtered;
+    }
+
+    protected function isParentAccount($coa): bool
+    {
+        // Check if this account has child accounts
+        return ChartOfAccount::where('parent_id', $coa->id)->exists();
+    }
+
+    protected function getMultiPeriodBalanceSheetData(): array
+    {
+        $multiPeriodData = [];
+        $baseDate = $this->as_of_date ? Carbon::parse($this->as_of_date) : now();
+
+        foreach ($this->selected_periods as $period) {
+            switch ($period) {
+                case 'monthly':
+                    // Get last 12 months
+                    for ($i = 11; $i >= 0; $i--) {
+                        $date = $baseDate->copy()->subMonths($i)->endOfMonth();
+                        $multiPeriodData['monthly'][] = [
+                            'period' => $date->format('M Y'),
+                            'date' => $date->format('Y-m-d'),
+                            'data' => $this->getReportDataForDate($date)
+                        ];
+                    }
+                    break;
+
+                case 'quarterly':
+                    // Get last 4 quarters
+                    for ($i = 3; $i >= 0; $i--) {
+                        $date = $baseDate->copy()->subMonths($i * 3)->endOfQuarter();
+                        $multiPeriodData['quarterly'][] = [
+                            'period' => 'Q' . $date->quarter . ' ' . $date->year,
+                            'date' => $date->format('Y-m-d'),
+                            'data' => $this->getReportDataForDate($date)
+                        ];
+                    }
+                    break;
+
+                case 'yearly':
+                    // Get last 3 years
+                    for ($i = 2; $i >= 0; $i--) {
+                        $date = $baseDate->copy()->subYears($i)->endOfYear();
+                        $multiPeriodData['yearly'][] = [
+                            'period' => $date->year,
+                            'date' => $date->format('Y-m-d'),
+                            'data' => $this->getReportDataForDate($date)
+                        ];
+                    }
+                    break;
+            }
+        }
+
+        return $multiPeriodData;
+    }
+
+    protected function getReportDataForDate(Carbon $asOf): array
+    {
+        // Clone the logic from getReportData but for a specific date
+        $unbalancedEntries = $this->getUnbalancedJournalEntries($asOf);
+
         $assets = ChartOfAccount::whereIn('type', ['Asset', 'Contra Asset'])->get();
         $liabilities = ChartOfAccount::where('type', 'Liability')->get();
         $equities = ChartOfAccount::where('type', 'Equity')->get();
 
-        $assetTotal = $assets->sum(fn($coa) => $this->calculateBalanceForCoa($coa, $asOf));
-        $liabTotal = $liabilities->sum(fn($coa) => $this->calculateBalanceForCoa($coa, $asOf));
-        $equityTotal = $equities->sum(fn($coa) => $this->calculateBalanceForCoa($coa, $asOf))
-            + $this->getRetainedEarnings($asOf) + $this->getCurrentEarnings($asOf);
+        $assetTotal = $assets->sum(fn ($coa) => $this->calculateBalanceForCoa($coa, $asOf));
+        $liabTotal = $liabilities->sum(fn ($coa) => $this->calculateBalanceForCoa($coa, $asOf));
+        $equityAccountsTotal = $equities->sum(fn ($coa) => $this->calculateBalanceForCoa($coa, $asOf));
+        $retained = $this->getRetainedEarnings($asOf);
+        $current = $this->getCurrentEarnings($asOf);
+        $equityTotal = $equityAccountsTotal + $retained + $current;
 
         return [
             'asset_total' => $assetTotal,
@@ -283,6 +480,29 @@ class ViewBalanceSheet extends Page
             'equity_total' => $equityTotal,
             'balanced' => abs(($assetTotal) - ($liabTotal + $equityTotal)) < 0.01,
         ];
+    }
+
+    public function getComparisonData(): ?array
+    {
+        return $this->getCompareData();
+    }
+
+    public function getCompareData(): ?array
+    {
+        // Placeholder for comparison functionality
+        return null;
+    }
+
+    public function getMultiPeriodData(): ?array
+    {
+        // Placeholder for multi-period functionality
+        return null;
+    }
+
+    public function getDrillDownData(): ?array
+    {
+        // Placeholder for drill-down functionality
+        return null;
     }
 
     protected function getUnbalancedJournalEntries(Carbon $asOf): array

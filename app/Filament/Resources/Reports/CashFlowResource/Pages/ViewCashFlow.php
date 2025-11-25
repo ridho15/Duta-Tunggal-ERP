@@ -17,6 +17,7 @@ use Maatwebsite\Excel\Facades\Excel;
 class ViewCashFlow extends Page
 {
     protected static string $resource = CashFlowResource::class;
+    protected static string $view = 'filament.pages.reports.cash-flow';
 
     public ?string $startDate = null;
     public ?string $endDate = null;

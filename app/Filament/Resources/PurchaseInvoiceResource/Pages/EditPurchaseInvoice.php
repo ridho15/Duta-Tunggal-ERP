@@ -25,6 +25,38 @@ class EditPurchaseInvoice extends EditRecord
             $data['selected_supplier'] = $this->record->fromModel->supplier_id ?? null;
             $data['selected_purchase_order'] = $this->record->from_model_id ?? null;
             $data['selected_purchase_receipts'] = $this->record->purchase_receipts ?? [];
+
+            // Load invoiceItem from database
+            $invoiceItems = $this->record->invoiceItem()->get()->map(function ($item) {
+                return [
+                    'product_id' => $item->product_id,
+                    'quantity' => $item->quantity,
+                    'price' => $item->price,
+                    'total' => $item->total,
+                ];
+            })->toArray();
+            $data['invoiceItem'] = $invoiceItems;
+
+            // Load other_fees from database
+            $data['other_fees'] = $this->record->other_fee ?? [];
+
+            // Load receiptBiayaItems from selected purchase receipts
+            $receiptBiayaItems = [];
+            if (!empty($data['selected_purchase_receipts'])) {
+                $purchaseReceipts = \App\Models\PurchaseReceipt::with('purchaseReceiptBiaya')
+                    ->whereIn('id', $data['selected_purchase_receipts'])
+                    ->get();
+
+                foreach ($purchaseReceipts as $receipt) {
+                    foreach ($receipt->purchaseReceiptBiaya as $biaya) {
+                        $receiptBiayaItems[] = [
+                            'nama_biaya' => $biaya->nama_biaya,
+                            'total' => $biaya->total,
+                        ];
+                    }
+                }
+            }
+            $data['receiptBiayaItems'] = $receiptBiayaItems;
         }
 
         return $data;

@@ -7,10 +7,13 @@ use App\Filament\Resources\DepositResource\Pages\ViewDeposit;
 use App\Filament\Resources\DepositResource\RelationManagers\DepositLogRelationManager;
 use App\Http\Controllers\HelperController;
 use App\Models\ChartOfAccount;
+use Illuminate\Support\Facades\Schema;
 use App\Models\Customer;
 use App\Models\Deposit;
 use App\Models\Supplier;
+use App\Services\DepositNumberGenerator;
 use Filament\Forms;
+use Filament\Forms\Components\Actions\Action as FormAction;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
@@ -19,6 +22,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
+use Filament\Forms\Set;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Actions\Action;
@@ -28,7 +32,6 @@ use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\DeleteBulkAction;
 use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Actions\ViewAction;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -94,16 +97,25 @@ class DepositResource extends Resource
                         TextInput::make('deposit_number')
                             ->label('Nomor Deposit')
                             ->maxLength(255)
+                            ->unique(table: 'deposits', column: 'deposit_number', ignoreRecord: true)
+                            ->validationMessages([
+                                'unique' => 'Nomor deposit sudah digunakan. Silakan generate nomor baru.',
+                            ])
                             ->default(function () {
-                                return 'DEP-' . date('Y-m-d') . '-' . str_pad(rand(1, 999), 3, '0', STR_PAD_LEFT);
-                            }),
+                                return app(DepositNumberGenerator::class)->generate();
+                            })
+                            ->suffixAction(FormAction::make('generate_deposit_number')
+                                ->icon('heroicon-o-sparkles')
+                                ->action(function (Set $set) {
+                                    $set('deposit_number', app(DepositNumberGenerator::class)->generate());
+                                })
+                            ),
                             
                         TextInput::make('amount')
                             ->label('Total')
                             ->indonesianMoney()
                             ->required()
                             ->default(0)
-                            ->numeric()
                             ->reactive()
                             ->afterStateUpdated(function ($state, $set, $get) {
                                 $usedAmount = $get('used_amount') ?? 0;
@@ -123,9 +135,23 @@ class DepositResource extends Resource
                             ->label('Chart Of Account')
                             ->required()
                             ->preload()
-                            ->searchable(['code', 'name'])
+                            ->searchable()
                             ->placeholder('Pilih salah satu opsi')
-                            ->relationship('coa', 'code')
+                            ->options(function ($get) {
+                                $query = ChartOfAccount::query();
+                                // If the chart_of_accounts table has an account_type column,
+                                // prefer filtering by account_type based on the selected entity.
+                                if (Schema::hasColumn('chart_of_accounts', 'account_type')) {
+                                    if ($get('from_model_type') === 'App\\Models\\Customer') {
+                                        $query->where('account_type', 'Liability');
+                                    } elseif ($get('from_model_type') === 'App\\Models\\Supplier') {
+                                        $query->where('account_type', 'Asset');
+                                    }
+                                }
+                                return $query->get()->mapWithKeys(function ($coa) {
+                                    return [$coa->id => "({$coa->code}) {$coa->name}"];
+                                });
+                            })
                             ->getOptionLabelFromRecordUsing(function (ChartOfAccount $chartOfAccount) {
                                 return "({$chartOfAccount->code}) {$chartOfAccount->name}";
                             }),
@@ -276,6 +302,17 @@ class DepositResource extends Resource
                     ->dateTime('M j, Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->headerActions([
+                Action::make('deposit_summary')
+                    ->label('Deposit Summary')
+                    ->icon('heroicon-o-banknotes')
+                    ->url(fn () => route('filament.admin.pages.deposit-summary-page'))
+                ,
+                Action::make('deposit_adjustments')
+                    ->label('Deposit Adjustments')
+                    ->icon('heroicon-o-adjustments-horizontal')
+                    ->url(fn () => url('/admin/deposit-adjustments'))
             ])
             ->defaultSort('created_at', 'desc')
             ->groups([

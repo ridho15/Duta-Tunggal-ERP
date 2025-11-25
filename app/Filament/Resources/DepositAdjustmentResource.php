@@ -33,13 +33,21 @@ class DepositAdjustmentResource extends Resource
 
     protected static ?string $navigationGroup = 'Finance';
 
-    protected static ?string $navigationLabel = 'Deposit Adjustment';
+    // Hide from Filament sidebar to avoid duplicate menu entry with `Deposit`.
+    // The page remains accessible at `/admin/deposit-adjustments` and
+    // we add a link on the main Deposit page for discovery.
+    protected static ?string $navigationLabel = null;
 
     protected static ?string $modelLabel = 'Deposit Adjustment';
 
     protected static ?string $pluralModelLabel = 'Deposit Adjustments';
 
     protected static ?int $navigationSort = 14;
+
+    // Do not register this resource in the Filament sidebar navigation.
+    // The resource remains accessible at `/admin/deposit-adjustments`
+    // and is reachable from the Deposit resource header action.
+    protected static bool $shouldRegisterNavigation = false;
 
     // Only accessible by Finance role
     public static function canAccess(): bool

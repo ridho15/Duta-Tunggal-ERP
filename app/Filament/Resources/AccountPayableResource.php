@@ -24,6 +24,7 @@ use Filament\Tables\Table;
 use Illuminate\Support\Str;
 use Filament\Tables\Enums\ActionsPosition;
 use Illuminate\Database\Eloquent\Builder;
+use App\Filament\Resources\AccountPayableResource\RelationManagers;
 
 class AccountPayableResource extends Resource
 {
@@ -500,7 +501,7 @@ class AccountPayableResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            RelationManagers\PaymentHistoryRelationManager::class,
         ];
     }
 
@@ -514,6 +515,7 @@ class AccountPayableResource extends Resource
         return [
             'index' => Pages\ListAccountPayables::route('/'),
             'create' => Pages\CreateAccountPayable::route('/create'),
+            'view' => Pages\ViewAccountPayable::route('/{record}'),
             'edit' => Pages\EditAccountPayable::route('/{record}/edit'),
         ];
     }

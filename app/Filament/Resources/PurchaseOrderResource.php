@@ -686,16 +686,16 @@ class PurchaseOrderResource extends Resource
                                         $biayas = $livewire->data['purchaseOrderBiaya'] ?? [];
                                         $currencies = $livewire->data['purchaseOrderCurrency'] ?? [];
                                         foreach ($biayas as $biaya) {
-                                            $nominal = 1;
+                                            $nominal = 1.0;
                                             if (isset($biaya['currency_id'])) {
                                                 foreach ($currencies as $c) {
                                                     if (($c['currency_id'] ?? null) == $biaya['currency_id']) {
-                                                        $nominal = $c['nominal'] ?? $nominal;
+                                                        $nominal = (float)($c['nominal'] ?? $nominal);
                                                         break;
                                                     }
                                                 }
                                             }
-                                            $total += ($biaya['total'] ?? 0) * $nominal;
+                                            $total += ((int)$biaya['total'] ?? 0) * $nominal;
                                         }
 
                                         $livewire->data['total_amount'] = $total;
@@ -708,23 +708,22 @@ class PurchaseOrderResource extends Resource
                             ->readOnly()
                             ->indonesianMoney()
                             ->helperText('Total dihitung dari item dan biaya; tampil untuk referensi saja')
-                            // ->afterStateHydrated(function ($component, $record) {
-                            //     if (! $record) {
-                            //         return;
-                            //     }
+                            ->afterStateHydrated(function ($component, $record) {
+                                if (! $record) {
+                                    return;
+                                }
 
-                            //     $total = 0;
-                            //     foreach ($record->purchaseOrderItem as $item) {
-                            //         $total += \App\Http\Controllers\HelperController::hitungSubtotal((int)$item->quantity, (int)$item->unit_price, (int)$item->discount, (int)$item->tax, $item->tipe_pajak);
-                            //     }
+                                $total = 0;
+                                foreach ($record->purchaseOrderItem as $item) {
+                                    $total += \App\Http\Controllers\HelperController::hitungSubtotal((int)$item->quantity, (int)$item->unit_price, (int)$item->discount, (int)$item->tax, $item->tipe_pajak);
+                                }
 
-                            //     foreach ($record->purchaseOrderBiaya as $biaya) {
-                            //         $biayaAmount = $biaya->total * ($biaya->currency->to_rupiah ?? 1);
-                            //         $total += $biayaAmount;
-                            //     }
-
-                            //     $component->state($total);
-                            // }),
+                                foreach ($record->purchaseOrderBiaya as $biaya) {
+                                    $biayaAmount = $biaya->total * ($biaya->currency->to_rupiah ?? 1);
+                                    $total += $biayaAmount;
+                                }
+                                $component->state($total);
+                            }),
 
                     ])
             ]);

@@ -82,16 +82,29 @@ class InvoiceObserver
         }
 
         $date = $invoice->invoice_date ?? Carbon::now()->toDateString();
-        
+
         // Get COAs
         $arCoa = \App\Models\ChartOfAccount::where('code', '1120')->first(); // Accounts Receivable
         $revenueCoa = \App\Models\ChartOfAccount::where('code', '4000')->first(); // Revenue/Sales
-        
+        $ppnKeluaranCoa = \App\Models\ChartOfAccount::where('code', '2120.06')->first(); // PPn Keluaran
+        $biayaPengirimanCoa = \App\Models\ChartOfAccount::where('code', '6100.02')->first(); // Biaya Pengiriman
+
         if (!$arCoa || !$revenueCoa) {
-            return; // Skip if COAs not found
+            return; // Skip if essential COAs not found
         }
 
-        $total = (float) $invoice->total;
+        $subtotal = (float) $invoice->subtotal;
+        $tax = (float) $invoice->tax;
+        $otherFeeTotal = $invoice->getOtherFeeTotalAttribute();
+
+        // Debug logging
+        Log::info('InvoiceObserver Debug', [
+            'invoice_id' => $invoice->id,
+            'subtotal' => $subtotal,
+            'tax' => $tax,
+            'otherFeeTotal' => $otherFeeTotal,
+            'total' => $invoice->total,
+        ]);
 
         // DEBIT: Accounts Receivable (customer owes money)
         \App\Models\JournalEntry::create([
@@ -99,25 +112,57 @@ class InvoiceObserver
             'date' => $date,
             'reference' => $invoice->invoice_number,
             'description' => 'Sales Invoice - Accounts Receivable',
-            'debit' => $total,
+            'debit' => $subtotal + $tax + $otherFeeTotal,
             'credit' => 0,
             'journal_type' => 'sales',
             'source_type' => Invoice::class,
             'source_id' => $invoice->id,
         ]);
 
-        // CREDIT: Revenue/Sales (income earned)
-        \App\Models\JournalEntry::create([
-            'coa_id' => $revenueCoa->id,
-            'date' => $date,
-            'reference' => $invoice->invoice_number,
-            'description' => 'Sales Invoice - Revenue',
-            'debit' => 0,
-            'credit' => $total,
-            'journal_type' => 'sales',
-            'source_type' => Invoice::class,
-            'source_id' => $invoice->id,
-        ]);
+        // CREDIT: Revenue/Sales (income from sales)
+        if ($subtotal > 0) {
+            \App\Models\JournalEntry::create([
+                'coa_id' => $revenueCoa->id,
+                'date' => $date,
+                'reference' => $invoice->invoice_number,
+                'description' => 'Sales Invoice - Revenue',
+                'debit' => 0,
+                'credit' => $subtotal,
+                'journal_type' => 'sales',
+                'source_type' => Invoice::class,
+                'source_id' => $invoice->id,
+            ]);
+        }
+
+        // CREDIT: PPn Keluaran (output VAT)
+        if ($tax > 0 && $ppnKeluaranCoa) {
+            \App\Models\JournalEntry::create([
+                'coa_id' => $ppnKeluaranCoa->id,
+                'date' => $date,
+                'reference' => $invoice->invoice_number,
+                'description' => 'Sales Invoice - PPn Keluaran',
+                'debit' => 0,
+                'credit' => $tax,
+                'journal_type' => 'sales',
+                'source_type' => Invoice::class,
+                'source_id' => $invoice->id,
+            ]);
+        }
+
+        // CREDIT: Biaya Pengiriman (shipping/other costs)
+        if ($otherFeeTotal > 0 && $biayaPengirimanCoa) {
+            \App\Models\JournalEntry::create([
+                'coa_id' => $biayaPengirimanCoa->id,
+                'date' => $date,
+                'reference' => $invoice->invoice_number,
+                'description' => 'Sales Invoice - Biaya Pengiriman',
+                'debit' => 0,
+                'credit' => $otherFeeTotal,
+                'journal_type' => 'sales',
+                'source_type' => Invoice::class,
+                'source_id' => $invoice->id,
+            ]);
+        }
 
         $this->postCostOfSalesEntries($invoice, $date);
     }

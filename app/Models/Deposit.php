@@ -20,7 +20,8 @@ class Deposit extends Model
         'coa_id',
         'note',
         'status', //active,closed
-        'created_by'
+        'created_by',
+        'deposit_number'
     ];
 
     public function coa()

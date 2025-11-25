@@ -6,6 +6,9 @@ use App\Traits\LogsGlobalActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Carbon;
+use App\Http\Controllers\HelperController;
 
 class PurchaseReceipt extends Model
 {
@@ -82,6 +85,45 @@ class PurchaseReceipt extends Model
             // Process stock movement for pre-QC items when receipt is created
             $receiptService = app(\App\Services\PurchaseReceiptService::class);
             $receiptService->processStockMovementForPreQcItems($purchaseReceipt);
+        });
+
+        // When a PurchaseReceipt's status becomes 'completed', evaluate the
+        // related PurchaseOrder and mark it completed if all items are fulfilled.
+        static::updated(function ($purchaseReceipt) {
+            if (! $purchaseReceipt->isDirty('status')) {
+                return;
+            }
+
+            if ($purchaseReceipt->status !== 'completed') {
+                return;
+            }
+
+            $purchaseOrder = $purchaseReceipt->purchaseOrder;
+            if (! $purchaseOrder || ! $purchaseOrder->exists) {
+                return;
+            }
+
+            // Sum required quantity on PO and sum accepted qty from all receipts
+            $totalNeeded = $purchaseOrder->purchaseOrderItem()->sum('quantity');
+            $totalReceived = 0;
+            foreach ($purchaseOrder->purchaseOrderItem as $poItem) {
+                $totalReceived += (float) $poItem->purchaseReceiptItem()->sum('qty_accepted');
+            }
+
+            if ($totalNeeded > 0 && $totalReceived >= $totalNeeded) {
+                $purchaseOrder->update([
+                    'status' => 'completed',
+                    'completed_by' => Auth::id() ?? null,
+                    'completed_at' => Carbon::now(),
+                ]);
+
+                // Notify via helper (best-effort)
+                try {
+                    HelperController::sendNotification(isSuccess: true, message: 'Purchase Order Completed', title: 'Information');
+                } catch (\Throwable $e) {
+                    // swallow notification errors
+                }
+            }
         });
 
         static::deleting(function ($purchaseReceipt) {

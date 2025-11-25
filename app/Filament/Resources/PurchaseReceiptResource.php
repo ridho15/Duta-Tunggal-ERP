@@ -112,7 +112,8 @@ class PurchaseReceiptResource extends Resource
                                 $rak_id = $purchaseOrder->rak_id ?? null;
                                 $listPurchaseOrderItem = \App\Models\PurchaseOrderItem::where('purchase_order_id', $state)->get();
                                 foreach ($listPurchaseOrderItem as $purchaseOrderItem) {
-                                    $items[] = [
+                                    if($purchaseOrderItem->qualityControl && $purchaseOrderItem->qualityControl->status == 1){
+                                        $items[] = [
                                         'product_id' => $purchaseOrderItem->product_id,
                                         'purchase_order_item_id' => $purchaseOrderItem->id,
                                         'qty_received' => $purchaseOrderItem->quantity,
@@ -122,6 +123,7 @@ class PurchaseReceiptResource extends Resource
                                         'warehouse_id' => $warehouse_id,
                                         'rak_id' => $rak_id,
                                     ];
+                                    }
                                 }
                                 $set('purchaseReceiptItem', $items);
 
@@ -135,7 +137,7 @@ class PurchaseReceiptResource extends Resource
                                         'coa_id' => $poBiaya->coa_id,
                                         'total' => $poBiaya->total,
                                         'untuk_pembelian' => $poBiaya->untuk_pembelian,
-                                        'masuk_invoice' => $poBiaya->masuk_invoice,
+                                        'masuk_invoice' => $poBiaya->masuk_invoice == 1 ? true : false,
                                         'purchase_order_biaya_id' => $poBiaya->id,
                                     ];
                                 }

@@ -75,13 +75,14 @@ class LedgerPostingService
         // For purchase invoices, credit unbilled purchase liability to close it
         // When invoice is received, convert unbilled purchase to accounts payable
         if ($isPurchaseInvoice && $subtotal > 0 && $unbilledPurchaseCoa) {
+            $creditAmount = $isImportPurchase ? $subtotal : $subtotal + $tax;
             $entries[] = JournalEntry::create([
                 'coa_id' => $unbilledPurchaseCoa->id,
                 'date' => $date,
                 'reference' => $invoice->invoice_number,
                 'description' => 'Invoice received - close unbilled purchase for ' . $invoice->invoice_number,
                 'debit' => 0,
-                'credit' => $subtotal + $tax,
+                'credit' => $creditAmount,
                 'journal_type' => 'purchase',
                 'source_type' => Invoice::class,
                 'source_id' => $invoice->id,
@@ -134,7 +135,7 @@ class LedgerPostingService
 
         // Debit Accounts Payable for purchase invoices (adjust liability)
         // Credit Accounts Payable for non-purchase invoices (reduce liability)
-        $accountsPayableAmount = $isPurchaseInvoice ? $subtotal : $subtotal + $tax;
+        $accountsPayableAmount = $isPurchaseInvoice ? ($isImportPurchase ? $subtotal : $subtotal + $tax) : $subtotal + $tax;
         if ($accountsPayableAmount > 0 && $utangCoa) {
             $isDebit = $isPurchaseInvoice || !$isPurchaseInvoice; // Debit for purchase invoices, credit for others
             $entries[] = JournalEntry::create([
@@ -195,6 +196,107 @@ class LedgerPostingService
         return ['status' => 'posted', 'entries' => $entries];
     }
 
+    /**
+     * Post deposit creation to general ledger. Ensures deposit creation always
+     * generates corresponding journal entries regardless of UI path.
+     */
+    public function postDeposit(\App\Models\Deposit $deposit): array
+    {
+        if (\App\Models\JournalEntry::where('source_type', \App\Models\Deposit::class)->where('source_id', $deposit->id)->exists()) {
+            return ['status' => 'skipped', 'message' => 'Deposit already posted to ledger'];
+        }
+
+        $branchId = app(\App\Services\JournalBranchResolver::class)->resolve($deposit);
+        $departmentId = app(\App\Services\JournalBranchResolver::class)->resolveDepartment($deposit);
+        $projectId = app(\App\Services\JournalBranchResolver::class)->resolveProject($deposit);
+
+        $entries = [];
+        $date = now()->toDateString();
+
+        // Supplier deposit (uang muka pembelian)
+        if ($deposit->from_model_type === 'App\\Models\\Supplier') {
+            // Debit: Uang Muka (deposit account)
+            if ($deposit->coa_id) {
+                $entries[] = \App\Models\JournalEntry::create([
+                    'coa_id' => $deposit->coa_id,
+                    'date' => $date,
+                    'reference' => 'DEP-' . $deposit->id,
+                    'description' => 'Deposit to supplier - ' . ($deposit->fromModel->name ?? ''),
+                    'debit' => $deposit->amount,
+                    'credit' => 0,
+                    'journal_type' => 'deposit',
+                    'source_type' => \App\Models\Deposit::class,
+                    'source_id' => $deposit->id,
+                    'cabang_id' => $branchId,
+                    'department_id' => $departmentId,
+                    'project_id' => $projectId,
+                ]);
+            }
+
+            // Credit: Kas/Bank (try to find default)
+            $bankCoa = \App\Models\ChartOfAccount::where('code', 'LIKE', '111%')->first();
+            if ($bankCoa) {
+                $entries[] = \App\Models\JournalEntry::create([
+                    'coa_id' => $bankCoa->id,
+                    'date' => $date,
+                    'reference' => 'DEP-' . $deposit->id,
+                    'description' => 'Payment for deposit to supplier - ' . ($deposit->fromModel->name ?? ''),
+                    'debit' => 0,
+                    'credit' => $deposit->amount,
+                    'journal_type' => 'deposit',
+                    'source_type' => \App\Models\Deposit::class,
+                    'source_id' => $deposit->id,
+                    'cabang_id' => $branchId,
+                    'department_id' => $departmentId,
+                    'project_id' => $projectId,
+                ]);
+            }
+
+        } elseif ($deposit->from_model_type === 'App\\Models\\Customer') {
+            // Customer deposit (receipt from customer)
+            // Debit: Kas/Bank (coa_id in deposit)
+            if ($deposit->coa_id) {
+                $entries[] = \App\Models\JournalEntry::create([
+                    'coa_id' => $deposit->coa_id,
+                    'date' => $date,
+                    'reference' => 'DEP-' . $deposit->id,
+                    'description' => 'Deposit from customer - ' . ($deposit->fromModel->name ?? ''),
+                    'debit' => $deposit->amount,
+                    'credit' => 0,
+                    'journal_type' => 'deposit',
+                    'source_type' => \App\Models\Deposit::class,
+                    'source_id' => $deposit->id,
+                    'cabang_id' => $branchId,
+                    'department_id' => $departmentId,
+                    'project_id' => $projectId,
+                ]);
+            }
+
+            // Credit: Customer deposit liability
+            $liabilityCoa = \App\Models\ChartOfAccount::where('code', '2160.04')->first();
+            if ($liabilityCoa) {
+                $entries[] = \App\Models\JournalEntry::create([
+                    'coa_id' => $liabilityCoa->id,
+                    'date' => $date,
+                    'reference' => 'DEP-' . $deposit->id,
+                    'description' => 'Deposit from customer - ' . ($deposit->fromModel->name ?? ''),
+                    'debit' => 0,
+                    'credit' => $deposit->amount,
+                    'journal_type' => 'deposit',
+                    'source_type' => \App\Models\Deposit::class,
+                    'source_id' => $deposit->id,
+                    'cabang_id' => $branchId,
+                    'department_id' => $departmentId,
+                    'project_id' => $projectId,
+                ]);
+            }
+        }
+
+        // Validate
+        $this->validateJournalEntries($entries);
+
+        return ['status' => 'posted', 'entries' => $entries];
+    }
     /**
      * Post vendor payment (cash/bank) to ledger. Debits AP and credits bank/cash.
      */

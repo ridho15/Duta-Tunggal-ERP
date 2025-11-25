@@ -392,9 +392,11 @@ class PurchaseInvoiceResource extends Resource
                                     ->required(),
                                 TextInput::make('total')
                                     ->label('Total')
+                                    ->indonesianMoney()
                                     ->numeric()
                                     ->required(),
                             ])
+                            ->columns(2)
                             ->defaultItems(0)
                             ->collapsed(),
                         
@@ -413,13 +415,16 @@ class PurchaseInvoiceResource extends Resource
                                     ->required(),
                                 TextInput::make('price')
                                     ->label('Price')
+                                    ->indonesianMoney()
                                     ->numeric()
                                     ->required(),
                                 TextInput::make('total')
                                     ->label('Total')
+                                    ->indonesianMoney()
                                     ->numeric()
                                     ->required(),
                             ])
+                            ->columns(2)
                             ->defaultItems(0)
                             ->collapsed()
                             ->cloneable(),

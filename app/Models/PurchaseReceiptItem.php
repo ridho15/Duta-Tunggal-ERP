@@ -63,7 +63,9 @@ class PurchaseReceiptItem extends Model
 
     public function qualityControl()
     {
-        return $this->morphOne(QualityControl::class, 'from_model')->withDefault();
+        return $this->hasOne(\App\Models\QualityControl::class, 'from_model_id', 'purchase_order_item_id')
+                    ->where('from_model_type', \App\Models\PurchaseOrderItem::class)
+                    ->withDefault();
     }
 
     protected static function booted()
